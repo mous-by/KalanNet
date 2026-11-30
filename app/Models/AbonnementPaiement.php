@@ -33,6 +33,7 @@ class AbonnementPaiement extends Model
         'reverse_statut',
         'reverse_at',
         'reverse_par',
+        'frais_adhesion',
     ];
 
     protected $casts = [

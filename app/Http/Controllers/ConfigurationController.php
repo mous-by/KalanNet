@@ -1655,10 +1655,17 @@ class ConfigurationController extends Controller
             'abonnement_offre_id' => 'nullable',
             'id_revendeur' => 'nullable|integer|exists:revendeurs,id',
             'franco_arabe' => 'nullable|boolean',
+            'adhesion_payee' => 'nullable|boolean',
         ]);
 
         unset($data['abonnement_offre_id']);
         $data['franco_arabe'] = $request->boolean('franco_arabe');
+        // Frais d'adhésion : réglés par le SupAdmin seul (une nouvelle école démarre en période d'essai).
+        if (Auth::user()->droit === 'SupAdmin' && $request->has('adhesion_payee') && \App\Support\SchemaExiste::colonne('ecole', 'adhesion_payee')) {
+            $data['adhesion_payee'] = $request->boolean('adhesion_payee');
+        } else {
+            unset($data['adhesion_payee']);
+        }
         $data['id_pays'] = $paysId;
 
         // La creation a la volee n'est offerte que hors Mali : les 26

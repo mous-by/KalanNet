@@ -34,6 +34,7 @@ class Ecole extends Model
         'notification_sms',
         'notification_email',
         'franco_arabe',
+        'adhesion_payee',
     ];
 
     protected $casts = [

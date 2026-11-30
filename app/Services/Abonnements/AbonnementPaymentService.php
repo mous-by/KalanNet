@@ -58,7 +58,8 @@ class AbonnementPaymentService
                 'fournisseur' => $provider,
                 'reference' => $this->reference(),
                 'numero_payeur' => $payerPhone,
-                'montant' => $this->resolveMontant($schoolId, $offre),
+                'montant' => $this->montantAPayer($schoolId, $offre),
+                'frais_adhesion' => $this->fraisAdhesionDus($schoolId) ?: null,
                 'devise' => $offre->devise,
                 'statut' => 'en_attente',
             ]);
@@ -97,7 +98,8 @@ class AbonnementPaymentService
                 'transaction_ref' => $data['transaction_ref'] ?? null,
                 'owner_note' => $data['owner_note'] ?? null,
                 'preuve_url' => $data['preuve_url'],
-                'montant' => $this->resolveMontant($schoolId, $offre),
+                'montant' => $this->montantAPayer($schoolId, $offre),
+                'frais_adhesion' => $this->fraisAdhesionDus($schoolId) ?: null,
                 'devise' => $offre->devise,
                 'statut' => 'en_attente',
             ]);
@@ -110,6 +112,18 @@ class AbonnementPaymentService
      * car aussi utilisé par AbonnementController pour AFFICHER le bon prix
      * dans la liste des formules (pas seulement au moment de facturer).
      */
+    /** Frais d'adhésion encore dus par l'école (période d'essai), sinon 0. */
+    public function fraisAdhesionDus(int $schoolId): float
+    {
+        return \App\Support\Adhesion::montant(Ecole::withoutGlobalScopes()->find($schoolId));
+    }
+
+    /** Montant du paiement : la formule, plus les frais d'adhésion au premier paiement (fin de l'essai). */
+    public function montantAPayer(int $schoolId, AbonnementOffre $offre): float
+    {
+        return $this->resolveMontant($schoolId, $offre) + $this->fraisAdhesionDus($schoolId);
+    }
+
     public function resolveMontant(int $schoolId, AbonnementOffre $offre): float
     {
         $ecole = Ecole::withoutGlobalScopes()->find($schoolId);
@@ -199,6 +213,7 @@ class AbonnementPaymentService
                 'dernier_paiement_id' => $paiement->id,
             ]);
 
+            $this->adhesionReglee($paiement);
             $paiement->update(array_merge([
                 'abonnement_id' => $abonnement->id,
                 'statut' => 'paye',
@@ -227,12 +242,20 @@ class AbonnementPaymentService
         }
 
         return [
-            'montant_du_developpeur' => (float) ($paiement->offre->montant ?? 0),
+            'montant_du_developpeur' => (float) ($paiement->offre->montant ?? 0) + (float) ($paiement->frais_adhesion ?? 0),
             'reverse_statut' => 'en_attente',
         ];
     }
 
-    public function rejectManualPayment(AbonnementPaiement $paiement, int $reviewerId, ?string $reviewNote = null): AbonnementPaiement
+    /** Premier paiement validé : l'école a réglé ses frais d'adhésion, elle sort de la période d'essai. */
+    private function adhesionReglee(AbonnementPaiement $paiement): void
+    {
+        if (\App\Support\SchemaExiste::colonne('ecole', 'adhesion_payee')) {
+            Ecole::withoutGlobalScopes()->where('idEcole', $paiement->ecole_id)->update(['adhesion_payee' => true]);
+        }
+    }
+
+        public function rejectManualPayment(AbonnementPaiement $paiement, int $reviewerId, ?string $reviewNote = null): AbonnementPaiement
     {
         if ($paiement->statut !== 'en_attente') {
             throw new RuntimeException('Seuls les paiements en attente peuvent être rejetés.');
@@ -278,6 +301,7 @@ class AbonnementPaymentService
                 'statut' => 'actif',
             ]);
 
+            $this->adhesionReglee($paiement);
             $paiement->update(array_merge([
                 'statut' => 'paye',
                 'paye_at' => now(),

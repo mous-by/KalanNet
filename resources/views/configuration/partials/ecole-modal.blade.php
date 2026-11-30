@@ -48,6 +48,16 @@
                             </div>
                             <div class="form-text">{{ __('configuration.eco_modal_franco_arabe_help') }}</div>
                         </div>
+                        @if(auth()->user()->droit === 'SupAdmin')
+                            <div class="col-12">
+                                <div class="form-check">
+                                    <input type="hidden" name="adhesion_payee" value="0">
+                                    <input type="checkbox" name="adhesion_payee" value="1" id="adhesion_payee_{{ $modalId }}" class="form-check-input" @checked(old('adhesion_payee', isset($ecole) ? $ecole->adhesion_payee : false))>
+                                    <label for="adhesion_payee_{{ $modalId }}" class="form-check-label fw-semibold">Frais d'adhésion déjà payés</label>
+                                </div>
+                                <div class="form-text">Décochée : l'école est en période d'essai ; à la fin, elle paiera les frais d'adhésion avec son premier abonnement. Se coche toute seule au premier paiement validé.</div>
+                            </div>
+                        @endif
                         <div class="col-md-6 js-academie-field">
                             <div class="js-academie-input-group">
                                 <label class="form-label">{{ __('configuration.menu_academies') }}</label>

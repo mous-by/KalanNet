@@ -64,7 +64,7 @@ class AbonnementController extends WebAbonnementController
             ->filter(fn (AbonnementOffre $offre) => $this->offreMatchesEcole($offre, $ecole))
             ->values();
         $offres->each(function (AbonnementOffre $offre) use ($payments, $schoolId) {
-            $offre->montant_effectif = $schoolId ? $payments->resolveMontant((int) $schoolId, $offre) : (float) $offre->montant;
+            $offre->montant_effectif = $schoolId ? $payments->montantAPayer((int) $schoolId, $offre) : (float) $offre->montant;
         });
         $abonnement = Abonnement::with('offre')->where('ecole_id', $schoolId)->orderByDesc('id')->first();
         $paiements = AbonnementPaiement::with('offre')->where('ecole_id', $schoolId)->orderByDesc('id')->limit(12)->get();

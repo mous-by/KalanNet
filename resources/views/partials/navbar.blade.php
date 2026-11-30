@@ -22,9 +22,13 @@
                 : -1;
 
             if (!$isLifetime && (!$subscription || $daysRemaining <= 7)) {
-                $message = !$subscription || $daysRemaining < 0
-                    ? "Votre abonnement a expiré. Veuillez renouveler l'abonnement pour continuer."
-                    : "Votre abonnement expire bientôt ({$daysRemaining} jour(s) restant(s)).";
+                // Période d'essai (adhésion pas encore payée) : le message annonce l'adhésion + l'abonnement à payer.
+                $ecoleCourante = \App\Models\Ecole::withoutGlobalScopes()->find($idEcole);
+                $message = \App\Support\Adhesion::due($ecoleCourante)
+                    ? \App\Support\Adhesion::messageEssai($ecoleCourante, (int) $daysRemaining, $subscription?->fin_at)
+                    : (!$subscription || $daysRemaining < 0
+                        ? "Votre abonnement a expiré. Veuillez renouveler l'abonnement pour continuer."
+                        : "Votre abonnement expire bientôt ({$daysRemaining} jour(s) restant(s)).");
 
                 $subscriptionReminderState = [
                     'message' => $message,

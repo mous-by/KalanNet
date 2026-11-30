@@ -101,13 +101,14 @@
         @if($canSubmitManual)
         <form method="POST" action="{{ route('abonnements.paiements.manual') }}" enctype="multipart/form-data" class="row g-3">
             @csrf
+            @include('abonnements._adhesion')
             <div class="col-md-6">
                 <label class="form-label small fw-bold">Formule</label>
                 <select name="offre_id" class="form-select" required>
                     <option value="">Choisir</option>
                     @foreach($offres as $offre)
                         <option value="{{ $offre->id }}" @selected(old('offre_id') == $offre->id)>
-                            {{ $offre->nom }} - {{ number_format($offre->montant_effectif ?? $offre->montant, 0, ',', ' ') }} {{ $offre->devise }} / {{ $offre->duree_jours }} jours
+                            {{ $offre->nom }} - {{ number_format($offre->montant_effectif ?? $offre->montant, 0, ',', ' ') }} {{ $offre->devise }} / {{ $offre->duree_jours }} jours @if(($fraisAdhesion ?? 0) > 0)(dont adhésion {{ number_format($fraisAdhesion, 0, ',', ' ') }})@endif
                         </option>
                     @endforeach
                 </select>

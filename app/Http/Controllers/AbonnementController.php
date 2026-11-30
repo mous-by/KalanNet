@@ -39,7 +39,8 @@ class AbonnementController extends Controller
         // le prix de revente de son revendeur s'il y en a un, sinon le catalogue.
         if ($schoolId) {
             $offres->each(function (AbonnementOffre $offre) use ($payments, $schoolId) {
-                $offre->montant_effectif = $payments->resolveMontant((int) $schoolId, $offre);
+                // Premier paiement (fin de l'essai) : la formule plus les frais d'adhésion.
+                $offre->montant_effectif = $payments->montantAPayer((int) $schoolId, $offre);
             });
         } else {
             $offres->each(fn (AbonnementOffre $offre) => $offre->montant_effectif = (float) $offre->montant);
@@ -61,12 +62,14 @@ class AbonnementController extends Controller
         $manualNumbers = $payments->manualPaymentNumbers($ecole);
         $adminPaiements = collect();
         $canSubmitManual = (bool) $schoolId;
+        // Période d'essai : les montants affichés incluent les frais d'adhésion, détaillés à l'écran.
+        $fraisAdhesion = $schoolId ? $payments->fraisAdhesionDus((int) $schoolId) : 0.0;
 
         // Un Admin/Gestionnaire d'une école bloquée, sans droit de configuration
         // ni de validation, ne doit voir qu'un écran de réabonnement minimal —
         // pas l'historique complet ni les autres sections de cette page.
         if ($schoolId && !$canConfigure && !$canReview && SubscriptionGate::isBlocked((int) $schoolId)) {
-            return view('abonnements.blocked', compact('offres', 'manualModes', 'manualNumbers', 'canSubmitManual'));
+            return view('abonnements.blocked', compact('offres', 'manualModes', 'manualNumbers', 'canSubmitManual', 'fraisAdhesion'));
         }
 
         if ($canReview) {
@@ -84,7 +87,7 @@ class AbonnementController extends Controller
             'prive' => \App\Support\TarifsBienvenue::pour((new Ecole())->forceFill(['statut' => 'prive'])),
         ] : [];
 
-        return view('abonnements.index', compact('offres', 'allOffres', 'abonnement', 'paiements', 'canConfigure', 'canReview', 'manualModes', 'adminPaiements', 'canSubmitManual', 'tarifsAdhesion'));
+        return view('abonnements.index', compact('offres', 'allOffres', 'abonnement', 'paiements', 'canConfigure', 'canReview', 'manualModes', 'adminPaiements', 'canSubmitManual', 'tarifsAdhesion', 'fraisAdhesion'));
     }
 
     public function payer(Request $request, AbonnementPaymentService $payments)
