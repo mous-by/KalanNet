@@ -124,4 +124,5 @@ return [
     'formule_obligatoire' => 'Choose the student\'s payment plan (or tick “Subsidised by the State” if applicable).',
     'decision_a_choisir' => '— Choose —',
     'reinscription_decision_requise' => 'Choose a decision for each ticked student (students without an average have no proposed decision).',
+    'import_reussi' => 'Import completed',
 ];

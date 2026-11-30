@@ -5,9 +5,10 @@
  *    paiements… qui ne doivent pas rester sur un ordinateur partagé). Sans réseau : page « Hors connexion ».
  *  - Fichiers techniques (styles, scripts, images, polices) : réseau d'abord, copie en cache en secours.
  *
- * Changer CACHE_NAME vide les anciens caches (la version 1 gardait aussi les pages : elle est supprimée).
+ * Changer CACHE_NAME vide les anciens caches (la version 1 gardait aussi les pages : elle est supprimée ; la version 2
+ * pouvait resservir d'anciens scripts gardés par le navigateur).
  */
-const CACHE_NAME = 'kalannet-v2';
+const CACHE_NAME = 'kalannet-v3';
 const OFFLINE_URL = '/offline.html';
 
 const STATIC_ASSETS = [
@@ -65,8 +66,10 @@ self.addEventListener('fetch', function (event) {
     const path = new URL(request.url).pathname;
     if (!STATIC_PATH.test(path)) return; // Données (AJAX, téléchargements…) : jamais en cache.
 
+    // « no-cache » : toujours vérifier auprès du serveur (304 si inchangé), jamais resservir une vieille copie du
+    // navigateur après une mise à jour.
     event.respondWith(
-        fetch(request)
+        fetch(request, { cache: 'no-cache' })
             .then(function (response) {
                 if (response && response.status === 200 && response.type === 'basic') {
                     const clone = response.clone();

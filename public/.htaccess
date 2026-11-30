@@ -19,3 +19,12 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ /index.php [L]
 </IfModule>
+
+# Scripts, styles, service worker et manifeste : le navigateur (et l'application installée) redemande au serveur à
+# chaque fois s'ils ont changé (réponse « 304 » légère s'ils sont identiques). Sans cela, il garde l'ancienne version
+# plusieurs jours après une mise à jour.
+<IfModule mod_headers.c>
+    <FilesMatch "\.(js|css|json|webmanifest)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+</IfModule>

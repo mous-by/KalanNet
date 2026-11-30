@@ -1015,4 +1015,13 @@
             updateCheckAll();
         }
     </script>
+    @if(session('success') && $activeTab === 'group')
+        {{-- Résultat de l'import bien visible (le bandeau du haut peut passer inaperçu, ou sous l'avis de satisfaction). --}}
+        <script>
+            window.addEventListener('load', () => {
+                if (typeof Swal === 'undefined') return;
+                Swal.fire({ icon: 'success', title: @json(__('inscriptions.import_reussi')), text: @json(session('success')), confirmButtonText: 'OK' });
+            });
+        </script>
+    @endif
 @endsection

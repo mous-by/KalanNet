@@ -50,7 +50,14 @@
         // Garde-fou : si la page rechargée annonce encore l'ancienne version, on ne recharge pas en boucle.
         memo.ecrire('kalannet_maj_vers', nouvelle);
         memo.ecrire('kalannet_maj_faite', '1');
-        window.location.reload();
+        // Application installée : son service worker est aussi mis à jour avant de recharger.
+        var sw = navigator.serviceWorker && navigator.serviceWorker.getRegistration
+            ? navigator.serviceWorker.getRegistration().then(function (r) { return r && r.update(); }).catch(function () {})
+            : Promise.resolve();
+        var fait = false;
+        var go = function () { if (!fait) { fait = true; window.location.reload(); } };
+        Promise.resolve(sw).then(go, go);
+        setTimeout(go, 3000);
     }
 
     function tenter() {

@@ -124,4 +124,5 @@ return [
     'formule_obligatoire' => 'Choisissez la formule de paiement de l\'élève (ou cochez « Subventionné par l\'État » si c\'est le cas).',
     'decision_a_choisir' => '— À choisir —',
     'reinscription_decision_requise' => 'Choisissez une décision pour chaque élève coché (les élèves sans moyenne n\'ont pas de décision proposée).',
+    'import_reussi' => 'Import réussi',
 ];

@@ -252,7 +252,7 @@ class InscriptionController extends Controller
             }
 
             if ($createdCount === 0 && $doublonsCount === 0) {
-                throw new \Exception('Aucune ligne valide trouvée dans le fichier Excel.');
+                throw ValidationException::withMessages(['fichier_excel' => 'Aucune ligne valide trouvée dans le fichier Excel : il faut au moins un prénom et un nom (colonnes A et B), à partir de la ligne 2.']);
             }
         });
 
