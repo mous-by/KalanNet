@@ -84,6 +84,14 @@
             dropdownParent: modal ? $(modal) : $(document.body),
             minimumResultsForSearch: 0,
             dropdownAutoWidth: true,
+            // Une option masquée par la page (option.hidden, ex. formules d'une autre classe) n'apparaît pas :
+            // sans cela Select2 l'affiche grisée, et la liste semble pleine mais rien n'est sélectionnable.
+            matcher: function (params, data) {
+                if (data.element && data.element.tagName === 'OPTION' && data.element.hidden) {
+                    return null;
+                }
+                return $.fn.select2.defaults.defaults.matcher(params, data);
+            },
             language: {
                 noResults: function () { return 'Aucun résultat'; },
                 searching: function () { return 'Recherche…'; }
