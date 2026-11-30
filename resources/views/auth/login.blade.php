@@ -324,6 +324,34 @@
             .module-node { font-size: .62rem; }
             .module-node i { font-size: .9rem; }
         }
+
+        /* ── Paysage peu haut (tablette couchée, barre du navigateur, clavier ouvert) : carte compacte, la page
+              défile et la carte ne passe jamais sous la bande des modules. ── */
+        @media (min-width: 601px) and (orientation: landscape) and (max-height: 860px) {
+            html, body { height: auto; min-height: 100%; overflow-y: auto; overflow-x: hidden; }
+            .login-page,
+            [dir="rtl"] .login-page {
+                min-height: 100svh;
+                align-items: safe center;
+                padding-top: 12px;
+                padding-bottom: calc(clamp(64px, 11vh, 96px) + 14px);
+            }
+            .module-wave { height: clamp(64px, 11vh, 96px); }
+            .login-card { max-width: 440px; padding: 16px 26px 14px; }
+            .brand-area { margin-bottom: 8px; display: flex; align-items: center; justify-content: center; gap: 12px; text-align: start; }
+            .brand-logo, .brand-logo svg { width: 50px; height: 45px; margin: 0; }
+            .brand-title { font-size: 1.5rem; }
+            .brand-subtitle { margin-top: 4px; font-size: .68rem; }
+            .login-language-row { margin-bottom: 8px; }
+            .login-language-row .kalannet-language-btn { min-height: 32px; }
+            .theme-row { margin-bottom: 8px; gap: 7px; }
+            .form-divider { margin-bottom: 8px; }
+            .form-label { margin-bottom: 4px; }
+            .form-control { min-height: 42px; }
+            .login-card .mb-3 { margin-bottom: 10px !important; }
+            .login-button { min-height: 44px; }
+            .login-footer { margin-top: 8px; }
+        }
     </style>
 </head>
 <body>
