@@ -4,6 +4,9 @@
 return [
     'titre' => 'C\'est fait ! Un petit avis ?',
     'intro' => 'Comment trouvez-vous KalanNet en ce moment ? Cela nous aide à l\'améliorer pour votre école.',
+    'consigne' => 'Quelle note donneriez-vous à KalanNet ?',
+    'duree' => 'Moins de 30 secondes : une note suffit, le reste est facultatif.',
+    'equipe' => 'Chaque avis est lu par l\'équipe de Computer Service Barry.',
     'votre_note' => 'Votre note',
     'notes' => [1 => 'Très déçu', 2 => 'Déçu', 3 => 'Correct', 4 => 'Satisfait', 5 => 'Très satisfait'],
     'ne_plus_demander' => 'Ne plus me demander',

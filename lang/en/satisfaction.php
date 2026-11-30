@@ -4,6 +4,9 @@
 return [
     'titre' => 'Done! Quick feedback?',
     'intro' => 'How do you find KalanNet right now? It helps us improve it for your school.',
+    'consigne' => 'How would you rate KalanNet?',
+    'duree' => 'Less than 30 seconds: a rating is enough, the rest is optional.',
+    'equipe' => 'Every review is read by the Computer Service Barry team.',
     'votre_note' => 'Your rating',
     'notes' => [1 => 'Very unhappy', 2 => 'Unhappy', 3 => 'Okay', 4 => 'Happy', 5 => 'Very happy'],
     'ne_plus_demander' => 'Don\'t ask me again',

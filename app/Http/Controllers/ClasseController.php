@@ -345,6 +345,30 @@ class ClasseController extends Controller
                 'ligne_reinscription', 'moyenne_eleve', 'paiement', 'resultats_def_terminal',
                 'transfert', 'plans_paiement',
             ];
+            // Un paiement annulé n'est pas une activité : il ne bloque pas, et part avec l'élève (la caisse a déjà été
+            // rééquilibrée par l'annulation). Son plan de paiement aussi, si l'élève n'a aucun paiement valide.
+            $paiementsAnnules = DB::table('paiement')->whereIn('id_eleve', $idsEleves)->where('statut', 'annule')->pluck('id_paiement')->all();
+            $elevesAvecPaiementValide = DB::table('paiement')->whereIn('id_eleve', $idsEleves)
+                ->where(fn ($q) => $q->whereNull('statut')->orWhere('statut', '!=', 'annule'))
+                ->distinct()->pluck('id_eleve')->all();
+            $activiteDans = function (string $table) use ($idsEleves, $paiementsAnnules, $elevesAvecPaiementValide): bool {
+                $colonnes = Schema::getColumnListing($table);
+                $colonneEleve = collect(['id_eleve', 'eleve_id'])->first(fn ($colonne) => in_array($colonne, $colonnes, true));
+                if (!$colonneEleve) {
+                    return false;
+                }
+                $requete = DB::table($table)->whereIn($colonneEleve, $idsEleves);
+                if ($table === 'paiement') {
+                    $requete->whereNotIn('id_paiement', $paiementsAnnules);
+                } elseif ($table === 'ligne_paiement_eleve') {
+                    $requete->where(fn ($q) => $q->whereNull('id_paiement')->orWhereNotIn('id_paiement', $paiementsAnnules));
+                } elseif ($table === 'plans_paiement') {
+                    $requete->whereIn($colonneEleve, $elevesAvecPaiementValide);
+                }
+
+                return $requete->exists();
+            };
+
             // Sans schéma, getTables() liste les tables de toutes les bases du serveur.
             foreach (Schema::getTables(DB::connection()->getDatabaseName()) as $tableInfo) {
                 $table = $tableInfo['name'] ?? null;
@@ -352,9 +376,7 @@ class ClasseController extends Controller
                     continue;
                 }
 
-                $colonnes = Schema::getColumnListing($table);
-                $colonneEleve = collect(['id_eleve', 'eleve_id'])->first(fn ($colonne) => in_array($colonne, $colonnes, true));
-                if ($colonneEleve && DB::table($table)->whereIn($colonneEleve, $idsEleves)->exists()) {
+                if ($activiteDans($table)) {
                     return ['supprimes' => 0, 'activite' => $table];
                 }
             }
@@ -363,13 +385,18 @@ class ClasseController extends Controller
                 if (!Schema::hasTable($table)) {
                     continue;
                 }
-                $colonnes = Schema::getColumnListing($table);
-                $colonneEleve = collect(['id_eleve', 'eleve_id'])->first(fn ($colonne) => in_array($colonne, $colonnes, true));
-                if ($colonneEleve && DB::table($table)->whereIn($colonneEleve, $idsEleves)->exists()) {
+                if ($activiteDans($table)) {
                     return ['supprimes' => 0, 'activite' => $table];
                 }
             }
 
+            if ($paiementsAnnules !== []) {
+                DB::table('ligne_paiement_eleve')->whereIn('id_paiement', $paiementsAnnules)->delete();
+                DB::table('paiement')->whereIn('id_paiement', $paiementsAnnules)->delete();
+            }
+            if (Schema::hasTable('plans_paiement')) {
+                DB::table('plans_paiement')->whereIn('eleve_id', $idsEleves)->delete();
+            }
             DB::table('ligneparents_eleves')->whereIn('id_eleve', $idsEleves)->delete();
             foreach ($eleves as $eleve) {
                 DB::table('ligne_inscription')
