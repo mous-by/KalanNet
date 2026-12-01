@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@php $lv2ParClasse = \App\Support\Lv2::parClasse($classes); @endphp
 @php
     // Ne recalculer activeTab que si le controleur ne l'a pas deja fourni
     // (ex: previewReinscription() force 'reinscription' meme quand la
@@ -126,7 +127,7 @@
                                         <select name="id_classe" class="form-select rounded-3" required data-planification-classe>
                                             <option value="">{{ __('inscriptions.select_classe') }}</option>
                                             @foreach($classes as $classe)
-                                                <option value="{{ $classe->id_classe }}" data-subvention="{{ \App\Support\SubventionEtat::classeEligible($classe) ? '1' : '0' }}" data-lv2="{{ \App\Support\Lv2::classeConcernee($classe) ? '1' : '0' }}" @selected(old('id_classe') == $classe->id_classe)>{{ $classe->nom_classe }}@if($classe->ordreEnseignement) - {{ $classe->ordreEnseignement }}@endif</option>
+                                                <option value="{{ $classe->id_classe }}" data-subvention="{{ \App\Support\SubventionEtat::classeEligible($classe) ? '1' : '0' }}" data-lv2="{{ implode(',', $lv2ParClasse[$classe->id_classe] ?? []) }}" @selected(old('id_classe') == $classe->id_classe)>{{ $classe->nom_classe }}@if($classe->ordreEnseignement) - {{ $classe->ordreEnseignement }}@endif</option>
                                             @endforeach
                                         </select>
                                     </div>
@@ -676,9 +677,12 @@
             const classeSelect = bloc.closest('form')?.querySelector('[data-planification-classe]');
             if (!classeSelect) return;
             const sync = () => {
-                const concernee = classeSelect.selectedOptions[0]?.dataset.lv2 === '1';
-                bloc.classList.toggle('d-none', !concernee);
-                if (!concernee) bloc.querySelector('select').value = '';
+                // Langues LV2 de la classe (vide : classe ou école sans LV2, le choix n'est pas demandé).
+                const langues = (classeSelect.selectedOptions[0]?.dataset.lv2 || '').split(',').filter(Boolean);
+                const choix = bloc.querySelector('select');
+                bloc.classList.toggle('d-none', langues.length === 0);
+                choix.querySelectorAll('option[value]:not([value=""])').forEach((o) => { const ok = langues.includes(o.value); o.hidden = !ok; o.disabled = !ok; });
+                if (!langues.includes(choix.value)) choix.value = '';
             };
             classeSelect.addEventListener('change', sync);
             sync();

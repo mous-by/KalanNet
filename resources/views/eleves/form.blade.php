@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@php $lv2ParClasse = \App\Support\Lv2::parClasse($classes); @endphp
     <div class="page-breadcrumb d-none d-sm-flex align-items-center mb-3">
         <div class="breadcrumb-title pe-3">{{ __('eleves.title') }}</div>
         <div class="ps-3">
@@ -80,7 +81,7 @@
                         <label class="form-label small fw-bold text-uppercase">{{ __('eleves.label_classe') }} <span class="text-danger">*</span></label>
                         <select name="id_classe" class="form-select js-eleve-classe" required>
                             @foreach($classes as $classe)
-                                <option value="{{ $classe->id_classe }}" data-subvention="{{ \App\Support\SubventionEtat::classeEligible($classe) ? '1' : '0' }}" data-lv2="{{ \App\Support\Lv2::classeConcernee($classe) ? '1' : '0' }}" @selected(old('id_classe', $eleve->id_classe) == $classe->id_classe)>{{ $classe->nom_classe }}</option>
+                                <option value="{{ $classe->id_classe }}" data-subvention="{{ \App\Support\SubventionEtat::classeEligible($classe) ? '1' : '0' }}" data-lv2="{{ implode(',', $lv2ParClasse[$classe->id_classe] ?? []) }}" @selected(old('id_classe', $eleve->id_classe) == $classe->id_classe)>{{ $classe->nom_classe }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -165,9 +166,12 @@
         const bloc = document.querySelector('.js-lv2-field');
         if (!classeSelect || !bloc) return;
         function sync() {
-            const concernee = classeSelect.selectedOptions[0]?.dataset.lv2 === '1';
-            bloc.classList.toggle('d-none', !concernee);
-            if (!concernee) bloc.querySelector('select').value = '';
+            // Langues LV2 de la classe (vide : classe ou école sans LV2, le choix n'est pas demandé).
+            const langues = (classeSelect.selectedOptions[0]?.dataset.lv2 || '').split(',').filter(Boolean);
+            const choix = bloc.querySelector('select');
+            bloc.classList.toggle('d-none', langues.length === 0);
+            choix.querySelectorAll('option[value]:not([value=""])').forEach((o) => { const ok = langues.includes(o.value); o.hidden = !ok; o.disabled = !ok; });
+            if (!langues.includes(choix.value)) choix.value = '';
         }
         classeSelect.addEventListener('change', sync);
         sync();

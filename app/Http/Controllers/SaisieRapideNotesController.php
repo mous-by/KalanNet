@@ -120,7 +120,7 @@ class SaisieRapideNotesController extends EvaluationController
                 'eleves' => $this->studentsForEvaluation($c['classe']->id_classe, $c['annee']->id_anneeScolaire, (int) $ligne->id_matiere)
                     ->map(fn ($e) => [
                         'id_eleve' => (int) $e->id_eleve,
-                        'nom' => trim($e->nom_eleve.' '.$e->prenom_eleve),
+                        'nom' => trim($e->prenom_eleve.' '.$e->nom_eleve),
                         'matricule' => $e->matricule,
                         'note' => isset($notes[$e->id_eleve]) && $notes[$e->id_eleve] !== null ? rtrim(rtrim(number_format((float) $notes[$e->id_eleve], 2, ',', ''), '0'), ',') : '',
                     ])->values(),

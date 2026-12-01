@@ -48,7 +48,7 @@ class CsbSupportClient
     {
         $reporter = [
             'ref' => $this->ref($user), 'name' => $user->nomPrenom, 'role' => $user->droit,
-            'organization' => $user->ecole?->nomEcole, 'email' => $user->email ?: null, 'phone' => $user->telephone ? (string) $user->telephone : null,
+            'organization' => $this->etablissement($user), 'email' => $user->email ?: null, 'phone' => $user->telephone ? (string) $user->telephone : null,
         ];
 
         return $this->call(fn ($http) => $this->post($http, '/api/v1/tickets', $data + ['reporter' => array_filter($reporter)], $attachment))->json('data');
@@ -62,6 +62,15 @@ class CsbSupportClient
     public function attachment(User $user, string $number, int $messageId): Response
     {
         return $this->call(fn ($http) => $http->get('/api/v1/tickets/'.rawurlencode($number).'/messages/'.$messageId.'/piece-jointe', ['reporter_ref' => $this->ref($user)]));
+    }
+
+    /** Établissement du demandeur : l'école active de la session (compte lié à plusieurs écoles), sinon celle du compte. */
+    private function etablissement(User $user): ?string
+    {
+        $idEcole = session('idEcole') ?: $user->idEcole;
+        $nom = $idEcole ? \App\Models\Ecole::withoutGlobalScopes()->whereKey($idEcole)->value('nomEcole') : null;
+
+        return $nom ? mb_substr(trim($nom), 0, 150) : null;
     }
 
     private function ref(User $user): string

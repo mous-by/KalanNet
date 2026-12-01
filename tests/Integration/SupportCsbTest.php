@@ -43,7 +43,8 @@ class SupportCsbTest extends IntegrationTestCase
             ->assertRedirect('/support-csb/TCK-2026-0042')->assertSessionHas('success');
         Http::assertSent(fn (Request $r) => $r->method() === 'POST' && $r->url() === 'https://csb.test/api/v1/tickets'
             && $r->hasHeader('Authorization', 'Bearer csb_test') && $r['reporter']['ref'] === (string) $enseignant->idUtilisateur
-            && $r['reporter']['name'] === $enseignant->nomPrenom);
+            && $r['reporter']['name'] === $enseignant->nomPrenom
+            && $r['reporter']['organization'] === \Illuminate\Support\Facades\DB::table('ecole')->where('idEcole', 1)->value('nomEcole'));
 
         $this->get('/support-csb/TCK-2026-0042')->assertOk()->assertSee('Videz le cache du navigateur.')->assertSee('guide.pdf');
         $this->post('/support-csb/TCK-2026-0042/messages', ['body' => 'Toujours vide.'])->assertRedirect('/support-csb/TCK-2026-0042');
