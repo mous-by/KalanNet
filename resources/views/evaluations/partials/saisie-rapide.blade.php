@@ -1,0 +1,380 @@
+{{--
+    Saisie rapide des notes : après les fiches de notes remplies au bic, toutes les matières d'une classe se saisissent
+    à la suite (élèves dans l'ordre de la fiche). Étapes : classe -> année -> devoir ou composition et période -> notes.
+    Voir App\Http\Controllers\SaisieRapideNotesController.
+--}}
+@php
+    $anneeEnCours = \App\Models\AnneeScolaire::enCours((int) (session('idEcole') ?: auth()->user()->idEcole) ?: null)?->id_anneeScolaire;
+    // Devoir d'abord, puis composition, puis les autres types de l'école.
+    $typesNote = $notes->unique(fn ($n) => strtolower((string) $n->typeNote))
+        ->sortBy(fn ($n) => [array_search(strtolower((string) $n->typeNote), ['devoir', 'composition'], true) === false ? 9 : array_search(strtolower((string) $n->typeNote), ['devoir', 'composition'], true), (string) $n->typeNote])->values();
+@endphp
+<div class="modal fade" id="saisieRapideModal" tabindex="-1" aria-labelledby="saisieRapideTitre" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down">
+        <div class="modal-content border-0 saisie-rapide">
+            <div class="modal-header saisie-rapide-entete">
+                <div>
+                    <h5 class="modal-title fw-bold" id="saisieRapideTitre"><i class="bi bi-lightning-charge-fill me-1"></i>Saisie rapide des notes</h5>
+                    <div class="small opacity-75" data-sr-resume>Recopiez les fiches de notes remplies : toutes les matières à la suite.</div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-sr-fermer aria-label="Fermer"></button>
+            </div>
+            <div class="px-3 pt-3">
+                <ol class="saisie-rapide-etapes" aria-label="Étapes">
+                    <li data-sr-pastille="1" class="actif"><span>1</span>Classe</li>
+                    <li data-sr-pastille="2"><span>2</span>Année</li>
+                    <li data-sr-pastille="3"><span>3</span>Devoir ou composition</li>
+                    <li data-sr-pastille="4"><span>4</span>Notes</li>
+                </ol>
+            </div>
+            <div class="modal-body">
+                {{-- Étape 1 : classe --}}
+                <div data-sr-etape="1">
+                    <label class="form-label fw-bold" for="sr_classe">Quelle classe voulez-vous saisir ?</label>
+                    <select id="sr_classe" class="form-select form-select-lg" data-sans-recherche>
+                        <option value="">Choisir la classe</option>
+                        @foreach($classes as $classe)
+                            <option value="{{ $classe->id_classe }}" data-ordre="{{ $classe->ordreEnseignement }}">{{ $classe->nom_classe }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                {{-- Étape 2 : année --}}
+                <div data-sr-etape="2" class="d-none">
+                    <label class="form-label fw-bold" for="sr_annee">Année scolaire</label>
+                    <select id="sr_annee" class="form-select form-select-lg" data-sans-recherche>
+                        @foreach($annees as $annee)
+                            <option value="{{ $annee->id_anneeScolaire }}" @selected((int) $annee->id_anneeScolaire === (int) $anneeEnCours)>{{ $annee->annee }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                {{-- Étape 3 : devoir ou composition, période --}}
+                <div data-sr-etape="3" class="d-none">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold d-block">Que saisissez-vous ?</label>
+                            <div class="d-flex flex-wrap gap-2" role="radiogroup">
+                                @foreach($typesNote as $type)
+                                    <input type="radio" class="btn-check" name="sr_type" id="sr_type_{{ $type->id_note }}" value="{{ $type->id_note }}" data-devoir="{{ strtolower((string) $type->typeNote) === 'devoir' || in_array(strtolower((string) $type->codeNote), ['dv', 'devoir'], true) ? '1' : '0' }}" @checked($loop->first)>
+                                    <label class="btn btn-outline-primary btn-lg" for="sr_type_{{ $type->id_note }}">{{ ucfirst(strtolower((string) $type->typeNote)) }} <small class="opacity-75">/ {{ rtrim(rtrim(number_format((float) ($type->valeur ?: 20), 2, ',', ''), '0'), ',') }}</small></label>
+                                @endforeach
+                            </div>
+                        </div>
+                        <div class="col-md-3" data-sr-bloc-rang>
+                            <label class="form-label fw-bold" for="sr_rang">Quel devoir ?</label>
+                            <select id="sr_rang" class="form-select" data-sans-recherche>
+                                @foreach([1, 2, 3, 4, 5] as $r)
+                                    <option value="{{ $r }}">Devoir {{ $r }}</option>
+                                @endforeach
+                            </select>
+                            <div class="form-text">Comme les colonnes de la fiche.</div>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold" for="sr_periode">Période</label>
+                            <select id="sr_periode" class="form-select" data-sans-recherche>
+                                <option value="">Choisir</option>
+                                @foreach($trimestres as $t)
+                                    <option value="t{{ $t->id_trimestre }}" data-genre="t">{{ $t->nom_trimestre }}</option>
+                                @endforeach
+                                @foreach($moisOptions as $num => $libelle)
+                                    <option value="m{{ $num }}" data-genre="m">{{ $libelle }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold" for="sr_date">Date (si l'évaluation est créée)</label>
+                            <input type="date" id="sr_date" class="form-control" value="{{ now()->toDateString() }}">
+                        </div>
+                    </div>
+                    <div class="alert alert-light border mt-3 mb-0 small">
+                        <i class="bi bi-info-circle me-1"></i>Si ce devoir (ou cette composition) existe déjà pour une matière, ses notes s'affichent et peuvent être complétées ou corrigées. Sinon, l'évaluation est créée à l'enregistrement. Une matière laissée vide n'est pas touchée.
+                    </div>
+                </div>
+
+                {{-- Étape 4 : notes de toutes les matières, à la suite --}}
+                <div data-sr-etape="4" class="d-none">
+                    <div class="saisie-rapide-barre mb-3">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <span class="sr-pastille" data-sr-compteur>0 note</span>
+                            <span class="sr-legende sr-etat-complete"><i class="bi bi-check-circle-fill"></i><b data-sr-nb="complete">0</b> complète(s)</span>
+                            <span class="sr-legende sr-etat-encours"><i class="bi bi-hourglass-split"></i><b data-sr-nb="encours">0</b> en cours</span>
+                            <span class="sr-legende sr-etat-vide"><i class="bi bi-circle"></i><b data-sr-nb="vide">0</b> à saisir</span>
+                            <button type="button" class="btn btn-sm btn-primary ms-auto" data-sr-suite><i class="bi bi-skip-forward-fill me-1"></i>Matière suivante à saisir</button>
+                        </div>
+                        <div class="d-flex flex-wrap gap-1" data-sr-sommaire></div>
+                        <div class="small text-muted mt-2"><i class="bi bi-keyboard me-1"></i>Entrée ou ↓ : élève suivant · ↑ : précédent · virgule ou point acceptés</div>
+                    </div>
+                    <div data-sr-grille></div>
+                </div>
+            </div>
+            <div class="modal-footer justify-content-between">
+                <button type="button" class="btn btn-light" data-sr-precedent><i class="bi bi-arrow-left me-1"></i>Précédent</button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-primary px-4" data-sr-suivant>Suivant<i class="bi bi-arrow-right ms-1"></i></button>
+                    <button type="button" class="btn btn-success px-4 d-none" data-sr-enregistrer><i class="bi bi-check2-circle me-1"></i>Enregistrer les notes</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .saisie-rapide-entete { background: var(--theme-accent, #146c43); color: var(--text-on-accent, #fff); }
+    .saisie-rapide-etapes { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0; flex-wrap: wrap; }
+    .saisie-rapide-etapes li { flex: 1 1 140px; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--bs-tertiary-bg, #f3f4f6); font-size: .85rem; font-weight: 600; color: var(--text-muted, #6b7280); }
+    .saisie-rapide-etapes li span { width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #fff; border: 1px solid currentColor; font-size: .78rem; }
+    .saisie-rapide-etapes li.actif { background: var(--theme-accent, #146c43); color: var(--text-on-accent, #fff); }
+    .saisie-rapide-etapes li.actif span { color: var(--theme-accent, #146c43); border-color: #fff; }
+    .saisie-rapide-etapes li.fait span { background: var(--theme-accent, #146c43); color: #fff; }
+    .sr-pastille { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px 10px; font-size: .76rem; font-weight: 700; border: 1px solid #d1d5db; background: #fff; color: #374151; }
+    .sr-pastille.ok { background: #dcfce7; border-color: #86efac; color: #166534; }
+    .sr-pastille.partiel { background: #fef9c3; border-color: #fde047; color: #854d0e; }
+    .sr-pastille.info { background: #e0f2fe; border-color: #7dd3fc; color: #075985; }
+    .saisie-rapide-etapes li.fait { color: var(--theme-accent, #146c43); }
+    .saisie-rapide-matiere { border: 1px solid var(--border-color, #e5e7eb); border-inline-start-width: 6px; border-radius: 12px; margin-bottom: 18px; overflow: hidden; transition: border-color .2s; }
+    /* Trois états bien distincts : complète (vert plein), en cours (orangé), rien de saisi (gris, pointillés). */
+    .sr-etat-complete { --sr-fond: #16a34a; --sr-texte: #fff; --sr-clair: #dcfce7; --sr-bord: #16a34a; }
+    .sr-etat-encours { --sr-fond: #f59e0b; --sr-texte: #1f2937; --sr-clair: #fef3c7; --sr-bord: #f59e0b; }
+    .sr-etat-vide { --sr-fond: #fff; --sr-texte: #4b5563; --sr-clair: #f9fafb; --sr-bord: #9ca3af; }
+    .saisie-rapide-matiere.sr-etat-complete, .saisie-rapide-matiere.sr-etat-encours, .saisie-rapide-matiere.sr-etat-vide { border-color: var(--sr-bord); }
+    .saisie-rapide-matiere.sr-etat-vide { border-style: dashed; }
+    .saisie-rapide-matiere[class*="sr-etat"] > header { background: var(--sr-clair); }
+    .sr-etat-libelle { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 3px 11px; font-size: .78rem; font-weight: 800; background: var(--sr-fond); color: var(--sr-texte); border: 1px solid var(--sr-bord); }
+    .sr-etat-vide .sr-etat-libelle { border-style: dashed; }
+    .sr-progression { height: 4px; background: #e5e7eb; }
+    .sr-progression > div { height: 100%; width: 0; background: var(--sr-bord, #16a34a); transition: width .2s; }
+    .sr-matiere-lien { display: inline-flex; align-items: center; gap: 5px; border-radius: 8px; padding: 4px 10px; font-size: .8rem; font-weight: 700; text-decoration: none; background: var(--sr-fond); color: var(--sr-texte) !important; border: 1.5px solid var(--sr-bord); }
+    .sr-matiere-lien.sr-etat-vide { border-style: dashed; }
+    .sr-matiere-lien small { font-weight: 600; opacity: .85; }
+    .sr-matiere-lien:hover { filter: brightness(.95); }
+    .sr-legende { display: inline-flex; align-items: center; gap: 4px; font-size: .8rem; font-weight: 600; color: #374151; }
+    .sr-legende i { color: var(--sr-bord); }
+    .sr-legende.sr-etat-vide i { color: #9ca3af; }
+    .saisie-rapide-matiere > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: var(--bs-tertiary-bg, #f8fafc); border-bottom: 1px solid var(--border-color, #e5e7eb); }
+    .saisie-rapide-matiere table { margin: 0; }
+    .saisie-rapide-matiere td, .saisie-rapide-matiere th { padding: 4px 10px; vertical-align: middle; }
+    .saisie-rapide-note { width: 110px; text-align: center; font-weight: 700; font-size: 1.05rem; }
+    #saisieRapideModal .saisie-rapide-note.is-invalid, #saisieRapideModal .saisie-rapide-note.is-invalid:focus { background: #fee2e2 !important; border: 2px solid #dc2626 !important; color: #b91c1c !important; }
+    .saisie-rapide-note:focus { box-shadow: 0 0 0 .2rem rgba(37, 99, 235, .25); }
+    tr:has(.saisie-rapide-note:focus) { background: rgba(37, 99, 235, .06); }
+    .saisie-rapide-barre { position: sticky; top: -16px; z-index: 2; background: var(--bg-card, #fff); padding: 8px 0; }
+</style>
+
+@push('scripts')
+<script>
+(function () {
+    const modal = document.getElementById('saisieRapideModal');
+    if (!modal || typeof bootstrap === 'undefined') return;
+    const fenetre = bootstrap.Modal.getOrCreateInstance(modal);
+    const $ = (s) => modal.querySelector(s);
+    const urlCharger = @json(route('evaluations.saisie-rapide.charger'));
+    const urlEnregistrer = @json(route('evaluations.saisie-rapide.enregistrer'));
+    let etape = 1, sur = 20, modifie = false, chargee = '';
+
+    const typeChoisi = () => modal.querySelector('input[name="sr_type"]:checked');
+    const choix = () => ({
+        id_classe: $('#sr_classe').value,
+        id_annee_scolaire: $('#sr_annee').value,
+        id_note: typeChoisi()?.value || '',
+        periode: $('#sr_periode').value,
+        rang: typeChoisi()?.dataset.devoir === '1' ? $('#sr_rang').value : '',
+    });
+
+    // Périodes possibles selon la classe : mois au Fondamental I, trimestre ou mois au Fondamental II, trimestre ailleurs.
+    function periodes() {
+        const ordre = $('#sr_classe').selectedOptions[0]?.dataset.ordre || '';
+        const mois = ordre === 'fondamentale1' || ordre === 'fondamentale2', trimestre = ordre !== 'fondamentale1';
+        $('#sr_periode').querySelectorAll('option[data-genre]').forEach((o) => {
+            const ok = o.dataset.genre === 'm' ? mois : trimestre;
+            o.hidden = !ok; o.disabled = !ok;
+            if (!ok && o.selected) $('#sr_periode').value = '';
+        });
+    }
+    function rang() { $('[data-sr-bloc-rang]').classList.toggle('d-none', typeChoisi()?.dataset.devoir !== '1'); }
+
+    function afficher(n) {
+        etape = n;
+        modal.querySelectorAll('[data-sr-etape]').forEach((e) => e.classList.toggle('d-none', e.dataset.srEtape !== String(n)));
+        modal.querySelectorAll('[data-sr-pastille]').forEach((p) => {
+            const i = Number(p.dataset.srPastille);
+            p.classList.toggle('actif', i === n); p.classList.toggle('fait', i < n);
+        });
+        $('[data-sr-precedent]').classList.toggle('invisible', n === 1);
+        $('[data-sr-suivant]').classList.toggle('d-none', n === 4);
+        $('[data-sr-enregistrer]').classList.toggle('d-none', n !== 4);
+        const premier = modal.querySelector(`[data-sr-etape="${n}"] select, [data-sr-etape="${n}"] .saisie-rapide-note`);
+        setTimeout(() => premier?.focus(), 150);
+    }
+
+    function erreur(texte) {
+        if (typeof Swal !== 'undefined') Swal.fire({ icon: 'warning', text: texte, confirmButtonText: 'OK' });
+        else alert(texte);
+    }
+
+    function compter() {
+        const champs = [...modal.querySelectorAll('.saisie-rapide-note')];
+        const remplis = champs.filter((c) => c.value.trim() !== '').length;
+        $('[data-sr-compteur]').textContent = `${remplis} / ${champs.length} note(s) saisie(s)`;
+        $('[data-sr-compteur]').className = 'sr-pastille ' + (remplis === 0 ? '' : remplis === champs.length ? 'ok' : 'partiel');
+        const nb = { complete: 0, encours: 0, vide: 0 };
+        const icones = { complete: 'bi-check-circle-fill', encours: 'bi-hourglass-split', vide: 'bi-circle' };
+        const libelles = { complete: 'Complète', encours: 'En cours', vide: 'À saisir' };
+        modal.querySelectorAll('[data-sr-matiere]').forEach((bloc) => {
+            const c = [...bloc.querySelectorAll('.saisie-rapide-note')];
+            const n = c.filter((x) => x.value.trim() !== '').length;
+            const etat = n === 0 ? 'vide' : n === c.length ? 'complete' : 'encours';
+            nb[etat]++;
+            bloc.dataset.srEtat = etat;
+            bloc.classList.remove('sr-etat-complete', 'sr-etat-encours', 'sr-etat-vide');
+            bloc.classList.add('sr-etat-' + etat);
+            bloc.querySelector('[data-sr-avancement]').innerHTML = `<span class="sr-etat-libelle"><i class="bi ${icones[etat]}"></i>${libelles[etat]} · ${n} / ${c.length}</span>`;
+            bloc.querySelector('[data-sr-barre]').style.width = (c.length ? Math.round(100 * n / c.length) : 0) + '%';
+            const lien = modal.querySelector(`[data-sr-lien="${bloc.dataset.srMatiere}"]`);
+            if (lien) {
+                lien.className = 'sr-matiere-lien sr-etat-' + etat;
+                lien.querySelector('i').className = 'bi ' + icones[etat];
+                lien.querySelector('small').textContent = etat === 'complete' ? '' : `${n}/${c.length}`;
+                lien.title = `${libelles[etat]} : ${n} note(s) sur ${c.length}`;
+            }
+        });
+        Object.entries(nb).forEach(([k, v]) => { const el = modal.querySelector(`[data-sr-nb="${k}"]`); if (el) el.textContent = v; });
+        const suite = $('[data-sr-suite]');
+        if (suite) suite.disabled = nb.encours + nb.vide === 0;
+    }
+
+    function valider(champ) {
+        const v = champ.value.trim().replace(',', '.');
+        const ok = v === '' || (/^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= sur);
+        champ.classList.toggle('is-invalid', !ok);
+        champ.title = ok ? '' : `Note invalide : un nombre de 0 à ${sur}`;
+        return ok;
+    }
+
+    function texte(t) { const s = document.createElement('span'); s.textContent = t ?? ''; return s.innerHTML; }
+
+    function grille(donnees) {
+        sur = Number(donnees.sur) || 20;
+        const type = typeChoisi()?.nextElementSibling?.childNodes[0]?.textContent?.trim() || '';
+        $('[data-sr-resume]').textContent = `${donnees.classe} · ${type}${choix().rang ? ' ' + choix().rang : ''} · ${$('#sr_periode').selectedOptions[0]?.textContent || ''} · notes sur ${sur}`;
+        if (!donnees.matieres.length) {
+            $('[data-sr-grille]').innerHTML = '<div class="alert alert-info">Aucune matière avec des élèves dans cette classe pour cette année.</div>';
+            $('[data-sr-sommaire]').innerHTML = '';
+            return;
+        }
+        $('[data-sr-sommaire]').innerHTML = donnees.matieres.map((m) => `<a href="#sr_m_${m.id_matiere}" class="sr-matiere-lien sr-etat-vide" data-sr-lien="${m.id_matiere}"><i class="bi bi-circle"></i>${texte(m.nom)} <small></small></a>`).join('');
+        $('[data-sr-grille]').innerHTML = (donnees.a_valider ? '<div class="alert alert-warning small"><i class="bi bi-hourglass-split me-1"></i>Les notes seront en attente de validation avant le bulletin.</div>' : '')
+            + donnees.matieres.map((m) => `
+            <section class="saisie-rapide-matiere" id="sr_m_${m.id_matiere}" data-sr-matiere="${m.id_matiere}">
+                <header>
+                    <strong class="fs-6">${texte(m.nom)}</strong>
+                    ${m.enseignant ? `<span class="small text-muted"><i class="bi bi-person me-1"></i>${texte(m.enseignant)}</span>` : ''}
+                    ${m.id_evaluation ? '<span class="sr-pastille info"><i class="bi bi-pencil"></i>Évaluation existante : à compléter ou corriger</span>' : '<span class="sr-pastille"><i class="bi bi-plus"></i>Nouvelle évaluation</span>'}
+                    <span class="ms-auto" data-sr-avancement></span>
+                </header>
+                <div class="sr-progression" aria-hidden="true"><div data-sr-barre></div></div>
+                <table class="table table-sm table-striped">
+                    <thead><tr><th style="width:48px">N°</th><th>Élève</th><th class="text-center" style="width:140px">Note / ${sur}</th></tr></thead>
+                    <tbody>${m.eleves.map((e, i) => `
+                        <tr><td class="text-muted">${i + 1}</td><td>${texte(e.nom)}${e.matricule ? ` <small class="text-muted">${texte(e.matricule)}</small>` : ''}</td>
+                        <td class="text-center"><input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm saisie-rapide-note mx-auto" data-matiere="${m.id_matiere}" data-eleve="${e.id_eleve}" value="${texte(e.note)}" aria-label="Note de ${texte(e.nom)} en ${texte(m.nom)}"></td></tr>`).join('')}
+                    </tbody>
+                </table>
+            </section>`).join('');
+        compter();
+    }
+
+    function charger() {
+        const c = choix();
+        const cle = JSON.stringify(c);
+        if (cle === chargee) { afficher(4); return; }
+        $('[data-sr-grille]').innerHTML = '<div class="text-center py-5 text-muted"><div class="spinner-border mb-2"></div><div>Chargement des matières et des élèves…</div></div>';
+        afficher(4);
+        fetch(urlCharger + '?' + new URLSearchParams(c), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+            .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.message || Object.values(d.errors || {})[0]?.[0] || 'Chargement impossible.'); return d; })
+            .then((d) => { chargee = cle; modifie = false; grille(d); setTimeout(() => modal.querySelector('.saisie-rapide-note')?.focus(), 100); })
+            .catch((e) => { afficher(3); erreur(e.message); });
+    }
+
+    $('[data-sr-suivant]').addEventListener('click', () => {
+        if (etape === 1 && !$('#sr_classe').value) return erreur('Choisissez la classe.');
+        if (etape === 2 && !$('#sr_annee').value) return erreur("Choisissez l'année scolaire.");
+        if (etape === 3) {
+            if (!typeChoisi()) return erreur('Choisissez devoir ou composition.');
+            if (!$('#sr_periode').value) return erreur('Choisissez la période.');
+            if (modifie && chargee !== JSON.stringify(choix()) && !confirm('Les notes saisies et non enregistrées seront perdues. Continuer ?')) return;
+            return charger();
+        }
+        afficher(etape + 1);
+    });
+    $('[data-sr-precedent]').addEventListener('click', () => afficher(Math.max(1, etape - 1)));
+    $('#sr_classe').addEventListener('change', periodes);
+    modal.querySelectorAll('input[name="sr_type"]').forEach((r) => r.addEventListener('change', rang));
+    modal.querySelectorAll('#sr_classe, #sr_annee').forEach((s) => s.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('[data-sr-suivant]').click(); } }));
+
+    // Saisie au clavier : Entrée ou flèche bas = élève suivant (puis matière suivante), flèche haut = précédent.
+    $('[data-sr-grille]').addEventListener('keydown', (e) => {
+        if (!e.target.classList.contains('saisie-rapide-note')) return;
+        const champs = [...modal.querySelectorAll('.saisie-rapide-note')];
+        const i = champs.indexOf(e.target);
+        if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); valider(e.target); (champs[i + 1] || $('[data-sr-enregistrer]')).focus(); champs[i + 1]?.select(); }
+        if (e.key === 'ArrowUp') { e.preventDefault(); champs[i - 1]?.focus(); champs[i - 1]?.select(); }
+    });
+    $('[data-sr-grille]').addEventListener('input', (e) => {
+        if (!e.target.classList.contains('saisie-rapide-note')) return;
+        modifie = true; valider(e.target); compter();
+    });
+    function allerA(bloc) {
+        if (!bloc) return;
+        bloc.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const champ = [...bloc.querySelectorAll('.saisie-rapide-note')].find((c) => c.value.trim() === '') || bloc.querySelector('.saisie-rapide-note');
+        setTimeout(() => { champ?.focus({ preventScroll: true }); champ?.select(); }, 350);
+    }
+    $('[data-sr-sommaire]').addEventListener('click', (e) => {
+        const lien = e.target.closest('[data-sr-lien]');
+        if (!lien) return;
+        e.preventDefault();
+        allerA(modal.querySelector(`[data-sr-matiere="${lien.dataset.srLien}"]`));
+    });
+    // Matière suivante à saisir : la prochaine (après celle où l'on est) qui n'est pas complète.
+    $('[data-sr-suite]').addEventListener('click', () => {
+        const blocs = [...modal.querySelectorAll('[data-sr-matiere]')];
+        const actuel = document.activeElement?.closest?.('[data-sr-matiere]');
+        const depart = actuel ? blocs.indexOf(actuel) + 1 : 0;
+        const ordre = [...blocs.slice(depart), ...blocs.slice(0, depart)];
+        allerA(ordre.find((b) => b.dataset.srEtat !== 'complete'));
+    });
+    $('[data-sr-grille]').addEventListener('focusin', (e) => { if (e.target.classList.contains('saisie-rapide-note')) e.target.select(); });
+
+    $('[data-sr-enregistrer]').addEventListener('click', () => {
+        const champs = [...modal.querySelectorAll('.saisie-rapide-note')];
+        const faux = champs.filter((c) => !valider(c));
+        if (faux.length) { faux[0].focus(); return erreur(`${faux.length} note(s) invalide(s), en rouge : un nombre de 0 à ${sur}.`); }
+        const notes = {};
+        champs.forEach((c) => { (notes[c.dataset.matiere] ??= {})[c.dataset.eleve] = c.value.trim(); });
+        const bouton = $('[data-sr-enregistrer]');
+        bouton.disabled = true;
+        fetch(urlEnregistrer, {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': @json(csrf_token()) },
+            body: JSON.stringify({ ...choix(), date_evaluation: $('#sr_date').value, notes }),
+        })
+            .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.message && !d.errors ? d.message : Object.values(d.errors || {})[0]?.[0] || 'Enregistrement impossible.'); return d; })
+            .then((d) => {
+                modifie = false; chargee = '';
+                fenetre.hide();
+                if (typeof Swal !== 'undefined') Swal.fire({ icon: 'success', title: 'Notes enregistrées', text: d.message, confirmButtonText: 'OK' }).then(() => location.reload());
+                else { alert(d.message); location.reload(); }
+            })
+            .catch((e) => erreur(e.message))
+            .finally(() => { bouton.disabled = false; });
+    });
+
+    modal.querySelectorAll('[data-sr-fermer]').forEach((b) => b.addEventListener('click', () => {
+        if (modifie && !confirm('Les notes saisies ne sont pas enregistrées. Fermer quand même ?')) return;
+        fenetre.hide();
+    }));
+    modal.addEventListener('show.bs.modal', () => { periodes(); rang(); afficher(1); });
+})();
+</script>
+@endpush

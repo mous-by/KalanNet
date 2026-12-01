@@ -973,8 +973,8 @@ class InscriptionController extends Controller
     }
 
     /**
-     * Jardin : Petite (ou Moyenne) section -> Grande section -> 1ère année.
-     * Même lettre de classe si elle existe (« Petite section A » -> « Grande section A »).
+     * Jardin : Petite -> Moyenne -> Grande section -> 1ère année (Petite -> Grande si l'école n'a pas de Moyenne section).
+     * Même lettre de classe si elle existe (« Petite section A » -> « Moyenne section A »).
      */
     private function suggestApresJardin(Classe $sourceClasse, $classes): ?Classe
     {
@@ -991,7 +991,16 @@ class InscriptionController extends Controller
         }
 
         if (ClasseSuivante::ordre(Ordres::JARDIN, $sourceClasse->nom_classe) === Ordres::JARDIN) {
-            return $autres->first(fn ($c) => $c->ordreEnseignement === Ordres::JARDIN && str_contains($normaliser($c->nom_classe), 'grande section'));
+            // Section suivante qui existe dans l'école : Moyenne, sinon Grande (école à deux sections).
+            $depart = (int) ClasseSuivante::section($sourceClasse->nom_classe);
+            foreach (array_slice(['petite', 'moyenne', 'grande'], $depart + 1) as $section) {
+                $cible = $autres->first(fn ($c) => $c->ordreEnseignement === Ordres::JARDIN && str_contains($normaliser($c->nom_classe), $section.' section'));
+                if ($cible) {
+                    return $cible;
+                }
+            }
+
+            return null;
         }
 
         return $autres->first(fn ($c) => $c->ordreEnseignement !== Ordres::JARDIN && $this->extractClasseLevel($c->nom_classe) === 1);

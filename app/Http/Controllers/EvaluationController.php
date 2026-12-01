@@ -72,7 +72,7 @@ class EvaluationController extends Controller
         return view('evaluations.index', $context + compact('evaluations', 'filters', 'compositionsEnDouble', 'depuis'));
     }
 
-    private const MOIS = [1 => 'Janvier', 2 => 'Février', 3 => 'Mars', 4 => 'Avril', 5 => 'Mai', 6 => 'Juin', 9 => 'Septembre', 10 => 'Octobre', 11 => 'Novembre', 12 => 'Décembre'];
+    protected const MOIS = [1 => 'Janvier', 2 => 'Février', 3 => 'Mars', 4 => 'Avril', 5 => 'Mai', 6 => 'Juin', 9 => 'Septembre', 10 => 'Octobre', 11 => 'Novembre', 12 => 'Décembre'];
 
     /** « En cours » : évaluations des derniers jours et à venir. */
     private const JOURS_EN_COURS = 45;

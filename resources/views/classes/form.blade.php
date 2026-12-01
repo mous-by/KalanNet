@@ -153,6 +153,12 @@
                         <div class="col-md-6">
                             <label class="form-label" for="nom_classe">{{ __('classes.th_nom') }} <span class="text-danger">*</span></label>
                             <input type="text" class="form-control" id="nom_classe" name="nom_classe" value="{{ old('nom_classe', $classe->nom_classe) }}" placeholder="{{ __('classes.name_placeholder') }}" required>
+                            {{-- Jardin : les trois sections, proposées dans le champ (la lettre « A », « B »… peut s'ajouter). --}}
+                            <datalist id="sections-jardin">
+                                <option value="Petite section"></option>
+                                <option value="Moyenne section"></option>
+                                <option value="Grande section"></option>
+                            </datalist>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label" for="ordre_enseignement">{{ __('classes.ordre_label') }} <span class="text-danger">*</span></label>
@@ -431,6 +437,12 @@
             const nomJardin = @json($nomJardinPropose ?? 'Petite section');
             let nomAuto = '';
             if (ordreSelect && champNom) {
+                const listeSections = () => {
+                    if (ordreSelect.value === 'jardin') champNom.setAttribute('list', 'sections-jardin');
+                    else champNom.removeAttribute('list');
+                };
+                listeSections();
+                ordreSelect.addEventListener('change', listeSections);
                 ordreSelect.addEventListener('change', function () {
                     const libre = champNom.value.trim() === '' || champNom.value === nomAuto;
                     if (ordreSelect.value === 'jardin' && libre) {

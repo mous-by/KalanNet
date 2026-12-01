@@ -106,6 +106,12 @@
             <i class="bi bi-printer"></i>
             <span>Fiches de notes à imprimer</span>
         </a>
+        @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('evaluation_modification'))
+            <button type="button" class="btn btn-sm btn-warning fw-semibold d-inline-flex align-items-center gap-1 shadow-sm me-1" data-bs-toggle="modal" data-bs-target="#saisieRapideModal" title="Recopier les fiches de notes remplies : toutes les matières d'une classe à la suite">
+                <i class="bi bi-lightning-charge-fill"></i>
+                <span>Saisie rapide des notes</span>
+            </button>
+        @endif
     @if(auth()->user()->userHasPermission('evaluation_création'))
             <a href="{{ route('evaluations.create') }}" class="btn btn-sm d-inline-flex align-items-center gap-1 shadow-sm text-white" style="background-color: var(--theme-accent) !important; color: var(--text-on-accent) !important; border: none;">
                 <i class="bi bi-plus-lg"></i>
@@ -212,6 +218,9 @@
             @endif
         </div>
     </div>
+    @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('evaluation_modification'))
+        @include('evaluations.partials.saisie-rapide')
+    @endif
 @endsection
 
 @push('scripts')

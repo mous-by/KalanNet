@@ -170,6 +170,8 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/evaluations/{id}/note-classe', [EvaluationController::class, 'noteClasse'])->name('evaluations.note-classe');
     Route::delete('/evaluations/{id}', [EvaluationController::class, 'destroy'])->name('evaluations.destroy');
     Route::get('/evaluations/fiches-vierges', [EvaluationController::class, 'fichesVierges'])->name('evaluations.fiches-vierges');
+    Route::get('/evaluations/saisie-rapide/charger', [\App\Http\Controllers\SaisieRapideNotesController::class, 'charger'])->name('evaluations.saisie-rapide.charger');
+    Route::post('/evaluations/saisie-rapide', [\App\Http\Controllers\SaisieRapideNotesController::class, 'enregistrer'])->name('evaluations.saisie-rapide.enregistrer');
     Route::get('/evaluations/fiches-vierges/pdf', [EvaluationController::class, 'fichesViergesPdf'])->name('evaluations.fiches-vierges.pdf');
     Route::get('/evaluations/{id}/pdf', [EvaluationController::class, 'downloadNotesPdf'])->name('evaluations.pdf');
     Route::get('/evaluations/{id}', [EvaluationController::class, 'show'])->name('evaluations.show');
