@@ -372,6 +372,7 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('/configuration/reversements/{paiement}/recu', [RevendeurController::class, 'markReversementRecu'])->name('configuration.reversements.recu');
 
     Route::post('/configuration/maintenance', [MaintenanceController::class, 'toggle'])->name('configuration.maintenance.toggle');
+    Route::post('/configuration/campagne-paiement', [\App\Http\Controllers\CampagnePaiementController::class, 'enregistrer'])->name('configuration.campagne-paiement');
 
     // Revendeurs — espace en libre-service
     Route::get('/revendeur', [RevendeurController::class, 'dashboard'])->name('revendeur.dashboard');

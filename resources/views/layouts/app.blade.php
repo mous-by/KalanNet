@@ -110,6 +110,7 @@
                 @include('partials.bandeau-assistance')
                 @include('partials.demande-assistance')
                 @include('partials.bienvenue-admin')
+                @include('partials.campagne-paiement')
                 @unless(request()->routeIs('dashboard') || View::hasSection('sans_retour'))
                     {{-- Flèche retour de toutes les pages : vers la page parente du fil d'Ariane (lien posé par le script plus bas), sinon le tableau de bord. --}}
                     <div class="page-retour mb-2" data-page-retour>

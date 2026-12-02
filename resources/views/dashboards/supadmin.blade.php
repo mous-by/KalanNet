@@ -20,6 +20,59 @@
     <div class="alert alert-danger border-0 border-start border-danger border-4">{{ $errors->first() }}</div>
 @endif
 
+@php
+    $campagne = \App\Support\CampagnePaiement::reglage();
+    $campagneEnCours = \App\Support\CampagnePaiement::enCours($campagne);
+@endphp
+<div class="card theme-card shadow-sm mb-4 {{ $campagneEnCours ? 'border-warning' : '' }}">
+    <div class="card-body p-4">
+        <div class="d-flex align-items-center gap-3 mb-3">
+            <div class="widget-icon rounded-3 {{ $campagneEnCours ? 'bg-warning-subtle text-warning' : 'theme-icon-box' }}"><i class="bi bi-megaphone fs-4"></i></div>
+            <div>
+                <h5 class="fw-bold mb-1">Message de premier paiement (abonnement + frais d'adhésion)</h5>
+                @if($campagneEnCours)
+                    <div class="fw-bold text-warning-emphasis">Affiché jusqu'au {{ \Illuminate\Support\Carbon::parse($campagne->fin_at)->format('d/m/Y') }} aux {{ \App\Support\CampagnePaiement::ecolesConcernees() }} école(s) qui n'ont pas encore payé leur adhésion.</div>
+                @elseif($campagne->actif)
+                    <div class="text-muted small">Délai d'affichage terminé le {{ \Illuminate\Support\Carbon::parse($campagne->fin_at)->format('d/m/Y') }} : le message s'est arrêté. Réenregistrez pour le relancer.</div>
+                @else
+                    <div class="text-muted small">Désactivé. Cochez « Activer » pour avertir les écoles en période d'essai (Admin et Gestionnaires) ; le message s'arrête seul à la fin du délai, et pour chaque école dès qu'elle a payé.</div>
+                @endif
+            </div>
+        </div>
+        <form method="POST" action="{{ route('configuration.campagne-paiement') }}" class="row g-2 align-items-end">
+            @csrf
+            <div class="col-sm-6 col-lg-2">
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" role="switch" id="campagne_actif" name="actif" value="1" @checked($campagne->actif)>
+                    <label class="form-check-label fw-bold" for="campagne_actif">Activer</label>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-2">
+                <label class="form-label small fw-bold" for="campagne_niveau">Type</label>
+                <select id="campagne_niveau" name="niveau" class="form-select form-select-sm" data-sans-recherche>
+                    @foreach(\App\Support\CampagnePaiement::NIVEAUX as $code => $libelle)
+                        <option value="{{ $code }}" @selected($campagne->niveau === $code)>{{ $libelle }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-sm-6 col-lg-2">
+                <label class="form-label small fw-bold" for="campagne_limite">Payer au plus tard le</label>
+                <input type="date" id="campagne_limite" name="date_limite" class="form-control form-control-sm" value="{{ $campagne->date_limite ?: \App\Support\CampagnePaiement::dateLimiteParDefaut() }}" required>
+            </div>
+            <div class="col-sm-6 col-lg-2">
+                <label class="form-label small fw-bold" for="campagne_duree">Afficher pendant (jours)</label>
+                <input type="number" id="campagne_duree" name="duree_jours" min="1" max="365" class="form-control form-control-sm" value="{{ $campagne->duree_jours ?: 30 }}" required>
+            </div>
+            <div class="col-lg-4">
+                <label class="form-label small fw-bold" for="campagne_message">Message (facultatif)</label>
+                <textarea id="campagne_message" name="message" rows="1" class="form-control form-control-sm" placeholder="Vide : message automatique avec les montants de chaque école">{{ $campagne->message }}</textarea>
+                <div class="form-text">Variables : {{ implode(' ', \App\Support\CampagnePaiement::VARIABLES) }}</div>
+            </div>
+            <div class="col-12 text-end"><button type="submit" class="btn btn-sm btn-primary px-4"><i class="bi bi-check2 me-1"></i>Enregistrer</button></div>
+        </form>
+    </div>
+</div>
+
 <div class="card theme-card shadow-sm mb-4 {{ $maintenance->actif ? 'border-danger' : '' }}">
     <div class="card-body p-4 d-flex align-items-center justify-content-between flex-wrap gap-3">
         <div class="d-flex align-items-center gap-3">
