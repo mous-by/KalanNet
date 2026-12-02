@@ -44,6 +44,14 @@ class ConductNoteService
 
     public function syncStudent(int $studentId, int $classId, int $yearId, int $trimesterId, int $schoolId): float
     {
+        // Note saisie à la main : gardée telle quelle, les contrôles ne la recalculent pas.
+        $manuelle = \App\Support\SchemaExiste::colonne('conduite', 'saisie_manuelle') ? DB::table('conduite')
+            ->where(['id_annee_scolaire' => $yearId, 'id_classe' => $classId, 'id_trimestre' => $trimesterId, 'id_eleve' => $studentId])
+            ->where('saisie_manuelle', true)->value('note_conduite') : null;
+        if ($manuelle !== null) {
+            return (float) $manuelle;
+        }
+
         $note = $this->noteForStudent($studentId, $classId, $yearId, $trimesterId, $schoolId);
 
         DB::table('conduite')->updateOrInsert(

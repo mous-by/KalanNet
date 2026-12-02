@@ -213,6 +213,7 @@
                 @endif
                 @if ($user->droit === 'SupAdmin' || $user->userHasAnyPermission(['eleves_dossier', 'dossiers_eleves_apercu']))
                 <li><a href="{{ route('eleves.cartes') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.student_cards') }}</a></li>
+                <li><a href="{{ route('fournitures.classe') }}"><i class="bi bi-circle"></i>Remise des fournitures</a></li>
                 @endif
                 @if ($user->droit === 'SupAdmin' || $user->userHasPermission('parents_apercu'))
                 <li><a href="{{ route('pedagogie.parents') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.student_parents') }}</a></li>

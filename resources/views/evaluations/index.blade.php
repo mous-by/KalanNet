@@ -111,6 +111,10 @@
                 <i class="bi bi-lightning-charge-fill"></i>
                 <span>Saisie rapide des notes</span>
             </button>
+            <button type="button" class="btn btn-sm btn-info text-white fw-semibold d-inline-flex align-items-center gap-1 shadow-sm me-1" data-bs-toggle="modal" data-bs-target="#saisieConduiteModal" title="Notes de conduite de toute une classe, à la suite">
+                <i class="bi bi-person-check-fill"></i>
+                <span>Saisie des notes de conduite</span>
+            </button>
         @endif
     @if(auth()->user()->userHasPermission('evaluation_création'))
             <a href="{{ route('evaluations.create') }}" class="btn btn-sm d-inline-flex align-items-center gap-1 shadow-sm text-white" style="background-color: var(--theme-accent) !important; color: var(--text-on-accent) !important; border: none;">
@@ -220,6 +224,7 @@
     </div>
     @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('evaluation_modification'))
         @include('evaluations.partials.saisie-rapide')
+        @include('evaluations.partials.saisie-conduite')
     @endif
 @endsection
 

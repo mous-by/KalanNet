@@ -85,6 +85,13 @@ Route::middleware(['auth'])->group(function () {
     Route::match(['get', 'post'], '/eleves/cartes-scolaires', [EleveController::class, 'cartes'])->name('eleves.cartes');
     Route::post('/eleves/cartes-scolaires/pdf', [EleveController::class, 'downloadCartesPdf'])->name('eleves.cartes.pdf');
     Route::post('/eleves/cartes-scolaires/apercu', [EleveController::class, 'apercuCartes'])->name('eleves.cartes.apercu');
+    Route::post('/eleves/bons-fournitures', [EleveController::class, 'bonsFournituresClasse'])->name('eleves.bons-fournitures');
+    // Remise des fournitures : vérification par le QR code du bon, enregistrement d'un clic, liste par classe.
+    Route::get('/fournitures', [\App\Http\Controllers\FournituresController::class, 'classe'])->name('fournitures.classe');
+    Route::get('/fournitures/verifier/{eleve}', [\App\Http\Controllers\FournituresController::class, 'verifier'])->whereNumber('eleve')->name('fournitures.verifier');
+    Route::post('/fournitures/{eleve}/remise', [\App\Http\Controllers\FournituresController::class, 'remettre'])->whereNumber('eleve')->name('fournitures.remettre');
+    Route::delete('/fournitures/{eleve}/remise', [\App\Http\Controllers\FournituresController::class, 'annuler'])->whereNumber('eleve')->name('fournitures.annuler');
+    Route::get('/eleves/{id}/bon-fournitures', [EleveController::class, 'bonFournitures'])->whereNumber('id')->name('eleves.bon-fournitures');
     Route::post('/eleves/cartes-scolaires/cachet', [EleveController::class, 'enregistrerCachet'])->name('eleves.cartes.cachet');
     Route::delete('/eleves/cartes-scolaires/cachet', [EleveController::class, 'supprimerCachet'])->name('eleves.cartes.cachet.supprimer');
     Route::post('/eleves/liste/pdf', [EleveController::class, 'downloadListPdf'])->name('eleves.list.pdf');
@@ -172,6 +179,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/evaluations/fiches-vierges', [EvaluationController::class, 'fichesVierges'])->name('evaluations.fiches-vierges');
     Route::get('/evaluations/saisie-rapide/charger', [\App\Http\Controllers\SaisieRapideNotesController::class, 'charger'])->name('evaluations.saisie-rapide.charger');
     Route::post('/evaluations/saisie-rapide', [\App\Http\Controllers\SaisieRapideNotesController::class, 'enregistrer'])->name('evaluations.saisie-rapide.enregistrer');
+    Route::get('/evaluations/saisie-conduite/charger', [\App\Http\Controllers\SaisieConduiteController::class, 'charger'])->name('evaluations.saisie-conduite.charger');
+    Route::post('/evaluations/saisie-conduite', [\App\Http\Controllers\SaisieConduiteController::class, 'enregistrer'])->name('evaluations.saisie-conduite.enregistrer');
     Route::get('/evaluations/fiches-vierges/pdf', [EvaluationController::class, 'fichesViergesPdf'])->name('evaluations.fiches-vierges.pdf');
     Route::get('/evaluations/{id}/pdf', [EvaluationController::class, 'downloadNotesPdf'])->name('evaluations.pdf');
     Route::get('/evaluations/{id}', [EvaluationController::class, 'show'])->name('evaluations.show');

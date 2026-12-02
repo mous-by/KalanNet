@@ -1056,6 +1056,36 @@ class EleveController extends Controller
             ->get();
     }
 
+    /** Bon de garantie des fournitures scolaires d'un élève du secondaire (A5 ou ticket thermique). */
+    public function bonFournitures(Request $request, $id)
+    {
+        abort_unless($this->canOpenStudentDossiers(Auth::user()), 403, 'Permission insuffisante.');
+        $eleve = Eleve::with('classe')->where('id_ecole', session('idEcole'))->findOrFail($id);
+        if (!\App\Support\Lv2::classeConcernee($eleve->classe)) {
+            return back()->with('error', 'Le bon de fournitures concerne les élèves du secondaire.');
+        }
+        $format = (string) $request->query('format', 'a5');
+
+        return app(\App\Services\Eleves\BonFournitures::class)
+            ->pdf(collect([$eleve]), Ecole::withoutGlobalScopes()->find(session('idEcole')), AnneeScolaire::find($eleve->id_annee), $format)
+            ->stream('Bon_fournitures_'.preg_replace('/[^A-Za-z0-9]+/', '_', \Illuminate\Support\Str::ascii($eleve->prenom_eleve.'_'.$eleve->nom_eleve)).'.pdf');
+    }
+
+    /** Bons de fournitures de toute une classe du secondaire (ou des élèves cochés), depuis la page des cartes scolaires. */
+    public function bonsFournituresClasse(Request $request)
+    {
+        abort_unless($this->canOpenStudentDossiers(Auth::user()), 403, 'Permission insuffisante.');
+        [$eleves, $classe, $annee, $ecole] = $this->listExportData($request);
+        if (!\App\Support\Lv2::classeConcernee($classe)) {
+            return back()->with('error', 'Le bon de fournitures concerne les classes du secondaire.');
+        }
+        $eleves->each(fn ($e) => $e->setRelation('classe', $classe));
+
+        return app(\App\Services\Eleves\BonFournitures::class)
+            ->pdf($eleves, $ecole, $annee, (string) $request->input('format', 'a5'))
+            ->stream('Bons_fournitures_'.preg_replace('/[^A-Za-z0-9]+/', '_', \Illuminate\Support\Str::ascii($classe->nom_classe)).'.pdf');
+    }
+
     protected function canOpenStudentDossiers($user): bool
     {
         return $user

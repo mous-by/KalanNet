@@ -76,6 +76,18 @@
             <a href="#situation-financiere" class="quick-action-btn"><i class="bi bi-cash-coin"></i><span>{{ __('eleves.quick_finances') }}</span></a>
             <a href="#resultats-scolaires" class="quick-action-btn"><i class="bi bi-file-earmark-text"></i><span>{{ __('eleves.quick_bulletins') }}</span></a>
             <a href="#historique-dossier" class="quick-action-btn"><i class="bi bi-clock-history"></i><span>{{ __('eleves.quick_historique') }}</span></a>
+            @if(\App\Support\Lv2::classeConcernee($eleve->classe))
+                {{-- Secondaire : bon de garantie des fournitures, valable tout le cycle (présenté chaque année). --}}
+                <div class="dropdown d-inline-block">
+                    <button type="button" class="quick-action-btn dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="Bon de garantie des fournitures scolaires, valable tout le cycle secondaire">
+                        <i class="bi bi-box-seam"></i><span>Bon de fournitures</span>
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" target="_blank" href="{{ route('eleves.bon-fournitures', ['id' => $eleve->id_eleve, 'format' => 'a5']) }}"><i class="bi bi-file-earmark-text me-2"></i>Format A5</a></li>
+                        <li><a class="dropdown-item" target="_blank" href="{{ route('eleves.bon-fournitures', ['id' => $eleve->id_eleve, 'format' => 'thermique']) }}"><i class="bi bi-receipt me-2"></i>Ticket thermique</a></li>
+                    </ul>
+                </div>
+            @endif
         </section>
 
         <div class="row g-4 mb-4">

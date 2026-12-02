@@ -42,6 +42,19 @@
                         <i class="bi bi-printer me-2"></i>{{ __('cartes.print_all_button') }}
                     </button>
                 </form>
+                @if(\App\Support\Lv2::classeConcernee($classes->firstWhere('id_classe', (int) request('id_classe'))))
+                    {{-- Secondaire : bons de fournitures de toute la classe (A5, un par page, ou tickets thermiques). --}}
+                    <form action="{{ route('eleves.bons-fournitures') }}" method="POST" target="_blank" class="d-flex flex-wrap gap-2">
+                        @csrf
+                        <input type="hidden" name="id_classe" value="{{ request('id_classe') }}">
+                        <input type="hidden" name="id_annee" value="{{ request('id_annee') }}">
+                        <input type="hidden" name="search" value="{{ request('search') }}">
+                        <div class="btn-group">
+                            <button type="submit" name="format" value="a5" class="btn btn-outline-success" title="Bon de garantie des fournitures, valable tout le cycle secondaire : un par élève"><i class="bi bi-box-seam me-1"></i>Bons de fournitures (A5)</button>
+                            <button type="submit" name="format" value="thermique" class="btn btn-outline-success" title="Même bon, en tickets thermiques"><i class="bi bi-receipt"></i> Thermique</button>
+                        </div>
+                    </form>
+                @endif
             @endif
         </div>
         <div class="table-responsive">

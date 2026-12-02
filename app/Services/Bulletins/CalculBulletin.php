@@ -398,6 +398,7 @@ class CalculBulletin
      * - élève ayant des contrôles (même classe, année, trimestre, école) :
      *   18 - somme des pénalités, entre 6 et 18 ;
      * - sinon : la note déjà enregistrée dans « conduite », ou rien.
+     * Une note saisie à la main (saisie des notes de conduite) l'emporte toujours sur le calcul.
      * Les appels d'épreuve continuent de tenir « conduite » à jour.
      */
     private function conduites(Collection $idsEleves): array
@@ -406,14 +407,15 @@ class CalculBulletin
             return [];
         }
 
-        $notes = DB::table('conduite')
+        $avecManuelle = \App\Support\SchemaExiste::colonne('conduite', 'saisie_manuelle');
+        $lignes = DB::table('conduite')
             ->where('id_classe', $this->classe->id_classe)
             ->where('id_annee_scolaire', $this->idAnnee)
             ->where('id_trimestre', $this->idTrimestre)
             ->whereIn('id_eleve', $idsEleves)
-            ->pluck('note_conduite', 'id_eleve')
-            ->map(fn ($n) => $n === null ? null : (float) $n)
-            ->all();
+            ->get(array_merge(['id_eleve', 'note_conduite'], $avecManuelle ? ['saisie_manuelle'] : []));
+        $notes = $lignes->mapWithKeys(fn ($l) => [(int) $l->id_eleve => $l->note_conduite === null ? null : (float) $l->note_conduite])->all();
+        $manuelles = $lignes->filter(fn ($l) => !empty($l->saisie_manuelle))->pluck('id_eleve')->map(fn ($id) => (int) $id)->flip();
 
         // Jointure externe : un contrôle introuvable compte pour 0, comme avant.
         $penalites = DB::table('controle_eleve')
@@ -429,6 +431,9 @@ class CalculBulletin
 
         $service = app(ConductNoteService::class);
         foreach ($penalites as $idEleve => $penalite) {
+            if (isset($manuelles[(int) $idEleve])) {
+                continue;
+            }
             // « note_conduite » est un FLOAT : la note relue après écriture était arrondie à 6 chiffres.
             $notes[(int) $idEleve] = (float) sprintf('%.6G', $service->noteFromPenalty((float) $penalite));
         }
