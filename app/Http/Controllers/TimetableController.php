@@ -299,9 +299,35 @@ class TimetableController extends Controller
             }
         }
 
-        GrilleEmploiDuTemps::enregistrer((int) $id_classe, (int) $id_annee, $hourRows, (array) $request->input('recesses', []));
+        // Lignes sans cours gardées (une heure vidée ne disparaît plus de la grille), sauf celles retirées.
+        foreach ((array) $request->input('lignes', []) as $cle => $ligne) {
+            if (isset($hourRows[$cle]) || !is_array($ligne) || empty($ligne['garder'])) {
+                continue;
+            }
+            $debut = GrilleEmploiDuTemps::normaliserHeure($ligne['debut'] ?? null);
+            $fin = GrilleEmploiDuTemps::normaliserHeure($ligne['fin'] ?? null);
+            if ($debut && $fin) {
+                $hourRows[$cle] = ['debut' => $debut, 'fin' => $fin];
+            }
+        }
 
-        return back()->with('success', 'Emploi du temps enregistré avec succès.');
+        // Récréation d'une ligne absente de la grille : ignorée (elle irait sinon à la ligne ajoutée).
+        $recreations = array_intersect_key((array) $request->input('recesses', []), $hourRows);
+        $message = 'Emploi du temps enregistré avec succès.';
+        if ($apres = $request->input('inserer_apres')) {
+            $ajout = GrilleEmploiDuTemps::insererApres($hourRows, $recreations, (string) $apres);
+            if ($ajout === null) {
+                GrilleEmploiDuTemps::enregistrer((int) $id_classe, (int) $id_annee, $hourRows, $recreations);
+
+                return back()->with('error', 'Impossible d\'ajouter une heure : la grille compte déjà '.count(GrilleEmploiDuTemps::LIGNES).' lignes.');
+            }
+            [$hourRows, $nouvelle] = $ajout;
+            $message = "Heure {$nouvelle['debut']} - {$nouvelle['fin']} ajoutée : passez en mode Édition pour y placer les cours.";
+        }
+
+        GrilleEmploiDuTemps::enregistrer((int) $id_classe, (int) $id_annee, $hourRows, $recreations);
+
+        return back()->with('success', $message);
     }
 
     public function downloadPDF(Request $request)

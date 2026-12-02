@@ -21,6 +21,9 @@
         </div>
     </div>
 
+    @if(session('error'))
+        <div class="alert alert-danger border-0 border-start border-danger border-4">{{ session('error') }}</div>
+    @endif
     @if(session('success'))
         <div class="alert alert-success border-0 border-start border-success border-4">{{ session('success') }}</div>
     @endif
@@ -263,6 +266,7 @@
             @if($selectedClasse && $selectedAnnee)
                 <form action="{{ route('pedagogie.timetable.save_grid') }}" method="POST" id="timetableGridForm">
                     @csrf
+                    <input type="hidden" name="inserer_apres" id="inserer_apres" value="">
                     @foreach($heures as $hr)
                         @php
                             $recessValue = isset($recesses[$hr]) && (int) $recesses[$hr] > 0 ? (int) $recesses[$hr] : 0;
@@ -335,14 +339,24 @@
                                                     @if($canEditTimetable)
                                                         {{-- Édition : horaires de la ligne, appliqués en direct à toutes ses cases. --}}
                                                         <div class="timetable-edit-block d-none no-print mt-1 d-flex flex-column gap-1 align-items-center">
-                                                            <input type="time" class="form-control form-control-sm ligne-debut" style="font-size: 11px; width: 92px;" value="{{ $heureDebutLigne }}" aria-label="Début" @if(!empty($storedHourRows[$heure])) data-manual-time="1" @endif onfocus="this.dataset.avant = this.value" oninput="changerHeureLigne(this)" onchange="changerHeureLigne(this)">
-                                                            <input type="time" class="form-control form-control-sm ligne-fin" style="font-size: 11px; width: 92px;" value="{{ $heureFinLigne }}" aria-label="Fin" @if(!empty($storedHourRows[$heure])) data-manual-time="1" @endif onfocus="this.dataset.avant = this.value" oninput="changerHeureLigne(this)" onchange="changerHeureLigne(this)">
+                                                            <input type="hidden" name="lignes[{{ $heure }}][garder]" class="ligne-garder" value="{{ !empty($storedHourRows[$heure]) ? 1 : 0 }}">
+                                                            <input type="time" name="lignes[{{ $heure }}][debut]" class="form-control form-control-sm ligne-debut" style="font-size: 11px; width: 92px;" value="{{ $heureDebutLigne }}" aria-label="Début" @if(!empty($storedHourRows[$heure])) data-manual-time="1" @endif onfocus="this.dataset.avant = this.value" oninput="changerHeureLigne(this)" onchange="changerHeureLigne(this)">
+                                                            <input type="time" name="lignes[{{ $heure }}][fin]" class="form-control form-control-sm ligne-fin" style="font-size: 11px; width: 92px;" value="{{ $heureFinLigne }}" aria-label="Fin" @if(!empty($storedHourRows[$heure])) data-manual-time="1" @endif onfocus="this.dataset.avant = this.value" oninput="changerHeureLigne(this)" onchange="changerHeureLigne(this)">
                                                         </div>
                                                     @endif
                                                     @if($canEditTimetable)
                                                         <button type="button" class="btn btn-outline-warning btn-sm mt-2 px-2 py-1 no-print timetable-edit-block d-none" style="font-size: 10px; border-radius: 6px;" onclick="openRecessProposal('{{ $heure }}')">
                                                             <i class="bi bi-clock me-1"></i>Pause
                                                         </button>
+                                                        {{-- Ajouter une heure juste après cette ligne (ex. une heure supprimée par erreur), ou retirer une ligne vide. --}}
+                                                        <div class="timetable-edit-block d-none no-print mt-1 d-flex gap-1 justify-content-center">
+                                                            <button type="button" class="btn btn-outline-success btn-sm px-2 py-1" style="font-size: 10px; border-radius: 6px;" title="Ajouter une heure après cette ligne" onclick="ajouterLigneApres('{{ $heure }}')">
+                                                                <i class="bi bi-plus-lg"></i> Heure
+                                                            </button>
+                                                            <button type="button" class="btn btn-outline-danger btn-sm px-2 py-1" style="font-size: 10px; border-radius: 6px;" title="Retirer cette ligne" onclick="retirerLigne('{{ $heure }}')">
+                                                                <i class="bi bi-dash-lg"></i>
+                                                            </button>
+                                                        </div>
                                                     @endif
                                             </td>
                                             @foreach($jours as $jour)
@@ -773,6 +787,33 @@
         }
     }
 
+    /** Ajoute une heure après la ligne : la grille est enregistrée, puis la ligne apparaît à la suite. */
+    function ajouterLigneApres(heure) {
+        const ligne = document.querySelector(`tr[data-hour="${heure}"]`);
+        const garder = ligne?.querySelector('.ligne-garder');
+        if (garder) garder.value = '1';
+        document.getElementById('inserer_apres').value = heure;
+        document.getElementById('timetableGridForm').requestSubmit();
+    }
+
+    /** Retire une ligne vide de la grille (enregistré avec le bouton Enregistrer). */
+    function retirerLigne(heure) {
+        if (ligneOccupee(heure)) {
+            Swal.fire({ icon: 'warning', title: 'Ligne occupée', text: 'Retirez d\'abord les cours de cette ligne (croix rouge), puis retirez la ligne.', confirmButtonColor: 'var(--theme-accent, #7a1f1f)' });
+            return;
+        }
+        const ligne = document.querySelector(`tr[data-hour="${heure}"]`);
+        if (!ligne) return;
+        const garder = ligne.querySelector('.ligne-garder');
+        if (garder) garder.value = '0';
+        ligne.querySelectorAll('.ligne-debut, .ligne-fin').forEach((champ) => { champ.disabled = true; });
+        ligne.classList.add('d-none');
+        const recre = document.getElementById('recess_after_' + heure.replace(':', '_'));
+        if (recre) recre.value = 0;
+        document.getElementById('recess_row_' + heure.replace(':', '_'))?.classList.add('d-none');
+        showToast('Ligne retirée : cliquez sur « Enregistrer » pour valider.', 'success');
+    }
+
     function clearSlot(btn) {
         const container = btn.closest('.quick-add-cell-container');
         const selectMatiere = container.querySelector('.quick-select-matiere');
@@ -1018,6 +1059,7 @@
         
         for (let i = 0; i < hours.length; i++) {
             const hr = hours[i];
+            if (document.querySelector(`tr[data-hour="${hr}"]`)?.classList.contains('d-none')) continue; // ligne retirée
             const rowTimeInputs = [];
             for (let j of jours) {
                 const startInput = document.querySelector(`input[name="slots[${j}][${hr}][heure_debut]"]`);

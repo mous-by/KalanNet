@@ -162,6 +162,40 @@ class GrilleEmploiDuTemps
         );
     }
 
+    /**
+     * Ajoute une ligne d'une heure juste après la ligne $apres (après sa
+     * récréation s'il y en a une), raccourcie si la ligne suivante commence plus tôt.
+     * Null si la grille est pleine.
+     *
+     * @return array{0: array<string, array{debut: string, fin: string}>, 1: array{debut: string, fin: string}}|null
+     */
+    public static function insererApres(array $horaires, array $recreations, string $apres): ?array
+    {
+        $cle = collect(self::LIGNES)->first(fn ($c) => !isset($horaires[$c]));
+        if ($cle === null) {
+            return null;
+        }
+
+        if (isset($horaires[$apres])) {
+            $debut = self::minutes($horaires[$apres]['fin']) + max(0, (int) ($recreations[$apres] ?? 0));
+        } else {
+            $fins = array_map(fn ($h) => self::minutes($h['fin']), $horaires);
+            $debut = $fins ? max($fins) : 8 * 60;
+        }
+        $suivantes = array_filter(array_map(fn ($h) => self::minutes($h['debut']), $horaires), fn ($m) => $m >= $debut);
+        $fin = $debut + 60;
+        if ($suivantes && min($suivantes) - $debut >= 30) {
+            $fin = min($fin, min($suivantes));
+        }
+        $debut = min($debut, 23 * 60);
+        $fin = min(max($fin, $debut + 30), 23 * 60 + 59);
+
+        $nouvelle = ['debut' => sprintf('%02d:%02d', intdiv($debut, 60), $debut % 60), 'fin' => sprintf('%02d:%02d', intdiv($fin, 60), $fin % 60)];
+        $horaires[$cle] = $nouvelle;
+
+        return [$horaires, $nouvelle];
+    }
+
     /** Horaires et récréations déduits des cours enregistrés. */
     public static function depuisCours(Collection $cours): array
     {

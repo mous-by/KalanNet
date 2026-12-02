@@ -65,6 +65,47 @@ class EmploiDuTempsGrilleTest extends IntegrationTestCase
             ->assertJsonPath('grille.recreations.09:00', 15);
     }
 
+    /** Cas réel : la ligne 11:15 - 12:15 vidée ne doit plus disparaître, et un bouton la rajoute. */
+    public function test_ligne_videe_gardee_et_heure_ajoutee(): void
+    {
+        $admin = $this->adminComplet(1);
+        [$m1, $m2] = $this->matieres;
+        $session = ['idEcole' => 1, 'timetable_id_classe' => $this->classe, 'timetable_id_annee' => $this->annee];
+        GrilleEmploiDuTemps::enregistrer($this->classe, $this->annee, [
+            '08:00' => ['debut' => '10:15', 'fin' => '11:15'],
+            '09:00' => ['debut' => '11:15', 'fin' => '12:15'],
+            '10:00' => ['debut' => '15:15', 'fin' => '16:15'],
+        ], []);
+        $html = $this->actingAs($admin)->withSession($session)->get('/pedagogie/timetable')->assertOk()->getContent();
+        $this->assertStringContainsString('ajouterLigneApres(\'08:00\')', $html);
+        $this->assertStringContainsString('name="lignes[09:00][garder]" class="ligne-garder" value="1"', $html);
+
+        // Ligne 11:15 vidée (aucun cours) : elle est gardée.
+        $this->actingAs($admin)->withSession($session)->post('/pedagogie/timetable/save-grid', [
+            'slots' => ['Lundi' => [
+                '08:00' => ['id_matiere' => $m1, 'heure_debut' => '10:15', 'heure_fin' => '11:15'],
+                '10:00' => ['id_matiere' => $m2, 'heure_debut' => '15:15', 'heure_fin' => '16:15'],
+            ]],
+            'lignes' => ['09:00' => ['garder' => 1, 'debut' => '11:15', 'fin' => '12:15'], '11:00' => ['garder' => 0, 'debut' => '16:15', 'fin' => '17:15']],
+        ])->assertSessionHas('success');
+        $horaires = json_decode(DB::table('emploi_du_temps_grilles')->where('id_classe', $this->classe)->value('horaires'), true);
+        $this->assertSame(['debut' => '11:15', 'fin' => '12:15'], $horaires['09:00']);
+        $this->assertArrayNotHasKey('11:00', $horaires, 'ligne vide non gardée : pas enregistrée');
+
+        // Ligne retirée (garder = 0) puis « + Heure » après 10:15 - 11:15 : 11:15 - 12:15 revient à sa place.
+        $this->actingAs($admin)->withSession($session)->post('/pedagogie/timetable/save-grid', [
+            'lignes' => ['08:00' => ['garder' => 1, 'debut' => '10:15', 'fin' => '11:15'], '10:00' => ['garder' => 1, 'debut' => '15:15', 'fin' => '16:15']],
+            'inserer_apres' => '08:00',
+        ])->assertSessionHas('success');
+        $horaires = json_decode(DB::table('emploi_du_temps_grilles')->where('id_classe', $this->classe)->value('horaires'), true);
+        $this->assertContains(['debut' => '11:15', 'fin' => '12:15'], $horaires);
+        $this->assertCount(3, $horaires);
+
+        $html = $this->actingAs($admin)->withSession($session)->get('/pedagogie/timetable')->assertOk()->getContent();
+        preg_match_all('#class="hour-range">([^<]+)<#', $html, $m);
+        $this->assertSame(['10:15 - 11:15', '11:15 - 12:15', '15:15 - 16:15'], array_slice($m[1], 0, 3), '11:15 - 12:15 revient entre 10:15 et 15:15');
+    }
+
     public function test_edition_colonne_horaire_et_boutons_au_theme(): void
     {
         $admin = $this->adminComplet(1);
