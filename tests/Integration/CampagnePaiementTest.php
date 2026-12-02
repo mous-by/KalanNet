@@ -12,16 +12,16 @@ class CampagnePaiementTest extends IntegrationTestCase
         DB::table('campagne_paiement')->delete();
         DB::table('ecole')->where('idEcole', 1)->update(['adhesion_payee' => false]);
         $supadmin = $this->compte('SupAdmin');
-        $reglage = ['niveau' => 'avertissement', 'date_limite' => '2026-12-31', 'duree_jours' => 20];
+        $reglage = ['niveau' => 'avertissement', 'cible' => 'adhesion', 'date_limite' => '2026-12-31', 'duree_jours' => 20];
 
-        $this->actingAs($supadmin)->get('/dashboard')->assertOk()->assertSee('Message de premier paiement');
+        $this->actingAs($supadmin)->get('/dashboard')->assertOk()->assertSee('Message de paiement (abonnement');
         $this->post(route('configuration.campagne-paiement'), $reglage + ['actif' => 1])->assertSessionHas('success');
         $fin = DB::table('campagne_paiement')->value('fin_at');
         $this->assertSame(now()->addDays(20)->toDateString(), substr($fin, 0, 10));
 
         // Admin d'une école en essai : bandeau avec la date limite, les montants et « Payer maintenant ».
         $this->actingAs($this->adminComplet(1))->withSession(['idEcole' => 1]);
-        $this->get('/dashboard')->assertOk()->assertSee('Avertissement :', false)->assertSee('au plus tard le 31/12/2026', false)
+        $this->get('/dashboard')->assertOk()->assertSee('Rappel important :', false)->assertSee('au plus tard le 31/12/2026', false)
             ->assertSee("frais d'adhésion")->assertSee('Payer maintenant');
 
         // L'école a payé : plus de message.

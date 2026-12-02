@@ -43,6 +43,7 @@
         <table>
             <tr><td>Élève</td><td style="text-align: right;"><b>{{ $e->prenom_eleve }} {{ mb_strtoupper($e->nom_eleve) }}</b></td></tr>
             @if($e->matricule)<tr><td>Matricule</td><td style="text-align: right;">{{ $e->matricule }}</td></tr>@endif
+            <tr><td>Garantie</td><td style="text-align: right;">@if($bon['garantie'])<b>{{ number_format((float) $bon['garantie']->montant, 0, ',', ' ') }} F payée</b>@else{{ number_format($montantGarantie, 0, ',', ' ') }} F à payer @endif</td></tr>
             <tr><td>Classe</td><td style="text-align: right;">{{ $bon['classe'] }}@if($annee) ({{ $annee->annee }})@endif</td></tr>
         </table>
         <div class="line"></div>
@@ -57,7 +58,7 @@
             <img src="{{ $bon['qr'] }}" class="qr" alt="QR">
             <div>À présenter chaque année : le QR code est scanné et la remise enregistrée dans KalanNet (une par an). Bon personnel.</div>
             <div class="line"></div>
-            KalanNet · {{ now()->format('d/m/Y') }}
+            {{ $ecole?->adresse ?: ($ecole?->nomLycee ?: $ecole?->nomEcole) }}
         </div>
     </div>
 @endforeach

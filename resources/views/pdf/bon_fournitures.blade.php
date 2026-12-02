@@ -65,6 +65,7 @@
             <tr><td class="lib">Élève</td><td class="val">{{ $e->prenom_eleve }} {{ mb_strtoupper($e->nom_eleve) }}</td></tr>
             @if($e->matricule)<tr><td class="lib">Matricule</td><td class="val">{{ $e->matricule }}</td></tr>@endif
             @if($e->date_naissance)<tr><td class="lib">Né(e) le</td><td>{{ \Illuminate\Support\Carbon::parse($e->date_naissance)->format('d/m/Y') }}@if($e->lieu_naiss) à {{ $e->lieu_naiss }}@endif</td></tr>@endif
+            <tr><td class="lib">Garantie (tout le cycle)</td><td>@if($bon['garantie'])<b>{{ number_format((float) $bon['garantie']->montant, 0, ',', ' ') }} F payée le {{ \Illuminate\Support\Carbon::parse($bon['garantie']->paye_le)->format('d/m/Y') }}</b>@else{{ number_format($montantGarantie, 0, ',', ' ') }} F à payer à la première remise @endif</td></tr>
             <tr><td class="lib">Classe à la remise du bon</td><td>{{ $bon['classe'] }}@if($annee) ({{ $annee->annee }})@endif</td></tr>
         </table>
 

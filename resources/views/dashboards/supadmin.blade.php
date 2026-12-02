@@ -24,18 +24,30 @@
     $campagne = \App\Support\CampagnePaiement::reglage();
     $campagneEnCours = \App\Support\CampagnePaiement::enCours($campagne);
 @endphp
+{{-- Replié par défaut : un bouton d'une ligne, déplié au clic (et ouvert après un enregistrement). --}}
 <div class="card theme-card shadow-sm mb-4 {{ $campagneEnCours ? 'border-warning' : '' }}">
-    <div class="card-body p-4">
+    <button type="button" class="btn w-100 text-start d-flex align-items-center gap-2 px-4 py-3 border-0" data-bs-toggle="collapse" data-bs-target="#campagne-paiement-reglage" aria-expanded="{{ session('success') && str_contains((string) session('success'), 'Message de') ? 'true' : 'false' }}" aria-controls="campagne-paiement-reglage">
+        <i class="bi bi-megaphone {{ $campagneEnCours ? 'text-warning' : '' }}"></i>
+        <span class="fw-bold">Message de paiement aux écoles</span>
+        @if($campagneEnCours)
+            <span class="badge bg-warning text-dark">Actif jusqu'au {{ \Illuminate\Support\Carbon::parse($campagne->fin_at)->format('d/m/Y') }}</span>
+        @else
+            <span class="badge bg-light text-dark border">Désactivé</span>
+        @endif
+        <i class="bi bi-chevron-down ms-auto"></i>
+    </button>
+    <div class="collapse {{ session('success') && str_contains((string) session('success'), 'Message de') ? 'show' : '' }}" id="campagne-paiement-reglage">
+    <div class="card-body p-4 pt-0">
         <div class="d-flex align-items-center gap-3 mb-3">
             <div class="widget-icon rounded-3 {{ $campagneEnCours ? 'bg-warning-subtle text-warning' : 'theme-icon-box' }}"><i class="bi bi-megaphone fs-4"></i></div>
             <div>
-                <h5 class="fw-bold mb-1">Message de premier paiement (abonnement + frais d'adhésion)</h5>
+                <h5 class="fw-bold mb-1">Message de paiement (abonnement + frais d'adhésion)</h5>
                 @if($campagneEnCours)
-                    <div class="fw-bold text-warning-emphasis">Affiché jusqu'au {{ \Illuminate\Support\Carbon::parse($campagne->fin_at)->format('d/m/Y') }} aux {{ \App\Support\CampagnePaiement::ecolesConcernees() }} école(s) qui n'ont pas encore payé leur adhésion.</div>
+                    <div class="fw-bold text-warning-emphasis">Affiché jusqu'au {{ \Illuminate\Support\Carbon::parse($campagne->fin_at)->format('d/m/Y') }} : {{ \App\Support\CampagnePaiement::ecolesConcernees($campagne) }} école(s) visée(s), aux Admin et gestionnaires (pas au SupAdmin), sauf celles dont l'abonnement court au-delà de la date limite.</div>
                 @elseif($campagne->actif)
                     <div class="text-muted small">Délai d'affichage terminé le {{ \Illuminate\Support\Carbon::parse($campagne->fin_at)->format('d/m/Y') }} : le message s'est arrêté. Réenregistrez pour le relancer.</div>
                 @else
-                    <div class="text-muted small">Désactivé. Cochez « Activer » pour avertir les écoles en période d'essai (Admin et Gestionnaires) ; le message s'arrête seul à la fin du délai, et pour chaque école dès qu'elle a payé.</div>
+                    <div class="text-muted small">Désactivé. Cochez « Activer » pour avertir les écoles (Admin et gestionnaires) ; le message s'arrête seul à la fin du délai, et pour chaque école dès qu'elle a payé.</div>
                 @endif
             </div>
         </div>
@@ -56,6 +68,14 @@
                 </select>
             </div>
             <div class="col-sm-6 col-lg-2">
+                <label class="form-label small fw-bold" for="campagne_cible">Qui le reçoit</label>
+                <select id="campagne_cible" name="cible" class="form-select form-select-sm" data-sans-recherche>
+                    @foreach(\App\Support\CampagnePaiement::CIBLES as $code => $libelle)
+                        <option value="{{ $code }}" @selected($campagne->cible === $code)>{{ $libelle }} ({{ \App\Support\CampagnePaiement::ecolesConcernees((object) ['cible' => $code]) }})</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-sm-6 col-lg-2">
                 <label class="form-label small fw-bold" for="campagne_limite">Payer au plus tard le</label>
                 <input type="date" id="campagne_limite" name="date_limite" class="form-control form-control-sm" value="{{ $campagne->date_limite ?: \App\Support\CampagnePaiement::dateLimiteParDefaut() }}" required>
             </div>
@@ -63,13 +83,19 @@
                 <label class="form-label small fw-bold" for="campagne_duree">Afficher pendant (jours)</label>
                 <input type="number" id="campagne_duree" name="duree_jours" min="1" max="365" class="form-control form-control-sm" value="{{ $campagne->duree_jours ?: 30 }}" required>
             </div>
-            <div class="col-lg-4">
+            <div class="col-lg-2">
                 <label class="form-label small fw-bold" for="campagne_message">Message (facultatif)</label>
                 <textarea id="campagne_message" name="message" rows="1" class="form-control form-control-sm" placeholder="Vide : message automatique avec les montants de chaque école">{{ $campagne->message }}</textarea>
                 <div class="form-text">Variables : {{ implode(' ', \App\Support\CampagnePaiement::VARIABLES) }}</div>
             </div>
-            <div class="col-12 text-end"><button type="submit" class="btn btn-sm btn-primary px-4"><i class="bi bi-check2 me-1"></i>Enregistrer</button></div>
+            <div class="col-12 d-flex flex-wrap align-items-center gap-2">
+                @if($apercu = \App\Support\CampagnePaiement::apercu())
+                    <div class="small me-auto"><span class="fw-bold">Aperçu (une école concernée) :</span> <span class="text-muted">{{ $apercu }}</span></div>
+                @endif
+                <button type="submit" class="btn btn-sm btn-primary px-4 ms-auto"><i class="bi bi-check2 me-1"></i>Enregistrer</button>
+            </div>
         </form>
+    </div>
     </div>
 </div>
 

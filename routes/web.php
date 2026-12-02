@@ -89,6 +89,9 @@ Route::middleware(['auth'])->group(function () {
     // Remise des fournitures : vérification par le QR code du bon, enregistrement d'un clic, liste par classe.
     Route::get('/fournitures', [\App\Http\Controllers\FournituresController::class, 'classe'])->name('fournitures.classe');
     Route::get('/fournitures/verifier/{eleve}', [\App\Http\Controllers\FournituresController::class, 'verifier'])->whereNumber('eleve')->name('fournitures.verifier');
+    Route::post('/fournitures/remise-globale', [\App\Http\Controllers\FournituresController::class, 'remiseGlobale'])->name('fournitures.remise-globale');
+    Route::get('/fournitures/recus', [\App\Http\Controllers\FournituresController::class, 'recus'])->name('fournitures.recus');
+    Route::post('/fournitures/montant-garantie', [\App\Http\Controllers\FournituresController::class, 'reglerMontant'])->name('fournitures.montant');
     Route::post('/fournitures/{eleve}/remise', [\App\Http\Controllers\FournituresController::class, 'remettre'])->whereNumber('eleve')->name('fournitures.remettre');
     Route::delete('/fournitures/{eleve}/remise', [\App\Http\Controllers\FournituresController::class, 'annuler'])->whereNumber('eleve')->name('fournitures.annuler');
     Route::get('/eleves/{id}/bon-fournitures', [EleveController::class, 'bonFournitures'])->whereNumber('id')->name('eleves.bon-fournitures');

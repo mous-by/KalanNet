@@ -200,12 +200,31 @@
     grilleEl.addEventListener('focusin', (e) => { if (e.target.classList.contains('saisie-rapide-note')) e.target.select(); });
 
     // Remplir d'un coup les élèves sans note (ex. 16 pour toute la classe), puis corriger les exceptions.
-    $('[data-sc-remplir]').addEventListener('click', () => {
-        const v = (prompt('Note de conduite à mettre aux élèves sans note (sur 20) :', '16') || '').trim();
-        if (!v) return;
+    function remplirVides(v) {
         const vides = [...modal.querySelectorAll('.saisie-rapide-note')].filter((c) => c.value.trim() === '');
         vides.forEach((c) => { c.value = v; valider(c); });
         modifie = modifie || vides.length > 0; compter();
+        return vides.length;
+    }
+    $('[data-sc-remplir]').addEventListener('click', () => {
+        const nbVides = [...modal.querySelectorAll('.saisie-rapide-note')].filter((c) => c.value.trim() === '').length;
+        if (!nbVides) return erreur('Tous les élèves ont déjà une note.');
+        if (typeof Swal === 'undefined') {
+            const v = (prompt('Note de conduite à mettre aux élèves sans note (sur 20) :', '16') || '').trim();
+            if (v) remplirVides(v);
+            return;
+        }
+        Swal.fire({
+            title: 'Remplir les élèves sans note',
+            text: `Note de conduite à mettre aux ${nbVides} élève(s) sans note (sur 20) :`,
+            input: 'text', inputValue: '16', inputAttributes: { inputmode: 'decimal', 'aria-label': 'Note de conduite sur 20' },
+            showCancelButton: true, confirmButtonText: 'Remplir', cancelButtonText: 'Annuler',
+            target: modal,
+            inputValidator: (v) => {
+                const n = String(v || '').trim().replace(',', '.');
+                return /^\d{1,2}(\.\d{1,2})?$/.test(n) && Number(n) <= SUR ? null : 'Entrez une note de 0 à 20 (ex. 16 ou 15,5).';
+            },
+        }).then((r) => { if (r.isConfirmed) remplirVides(String(r.value).trim()); });
     });
 
     $('[data-sc-enregistrer]').addEventListener('click', () => {

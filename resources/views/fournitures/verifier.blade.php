@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
-    {{-- Ouverte en scannant le QR code du bon de fournitures : vérification et remise d'un clic. --}}
+    {{-- Ouverte en scannant le QR code du bon de fournitures : vérification, garantie, remise d'un clic et reçu. --}}
     <div class="row justify-content-center">
         <div class="col-12 col-md-8 col-lg-6">
             @if(session('success'))
@@ -10,6 +10,7 @@
             @if(session('error'))
                 <div class="alert alert-danger border-0 border-start border-danger border-4"><i class="bi bi-x-octagon-fill me-1"></i>{{ session('error') }}</div>
             @endif
+            @include('fournitures._recus')
 
             <div class="card theme-card shadow-sm">
                 <div class="card-header theme-header"><i class="bi bi-box-seam me-1"></i>Bon de fournitures : vérification</div>
@@ -27,6 +28,16 @@
                         </div>
                     </div>
 
+                    <div class="d-flex align-items-center gap-2 mb-3 small">
+                        @if($garantie)
+                            <span class="badge bg-success"><i class="bi bi-shield-check me-1"></i>Garantie payée</span>
+                            <span class="text-muted">{{ number_format((float) $garantie->montant, 0, ',', ' ') }} F le {{ \Illuminate\Support\Carbon::parse($garantie->paye_le)->format('d/m/Y') }}</span>
+                        @else
+                            <span class="badge bg-warning text-dark"><i class="bi bi-cash-coin me-1"></i>Garantie à payer</span>
+                            <span class="text-muted">{{ number_format($montantGarantie, 0, ',', ' ') }} F, une seule fois pour tout le cycle</span>
+                        @endif
+                    </div>
+
                     @if(!$secondaire)
                         <div class="alert alert-warning mb-0">Cet élève n'est pas au secondaire : le bon de fournitures ne s'applique pas.</div>
                     @elseif((int) $eleve->etat_dossier !== 0)
@@ -37,19 +48,29 @@
                             <div class="fw-bold fs-5">Déjà servi pour {{ $annee?->annee }}</div>
                             <div>Fournitures remises le {{ \Illuminate\Support\Carbon::parse($dejaRemis->remis_le)->format('d/m/Y à H:i') }}@if($dejaRemis->par) par {{ $dejaRemis->par }}@endif.</div>
                         </div>
-                        <form method="POST" action="{{ route('fournitures.annuler', $eleve->id_eleve) }}" class="text-center" onsubmit="return confirm('Annuler cette remise (enregistrée par erreur) ?');">
-                            @csrf @method('DELETE')
-                            <button type="submit" class="btn btn-link btn-sm text-danger">Annuler cette remise (erreur)</button>
-                        </form>
+                        <div class="d-flex flex-wrap justify-content-center gap-2">
+                            <a href="{{ route('fournitures.recus', ['eleves' => $eleve->id_eleve, 'format' => 'thermique']) }}" target="_blank" class="btn btn-sm btn-outline-success"><i class="bi bi-receipt me-1"></i>Reçu thermique</a>
+                            <a href="{{ route('fournitures.recus', ['eleves' => $eleve->id_eleve, 'format' => 'a5']) }}" target="_blank" class="btn btn-sm btn-outline-success"><i class="bi bi-file-earmark-text me-1"></i>Reçu A5</a>
+                            <form method="POST" action="{{ route('fournitures.annuler', $eleve->id_eleve) }}" class="d-inline" onsubmit="return confirm('Annuler cette remise (enregistrée par erreur) ?');">
+                                @csrf @method('DELETE')
+                                <button type="submit" class="btn btn-link btn-sm text-danger">Annuler cette remise (erreur)</button>
+                            </form>
+                        </div>
                     @else
                         <div class="p-3 rounded-3 text-center mb-3" style="background: #dcfce7; color: #166534;">
                             <div class="fs-1"><i class="bi bi-check-circle-fill"></i></div>
                             <div class="fw-bold fs-5">Bon valable : pas encore servi pour {{ $annee?->annee }}</div>
                         </div>
-                        <form method="POST" action="{{ route('fournitures.remettre', $eleve->id_eleve) }}">
-                            @csrf
-                            <button type="submit" class="btn btn-success btn-lg w-100"><i class="bi bi-box-seam me-1"></i>Enregistrer la remise des fournitures</button>
-                        </form>
+                        @if(!$garantie && !$peutEncaisser)
+                            <div class="alert alert-warning small mb-0">La garantie de {{ number_format($montantGarantie, 0, ',', ' ') }} F doit d'abord être encaissée par une personne autorisée à encaisser.</div>
+                        @else
+                            <form method="POST" action="{{ route('fournitures.remettre', $eleve->id_eleve) }}" @unless($garantie) onsubmit="return confirm('Encaisser {{ number_format($montantGarantie, 0, ',', ' ') }} F de garantie dans la caisse et enregistrer la remise ?');" @endunless>
+                                @csrf
+                                <button type="submit" class="btn btn-success btn-lg w-100">
+                                    <i class="bi bi-box-seam me-1"></i>{{ $garantie ? 'Enregistrer la remise des fournitures' : 'Encaisser '.number_format($montantGarantie, 0, ',', ' ').' F et remettre les fournitures' }}
+                                </button>
+                            </form>
+                        @endif
                     @endif
 
                     @if($historique->isNotEmpty())

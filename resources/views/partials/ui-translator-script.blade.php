@@ -37,14 +37,24 @@
             .filter(key => key.length >= 6)
             .sort((a, b) => b.length - a.length);
 
+        const motsEntiers = new Map();
+        function motEntier(key) {
+            if (!motsEntiers.has(key)) {
+                const echappe = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                motsEntiers.set(key, new RegExp('(?<![\\p{L}\\p{N}_])' + echappe + '(?![\\p{L}\\p{N}_])', 'gu'));
+            }
+            return motsEntiers.get(key);
+        }
+
         function translateFragment(value) {
             const exact = translate(value);
             if (exact !== null) return exact;
 
+            // Mots entiers seulement : « Active » ne doit pas changer « Activer » en « Actifr ».
             let output = String(value || '');
             phraseKeys.forEach(key => {
                 if (!output.includes(key)) return;
-                output = output.split(key).join(dictionary[key]);
+                output = output.replace(motEntier(key), () => dictionary[key]);
             });
 
             return output === String(value || '') ? null : output;

@@ -44,13 +44,15 @@ class BonFournitures
         // Remises déjà enregistrées : la colonne « Remis le » se remplit seule à la réimpression.
         $remises = \App\Http\Controllers\FournituresController::remises($eleves->pluck('id_eleve'));
         $libellesAnnees = AnneeScolaire::pluck('annee', 'id_anneeScolaire');
-        $bons = $eleves->map(function ($eleve) use ($annee, $remises, $libellesAnnees) {
+        $garanties = RemiseFournitures::garanties($eleves->pluck('id_eleve'));
+        $bons = $eleves->map(function ($eleve) use ($annee, $remises, $libellesAnnees, $garanties) {
             // Le QR code ouvre la page de vérification de l'élève dans KalanNet (remise déjà faite ou non, à enregistrer).
             $qr = (new Builder())->build(writer: new PngWriter(), data: route('fournitures.verifier', $eleve->id_eleve), size: 170, margin: 4);
             $faites = collect($remises[$eleve->id_eleve] ?? [])->mapWithKeys(fn ($r, $idAnnee) => [(string) ($libellesAnnees[$idAnnee] ?? '') => $r]);
 
             return [
                 'eleve' => $eleve,
+                'garantie' => $garanties[$eleve->id_eleve] ?? null,
                 'classe' => $eleve->classe?->nom_classe ?? '',
                 'annees' => array_map(fn ($ligne) => $ligne + ['remise' => $faites->get($ligne['annee'])], self::anneesDuCycle((string) ($eleve->classe?->nom_classe ?? ''), $annee?->annee)),
                 'qr' => 'data:image/png;base64,'.base64_encode($qr->getString()),
@@ -59,7 +61,8 @@ class BonFournitures
 
         $logo = $ecole && $ecole->logoEcole && file_exists(public_path(ltrim($ecole->logoEcole, '/'))) ? public_path(ltrim($ecole->logoEcole, '/')) : null;
         $cachet = $ecole && $ecole->cachet && file_exists(public_path(ltrim($ecole->cachet, '/'))) ? public_path(ltrim($ecole->cachet, '/')) : null;
-        $vue = compact('bons', 'ecole', 'annee', 'logo', 'cachet', 'format');
+        $montantGarantie = RemiseFournitures::montantGarantie($ecole?->idEcole ? (int) $ecole->idEcole : null);
+        $vue = compact('bons', 'ecole', 'annee', 'logo', 'cachet', 'format', 'montantGarantie');
 
         return $format === 'thermique'
             ? Pdf::loadView('pdf.bon_fournitures_thermique', $vue)->setPaper([0, 0, 226.77, 450], 'portrait')

@@ -6,7 +6,7 @@
     @php $avertissement = $campagne['niveau'] === 'avertissement'; @endphp
     <div class="alert {{ $avertissement ? 'alert-warning' : 'alert-info' }} border-0 border-start border-4 shadow-sm d-flex flex-wrap align-items-center gap-2 mb-3" role="{{ $avertissement ? 'alert' : 'status' }}" data-campagne-paiement="{{ $campagne['cle'] }}">
         <i class="bi {{ $avertissement ? 'bi-exclamation-triangle-fill' : 'bi-info-circle-fill' }} fs-5"></i>
-        <div class="flex-grow-1" style="min-width: 220px;"><strong>{{ $avertissement ? 'Avertissement' : 'Information' }} :</strong> {{ $campagne['texte'] }}</div>
+        <div class="flex-grow-1" style="min-width: 220px;"><strong>{{ $avertissement ? 'Rappel important' : 'Information' }} :</strong> {{ $campagne['texte'] }}</div>
         <a href="{{ route('abonnements.index') }}" class="btn btn-sm {{ $avertissement ? 'btn-warning' : 'btn-primary' }} fw-bold"><i class="bi bi-credit-card me-1"></i>Payer maintenant</a>
         <button type="button" class="btn-close" aria-label="Masquer pour aujourd'hui" title="Masquer pour aujourd'hui" data-campagne-masquer></button>
     </div>
@@ -26,7 +26,7 @@
                 window.addEventListener('load', () => setTimeout(() => {
                     if (document.querySelector('.modal.show, .swal2-container')) return;
                     ecrire(cle + '_fenetre');
-                    Swal.fire({ icon: 'warning', title: 'Paiement à régler', text: @json($campagne['texte']), showCancelButton: true, confirmButtonText: 'Payer maintenant', cancelButtonText: 'Plus tard' })
+                    Swal.fire({ icon: 'info', title: 'Merci de votre confiance !', text: @json($campagne['texte']), showCancelButton: true, confirmButtonText: 'Payer maintenant', cancelButtonText: 'Plus tard' })
                         .then((r) => { if (r.isConfirmed) window.location.href = @json(route('abonnements.index')); });
                 }, 800));
             }

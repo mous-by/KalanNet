@@ -17,6 +17,7 @@ class CampagnePaiementController extends Controller
         $data = $request->validate([
             'actif' => 'nullable|boolean',
             'niveau' => ['required', Rule::in(array_keys(CampagnePaiement::NIVEAUX))],
+            'cible' => ['required', Rule::in(array_keys(CampagnePaiement::CIBLES))],
             'date_limite' => 'required|date',
             'duree_jours' => 'required|integer|min:1|max:365',
             'message' => 'nullable|string|max:1000',
@@ -29,6 +30,7 @@ class CampagnePaiementController extends Controller
         $valeurs = [
             'actif' => $actif,
             'niveau' => $data['niveau'],
+            'cible' => $data['cible'],
             'date_limite' => $data['date_limite'],
             'duree_jours' => (int) $data['duree_jours'],
             'message' => trim((string) ($data['message'] ?? '')) ?: null,
@@ -42,7 +44,7 @@ class CampagnePaiementController extends Controller
         $apres = CampagnePaiement::reglage();
         $message = $actif
             ? 'Message de premier paiement activé : affiché jusqu\'au '.\Illuminate\Support\Carbon::parse($apres->fin_at)->format('d/m/Y')
-                .' aux '.CampagnePaiement::ecolesConcernees().' école(s) qui n\'ont pas encore payé leur adhésion.'
+                .' — '.CampagnePaiement::ecolesConcernees($apres).' école(s) visée(s) ('.mb_strtolower(CampagnePaiement::CIBLES[$apres->cible]).'), sauf celles dont l\'abonnement court au-delà de la date limite.'
             : 'Message de premier paiement désactivé.';
 
         return back()->with('success', $message);
