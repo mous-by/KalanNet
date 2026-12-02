@@ -58,7 +58,7 @@
             <div class="card theme-card shadow-sm h-100">
                 <div class="card-body p-3">
                     <small class="text-muted text-uppercase fw-bold">Heures validées</small>
-                    <h4 class="fw-bold mb-0">{{ number_format($emargementSummary['validated_hours'], 2, ',', ' ') }}</h4>
+                    <h4 class="fw-bold mb-0">{{ \App\Support\Duree::libelle($emargementSummary['validated_hours']) }}</h4>
                     <span class="small text-muted">Base pédagogique validée</span>
                 </div>
             </div>
@@ -172,7 +172,7 @@
                                     <small class="d-block text-muted">{{ $emargement->chapitre }}</small>
                                 @endif
                             </td>
-                            <td>{{ $emargement->nombre_heure }}</td>
+                            <td>{{ \App\Support\Duree::libelle($emargement->nombre_heure) }}</td>
                             <td>
                                 @if($emargement->valide)
                                     <span class="badge theme-status theme-status-valid rounded-pill px-3">Validé</span>

@@ -56,7 +56,7 @@
             <div class="card theme-card shadow-sm h-100">
                 <div class="card-body p-3">
                     <small class="text-muted text-uppercase fw-bold">Heures</small>
-                    <h4 class="fw-bold mb-0">{{ number_format($presenceSummary['hours'], 2, ',', ' ') }}</h4>
+                    <h4 class="fw-bold mb-0">{{ \App\Support\Duree::libelle($presenceSummary['hours']) }}</h4>
                     <span class="small text-muted">Total déclaré</span>
                 </div>
             </div>
@@ -153,13 +153,13 @@
                                 @forelse($presence->lecons as $lecon)
                                     <div class="mb-1">
                                         <span class="fw-semibold">{{ $lecon->titre }}</span>
-                                        <small class="text-muted d-block">{{ number_format($lecon->progression, 2) }}% - {{ number_format($lecon->nombre_heure, 2) }} h</small>
+                                        <small class="text-muted d-block">{{ number_format($lecon->progression, 2) }}% - {{ \App\Support\Duree::libelle($lecon->nombre_heure) }}</small>
                                     </div>
                                 @empty
                                     <span class="text-muted">Aucune leçon</span>
                                 @endforelse
                             </td>
-                            <td>{{ number_format($presence->nombre_heure, 2) }}</td>
+                            <td>{{ \App\Support\Duree::libelle($presence->nombre_heure) }}</td>
                             <td>
                                 <div>{{ $presence->trimestre->nom_trimestre ?? 'N/A' }}</div>
                                 <small class="text-muted">{{ $presence->anneeScolaire->annee ?? '' }}</small>

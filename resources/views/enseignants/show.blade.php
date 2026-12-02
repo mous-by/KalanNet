@@ -296,7 +296,7 @@
                                                 <td>{{ $emargement->classe->nom_classe ?? 'N/A' }}</td>
                                                 <td>{{ $emargement->matiere->nom_matiere ?? 'N/A' }}</td>
                                                 <td>{{ $emargement->lecon->titre ?? 'N/A' }}</td>
-                                                <td>{{ $emargement->nombre_heure }}</td>
+                                                <td>{{ \App\Support\Duree::libelle($emargement->nombre_heure) }}</td>
                                                 <td>
                                                     <span class="badge theme-icon-soft">
                                                         {{ $emargement->valide ? 'Validé' : 'En attente' }}
@@ -425,7 +425,7 @@
                                                         <span class="text-muted">Aucune leçon</span>
                                                     @endforelse
                                                 </td>
-                                                <td>{{ number_format($presence->nombre_heure, 2) }}</td>
+                                                <td>{{ \App\Support\Duree::libelle($presence->nombre_heure) }}</td>
                                                 <td>
                                                     <span class="badge theme-icon-soft">
                                                         {{ $presence->valide ? 'Validée' : 'En attente' }}

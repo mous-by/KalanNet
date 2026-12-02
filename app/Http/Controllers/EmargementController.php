@@ -160,7 +160,7 @@ class EmargementController extends Controller
             'chapitre' => 'nullable|string|max:255',
             'id_lecon' => 'nullable|integer|exists:programme_lecons,id_lecon',
             'new_lecon_titre' => 'nullable|string|max:255',
-            'nombre_heure' => 'required|numeric|min:0.25|max:24',
+            'nombre_heure' => 'required|numeric|min:0.1667|max:24',
             'id_trimestre' => 'required|integer|exists:trimestre,id_trimestre',
             'id_anneeScolaire' => 'required|integer|exists:anneescolaire,id_anneeScolaire',
             'date_emargement' => 'required|date',
@@ -538,7 +538,7 @@ class EmargementController extends Controller
             'teacher' => (int) $course->id_enseignant,
             'classe' => (int) $course->id_classe,
             'matiere' => (int) $course->id_matiere,
-            'nombre_heure' => max(0.25, round($start->diffInMinutes($end) / 60, 2)),
+            'nombre_heure' => max(0.1667, round($start->diffInMinutes($end) / 60, 4)),
             'source' => 'emploi_du_temps',
         ];
     }

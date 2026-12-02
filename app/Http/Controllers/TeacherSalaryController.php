@@ -588,7 +588,8 @@ class TeacherSalaryController extends Controller
         $hourlyRate = (float) ($enseignant->prix_heure ?? 0);
         $monthlySalary = (float) ($enseignant->salaire_enseignant ?? 0);
         $isVacataire = $contract === 'VCT';
-        $amountDue = $isVacataire ? $hours * $hourlyRate : $this->monthlySalaryDue($enseignant, $filters, $period, $monthlySalary);
+        // Arrondi au franc : 10 min à 1 500 F/h = 250 F (et non 250,05 F, qui laisserait le salaire « Partiel »).
+        $amountDue = round($isVacataire ? $hours * $hourlyRate : $this->monthlySalaryDue($enseignant, $filters, $period, $monthlySalary));
         $paymentType = $isVacataire ? $filters['source'] : 'mensuel';
         $reference = $this->salaryReference($enseignant, $filters, $paymentType);
         $salary = Salaire::with('lignes')->where('reference', $reference)->first();

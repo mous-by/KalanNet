@@ -270,7 +270,7 @@
                                     Salaire mensuel
                                 @endif
                             </td>
-                            <td class="text-end">{{ number_format($row['hours'], 2, ',', ' ') }}</td>
+                            <td class="text-end">{{ \App\Support\Duree::libelle($row['hours']) }}</td>
                             <td class="text-end fw-bold">{{ number_format($row['amount_due'], 0, ',', ' ') }} F</td>
                             <td class="text-end text-success fw-bold">{{ number_format($row['paid'], 0, ',', ' ') }} F</td>
                             <td class="text-end fw-bold {{ $row['remaining'] > 0 ? 'text-warning' : 'text-success' }}">{{ number_format($row['remaining'], 0, ',', ' ') }} F</td>
