@@ -83,7 +83,20 @@
                 <label class="form-label small fw-bold" for="campagne_duree">Afficher pendant (jours)</label>
                 <input type="number" id="campagne_duree" name="duree_jours" min="1" max="365" class="form-control form-control-sm" value="{{ $campagne->duree_jours ?: 30 }}" required>
             </div>
-            <div class="col-lg-2">
+            <div class="col-sm-6 col-lg-4">
+                <label class="form-label small fw-bold" for="campagne_apparitions">Nombre d'apparitions</label>
+                <div class="input-group input-group-sm">
+                    <input type="number" id="campagne_apparitions" name="apparitions" min="1" max="20" class="form-control" value="{{ $campagne->apparitions }}" required>
+                    <span class="input-group-text">fois</span>
+                    <select name="periode" class="form-select" aria-label="Période" data-sans-recherche>
+                        @foreach(\App\Support\CampagnePaiement::PERIODES as $code => $libelle)
+                            <option value="{{ $code }}" @selected($campagne->periode === $code)>{{ $libelle }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="form-text">Pour chaque utilisateur. Au moins 3 h entre deux apparitions (24 h si « par semaine » ou « en tout »).</div>
+            </div>
+            <div class="col-lg-8">
                 <label class="form-label small fw-bold" for="campagne_message">Message (facultatif)</label>
                 <textarea id="campagne_message" name="message" rows="1" class="form-control form-control-sm" placeholder="Vide : message automatique avec les montants de chaque école">{{ $campagne->message }}</textarea>
                 <div class="form-text">Variables : {{ implode(' ', \App\Support\CampagnePaiement::VARIABLES) }}</div>

@@ -22,6 +22,14 @@ class CampagnePaiement
 
     public const CIBLES = ['toutes' => 'Toutes les écoles', 'adhesion' => 'Écoles qui n’ont pas payé leur adhésion'];
 
+    /** Période sur laquelle les apparitions sont comptées. */
+    public const PERIODES = ['jour' => 'par jour', 'semaine' => 'par semaine', 'total' => 'en tout'];
+
+    /** Heures minimum entre deux apparitions : sinon elles s'épuiseraient en deux clics. */
+    private const ECART_HEURES = ['jour' => 3, 'semaine' => 24, 'total' => 24];
+
+    public const APPARITIONS_PAR_DEFAUT = 2;
+
     /** Variables utilisables dans un message personnalisé. */
     public const VARIABLES = ['{date_limite}', '{adhesion}', '{abonnement}', '{total}', '{ecole}'];
 
@@ -31,6 +39,9 @@ class CampagnePaiement
 
         $ligne = $ligne ?: (object) ['id' => null, 'actif' => false, 'niveau' => 'avertissement', 'date_limite' => null, 'duree_jours' => 30, 'active_at' => null, 'fin_at' => null, 'message' => null, 'active_par' => null];
         $ligne->cible = isset(self::CIBLES[$ligne->cible ?? '']) ? $ligne->cible : 'toutes';
+
+        $ligne->apparitions = max(1, (int) ($ligne->apparitions ?? self::APPARITIONS_PAR_DEFAUT));
+        $ligne->periode = isset(self::PERIODES[$ligne->periode ?? '']) ? $ligne->periode : 'jour';
 
         return $ligne;
     }
@@ -86,6 +97,33 @@ class CampagnePaiement
         $ecole = Ecole::withoutGlobalScopes()->when($r->cible === 'adhesion', fn ($q) => $q->where('adhesion_payee', false))->orderBy('idEcole')->first();
 
         return $ecole ? self::texte($r, $ecole) : null;
+    }
+
+    /**
+     * Message à afficher sur cette page, ou null si l'utilisateur l'a déjà vu le nombre de fois réglé. L'apparition est
+     * comptée côté serveur : changer d'appareil ou de navigateur ne la fait pas revenir.
+     */
+    public static function apparition(?User $user, ?Ecole $ecole): ?array
+    {
+        $message = self::pour($user, $ecole);
+        if (!$message || !SchemaExiste::table('campagne_paiement_vues')) {
+            return $message;
+        }
+        $r = self::reglage();
+        $vues = DB::table('campagne_paiement_vues')->where('id_utilisateur', $user->getKey())->where('id_ecole', $ecole->idEcole);
+        $debut = match ($r->periode) {
+            'jour' => now()->startOfDay(),
+            'semaine' => now()->startOfWeek(),
+            default => null,
+        };
+        $nombre = (clone $vues)->when($debut, fn ($q) => $q->where('vu_at', '>=', $debut))->count();
+        $derniere = (clone $vues)->max('vu_at');
+        if ($nombre >= $r->apparitions || ($derniere && Carbon::parse($derniere)->addHours(self::ECART_HEURES[$r->periode])->isFuture())) {
+            return null;
+        }
+        DB::table('campagne_paiement_vues')->insert(['id_utilisateur' => $user->getKey(), 'id_ecole' => $ecole->idEcole, 'vu_at' => now()]);
+
+        return $message;
     }
 
     /** Message à montrer à cet utilisateur pour cette école, ou null. */
