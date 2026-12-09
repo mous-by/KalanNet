@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ProgrammeLecons;
 use App\Support\SchemaExiste;
 use App\Models\AnneeScolaire;
 use App\Models\AppNotification;
@@ -153,6 +154,11 @@ class EmargementController extends Controller
 
     protected function validatedData(Request $request, ?int $ignoreId = null): array
     {
+        // Option « + Autre leçon » du formulaire : la leçon est créée depuis new_lecon_titre (voir resolveLessonId).
+        if ($request->input('id_lecon') === 'nouvelle') {
+            $request->merge(['id_lecon' => null]);
+        }
+
         $data = $request->validate([
             'id_enseignant' => 'required|integer|exists:enseignants,id_enseignant',
             'id_classe' => 'required|integer|exists:classe,id_classe',
@@ -322,23 +328,17 @@ class EmargementController extends Controller
             ];
         }
 
+        // Leçons déjà émargées cette année (une leçon faite l'an dernier reste à faire).
         $completedByClasseMatiere = Emargement::query()
             ->whereIn('id_enseignant', $assignments->pluck('id_enseignants')->unique()->filter())
+            ->when($currentAcademicYearId, fn ($query) => $query->where('id_anneeScolaire', $currentAcademicYearId))
             ->get(['id_classe', 'id_matiere', 'id_lecon'])
             ->groupBy(fn ($emargement) => $emargement->id_classe . '_' . $emargement->id_matiere)
             ->map(fn ($items) => $items->pluck('id_lecon')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all())
             ->all();
 
-        $rawLeconsByClasseMatiere = DB::table('classe as c')
-            ->join('programme_classes as pc', function ($join) {
-                $join->on('c.id_classe_officielle', '=', 'pc.id_classe');
-            })
-            ->join('programme_lecons as pl', 'pc.id_programme_classe', '=', 'pl.id_programme_classe')
-            ->when($user->droit !== 'SupAdmin', fn ($query) => $query->where('c.idEcole', $idEcole))
-            ->select('c.id_classe', 'pc.id_matiere', 'pl.id_lecon', 'pl.numero', 'pl.titre')
-            ->orderBy('pl.numero')
-            ->get()
-            ->groupBy(fn ($lecon) => $lecon->id_classe . '_' . $lecon->id_matiere);
+        // Leçons du programme officiel de chaque classe/matière attribuée (matières en double comprises).
+        $rawLeconsByClasseMatiere = ProgrammeLecons::parClasseMatiere($assignments);
 
         $leconsByClasseMatiere = $rawLeconsByClasseMatiere
             ->map(function ($items, $key) use ($completedByClasseMatiere) {
@@ -409,15 +409,12 @@ class EmargementController extends Controller
 
     private function resolveLessonId(array $data): int
     {
+        $programmeIds = ProgrammeLecons::programmesPour((int) $data['id_classe'], (int) $data['id_matiere']);
+
         if (!empty($data['id_lecon'])) {
-            $leconExists = DB::table('classe as c')
-                ->join('programme_classes as pc', function ($join) use ($data) {
-                    $join->on('c.id_classe_officielle', '=', 'pc.id_classe')
-                        ->where('pc.id_matiere', '=', $data['id_matiere']);
-                })
-                ->join('programme_lecons as pl', 'pc.id_programme_classe', '=', 'pl.id_programme_classe')
-                ->where('c.id_classe', $data['id_classe'])
-                ->where('pl.id_lecon', $data['id_lecon'])
+            $leconExists = ProgrammeLecon::query()
+                ->whereIn('id_programme_classe', $programmeIds)
+                ->whereKey($data['id_lecon'])
                 ->exists();
 
             if ($leconExists) {
@@ -435,10 +432,12 @@ class EmargementController extends Controller
             ]);
         }
 
-        $programmeClasse = $this->resolveProgrammeClasse((int) $data['id_classe'], (int) $data['id_matiere']);
+        $programmeClasse = $this->resolveProgrammeClasse((int) $data['id_classe'], (int) $data['id_matiere'], $programmeIds);
         $normalizedTitle = $this->normalizeLessonTitle($data['new_lecon_titre']);
 
-        $existing = $programmeClasse->lecons()
+        // Pas de doublon : la leçon peut déjà exister dans l'un des programmes de cette classe/matière.
+        $existing = ProgrammeLecon::query()
+            ->whereIn('id_programme_classe', $programmeIds->push((int) $programmeClasse->id_programme_classe)->unique())
             ->get()
             ->first(fn ($lecon) => $this->normalizeLessonTitle($lecon->titre) === $normalizedTitle);
 
@@ -455,7 +454,7 @@ class EmargementController extends Controller
         ])->id_lecon;
     }
 
-    private function resolveProgrammeClasse(int $idClasse, int $idMatiere): ProgrammeClasse
+    private function resolveProgrammeClasse(int $idClasse, int $idMatiere, $programmeIds): ProgrammeClasse
     {
         $classe = Classe::with('classeOfficielle')->findOrFail($idClasse);
 
@@ -465,13 +464,9 @@ class EmargementController extends Controller
             ]);
         }
 
-        $programmeClasse = ProgrammeClasse::query()
-            ->where('id_classe', $classe->id_classe_officielle)
-            ->where('id_matiere', $idMatiere)
-            ->first();
-
-        if ($programmeClasse) {
-            return $programmeClasse;
+        // La leçon saisie rejoint le programme existant (même matière, ou matière de même nom).
+        if ($programmeIds->isNotEmpty()) {
+            return ProgrammeClasse::findOrFail($programmeIds->first());
         }
 
         $programme = ProgrammeOfficiel::create([

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Classe;
 use App\Models\Enseignant;
 use App\Rules\PaysPhone;
+use App\Support\ProgrammeLecons;
 use App\Support\Telephone;
 use App\Models\LigneClasse;
 use App\Models\Salaire;
@@ -474,17 +475,11 @@ class EnseignantController extends Controller
 
     private function teacherProgrammeProgress(Enseignant $enseignant, $lignesClasses)
     {
-        return $lignesClasses->map(function ($ligne) use ($enseignant) {
-            $lessons = DB::table('classe as c')
-                ->join('programme_classes as pc', function ($join) use ($ligne) {
-                    $join->on('c.id_classe_officielle', '=', 'pc.id_classe')
-                        ->where('pc.id_matiere', '=', $ligne->id_matiere);
-                })
-                ->join('programme_lecons as pl', 'pc.id_programme_classe', '=', 'pl.id_programme_classe')
-                ->where('c.id_classe', $ligne->id_classe)
-                ->select('pl.id_lecon', 'pl.numero', 'pl.titre')
-                ->orderBy('pl.numero')
-                ->get();
+        // Leçons du programme officiel, matières en double comprises (même nom, autre id).
+        $leconsParClasseMatiere = ProgrammeLecons::parClasseMatiere($lignesClasses);
+
+        return $lignesClasses->map(function ($ligne) use ($enseignant, $leconsParClasseMatiere) {
+            $lessons = $leconsParClasseMatiere->get($ligne->id_classe . '_' . $ligne->id_matiere, collect());
 
             $completedIds = $enseignant->emargements()
                 ->where('id_classe', $ligne->id_classe)

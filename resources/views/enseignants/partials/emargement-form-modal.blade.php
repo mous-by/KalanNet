@@ -138,6 +138,9 @@
 @once
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            // Valeur de l'option « Autre leçon » : le serveur la traite comme une leçon à créer depuis new_lecon_titre.
+            const NOUVELLE_LECON = 'nouvelle';
+
             document.querySelectorAll('.emargement-dynamic-form').forEach((form) => {
                 const formData = JSON.parse(form.dataset.formData || '{}');
                 const smartSuggestion = JSON.parse(form.dataset.smartSuggestion || '{}');
@@ -156,7 +159,8 @@
                     teacher: form.dataset.selectedTeacher || smartSuggestion.teacher || '',
                     classe: form.dataset.selectedClass || smartSuggestion.classe || '',
                     matiere: form.dataset.selectedMatiere || smartSuggestion.matiere || '',
-                    lecon: form.dataset.selectedLecon || '',
+                    // Après une erreur de validation, la leçon tapée à la main est conservée : on rouvre la saisie.
+                    lecon: form.dataset.selectedLecon || (newLeconInput.value.trim() ? NOUVELLE_LECON : ''),
                 };
 
                 function setOptions(select, items, placeholder, selectedValue) {
@@ -205,10 +209,18 @@
                     const selectedLecon = selected.lecon || progress?.next_lecon_id || '';
 
                     setOptions(leconSelect, lecons, 'Sélectionnez une leçon', selectedLecon);
+                    if (lecons.length > 0) {
+                        // Le programme peut être incomplet (ex. créé à partir d'une seule leçon saisie à la main) :
+                        // on doit toujours pouvoir saisir une autre leçon.
+                        const autre = document.createElement('option');
+                        autre.value = NOUVELLE_LECON;
+                        autre.textContent = '+ Autre leçon (saisir le titre)';
+                        autre.selected = String(selectedLecon) === NOUVELLE_LECON;
+                        leconSelect.appendChild(autre);
+                    }
                     leconSelect.required = lecons.length > 0;
-                    newLeconWrapper.classList.toggle('d-none', lecons.length > 0);
                     fallbackBox.classList.toggle('d-none', lecons.length > 0);
-                    newLeconInput.required = lecons.length === 0;
+                    toggleNewLecon();
 
                     if (progress && lecons.length > 0) {
                         progressionText.textContent = `Progression: ${progress.completed}/${progress.total} leçon(s), ${progress.percent}% du programme.`;
@@ -219,6 +231,12 @@
                     selected.lecon = '';
                 }
 
+                function toggleNewLecon() {
+                    const saisie = leconSelect.options.length <= 1 || leconSelect.value === NOUVELLE_LECON;
+                    newLeconWrapper.classList.toggle('d-none', !saisie);
+                    newLeconInput.required = saisie;
+                }
+
                 contractRadios.forEach((radio) => radio.addEventListener('change', function () {
                     filterTeachers();
                     loadClasses();
@@ -226,6 +244,7 @@
                 teacherSelect.addEventListener('change', loadClasses);
                 classSelect.addEventListener('change', loadMatieres);
                 matiereSelect.addEventListener('change', loadLecons);
+                leconSelect.addEventListener('change', toggleNewLecon);
 
                 filterTeachers();
                 if (selected.teacher) {

@@ -19,6 +19,7 @@ use App\Models\ParentModel;
 use App\Models\PlanPaiement;
 use App\Models\Presence;
 use App\Support\ExamenNational;
+use App\Support\ProgrammeLecons;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -474,15 +475,9 @@ class DashboardController extends Controller
         $classIds = $assignments->pluck('id_classe')->filter()->unique()->values();
         $matterIds = $assignments->pluck('id_matiere')->filter()->unique()->values();
 
-        $totalLessons = DB::table('classe as c')
-            ->join('programme_classes as pc', 'c.id_classe_officielle', '=', 'pc.id_classe')
-            ->join('programme_lecons as pl', 'pc.id_programme_classe', '=', 'pl.id_programme_classe')
-            ->whereIn('c.id_classe', $classIds)
-            ->whereIn('pc.id_matiere', $matterIds)
-            ->select('c.id_classe', 'pc.id_matiere', DB::raw('COUNT(DISTINCT pl.id_lecon) as total'))
-            ->groupBy('c.id_classe', 'pc.id_matiere')
-            ->get()
-            ->keyBy(fn ($row) => $row->id_classe . '_' . $row->id_matiere);
+        // Leçons du programme officiel, matières en double comprises (même nom, autre id).
+        $totalLessons = ProgrammeLecons::parClasseMatiere($assignments)
+            ->map(fn ($lecons) => (object) ['total' => $lecons->count()]);
 
         $completedLessons = Emargement::query()
             ->where('valide', 1)
@@ -568,15 +563,9 @@ class DashboardController extends Controller
 
         $matterIds = $assignments->pluck('id_matiere')->filter()->unique()->values();
 
-        $totalLessons = DB::table('classe as c')
-            ->join('programme_classes as pc', 'c.id_classe_officielle', '=', 'pc.id_classe')
-            ->join('programme_lecons as pl', 'pc.id_programme_classe', '=', 'pl.id_programme_classe')
-            ->whereIn('c.id_classe', $classIds)
-            ->whereIn('pc.id_matiere', $matterIds)
-            ->select('c.id_classe', 'pc.id_matiere', DB::raw('COUNT(DISTINCT pl.id_lecon) as total'))
-            ->groupBy('c.id_classe', 'pc.id_matiere')
-            ->get()
-            ->keyBy(fn ($row) => $row->id_classe . '_' . $row->id_matiere);
+        // Leçons du programme officiel, matières en double comprises (même nom, autre id).
+        $totalLessons = ProgrammeLecons::parClasseMatiere($assignments)
+            ->map(fn ($lecons) => (object) ['total' => $lecons->count()]);
 
         $completedLessons = Emargement::query()
             ->where('valide', 1)
