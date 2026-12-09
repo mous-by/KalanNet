@@ -1,0 +1,48 @@
+/*
+ * Fenêtres (modals) de toute l'application : le titre et les boutons (Enregistrer, Annuler…) restent
+ * toujours visibles, seul le corps (.modal-body) défile, avec sa propre barre de défilement.
+ *
+ * Sans cela, une fenêtre plus haute que l'écran défile d'un bloc : les boutons sortent de l'écran et,
+ * selon l'appareil (pavé tactile, écran tactile, zoom), le défilement peut ne pas se déclencher.
+ *
+ * Même principe que .modal-dialog-scrollable de Bootstrap, appliqué partout. Seules les fenêtres qui ont
+ * un .modal-body sont concernées (directement, ou dans un <form> qui enveloppe en-tête, corps et pied) :
+ * celles à mise en page libre (satisfaction, bienvenue) gardent le défilement de la fenêtre entière.
+ * Navigateurs sans :has() : comportement d'origine de Bootstrap.
+ */
+.modal-dialog:not(.modal-fullscreen) .modal-content:has(> .modal-body),
+.modal-dialog:not(.modal-fullscreen) .modal-content:has(> form > .modal-body) {
+    max-height: calc(100vh - 1rem);
+    max-height: calc(100dvh - 1rem);
+    overflow: hidden;
+}
+
+@media (min-width: 576px) {
+    .modal-dialog:not(.modal-fullscreen) .modal-content:has(> .modal-body),
+    .modal-dialog:not(.modal-fullscreen) .modal-content:has(> form > .modal-body) {
+        max-height: calc(100vh - 3.5rem);
+        max-height: calc(100dvh - 3.5rem);
+    }
+}
+
+/* Le <form> qui enveloppe en-tête, corps et pied se comporte comme la carte : le corps peut rétrécir. */
+.modal-dialog:not(.modal-fullscreen) .modal-content > form:has(> .modal-body) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.modal-dialog:not(.modal-fullscreen) .modal-content > .modal-body,
+.modal-dialog:not(.modal-fullscreen) .modal-content > form > .modal-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+.modal-dialog:not(.modal-fullscreen) .modal-content > .modal-header,
+.modal-dialog:not(.modal-fullscreen) .modal-content > .modal-footer,
+.modal-dialog:not(.modal-fullscreen) .modal-content > form > .modal-header,
+.modal-dialog:not(.modal-fullscreen) .modal-content > form > .modal-footer {
+    flex-shrink: 0;
+}

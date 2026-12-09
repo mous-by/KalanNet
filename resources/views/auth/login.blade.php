@@ -29,6 +29,7 @@
     </script>
 
     <link href="{{ asset('assets/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link href="{{ asset('assets/css/fenetres.css') }}?v={{ filemtime(public_path('assets/css/fenetres.css')) }}" rel="stylesheet" />
     <link href="{{ asset('assets/css/bootstrap-icons.css') }}" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
@@ -415,8 +416,11 @@
                     <circle cx="97" cy="51" r="3" fill="#d4af37"/>
                 </svg>
             </div>
-            <h1 class="brand-title"><span class="brand-title-kal">Kal</span><span class="brand-title-an">an</span><span class="brand-title-red">Net</span></h1>
-            <p class="brand-subtitle">{{ __('messages.auth.subtitle') }}</p>
+            {{-- Titre et sous-titre ensemble : en mise en page compacte (logo à gauche), le sous-titre reste sous le titre. --}}
+            <div class="brand-text">
+                <h1 class="brand-title"><span class="brand-title-kal">Kal</span><span class="brand-title-an">an</span><span class="brand-title-red">Net</span></h1>
+                <p class="brand-subtitle">{{ __('messages.auth.subtitle') }}</p>
+            </div>
         </div>
 
         <div class="login-language-row">
