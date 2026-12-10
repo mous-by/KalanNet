@@ -69,4 +69,17 @@ class AbonnementEtapesPaiementTest extends IntegrationTestCase
             $reponse->assertDontSee('reabonnementCarousel', false);
         }
     }
+
+    public function test_lien_abonnements_dans_le_menu_sans_permission_cochee(): void
+    {
+        // Abonnement en cours, loin du terme : le lien doit quand même être là (payer d'avance).
+        $this->abonnement(now()->addMonths(6)->toDateTimeString());
+        $admin = $this->compte('Admin', $this->ecole);
+        DB::table('user_permission')->where('user_id', $admin->idUtilisateur)
+            ->whereIn('permission_id', DB::table('permissions')->where('name', 'like', 'abonnements%')->pluck('id'))->delete();
+
+        $this->actingAs($admin->fresh())->withSession(['idEcole' => $this->ecole])->get('/dashboard')
+            ->assertOk()
+            ->assertSee('href="'.route('abonnements.index').'"', false);
+    }
 }

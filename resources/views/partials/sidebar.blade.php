@@ -47,7 +47,12 @@
         && session('idEcole')
         && \App\Support\SchemaExiste::table('abonnements')
         && \App\Models\Abonnement::where('ecole_id', session('idEcole'))->where('statut', 'actif')->whereNull('fin_at')->exists();
-    $canOpenSubscriptions = ($user->droit === 'SupAdmin' || $user->userHasAnyPermission(['abonnements_apercu', 'abonnements_paiement', 'abonnements_configuration', 'abonnements_validation'])) && !$hasLifetimeSubscription;
+    // Même règle que la page Abonnements (AbonnementController::canManageAbonnements) : l'Admin et le Gestionnaire y
+    // ont accès par leur rôle, sans permission cochée. Le lien est donc toujours là, pour payer d'avance (premier
+    // paiement avec l'adhésion, renouvellement), et pas seulement quand l'abonnement arrive à son terme.
+    $canOpenSubscriptions = (in_array($user->droit, ['SupAdmin', 'Admin', 'Gestionnaire'], true)
+            || $user->userHasAnyPermission(['abonnements_apercu', 'abonnements_paiement', 'abonnements_configuration', 'abonnements_validation']))
+        && !$hasLifetimeSubscription;
     $studentsParentsMenuPermissions = [
         'eleves_apercu',
         'eleves_dossier',
