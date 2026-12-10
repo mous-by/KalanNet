@@ -61,6 +61,7 @@ class EnsureActiveSubscription
             'abonnements.index',
             'abonnements.paiements.manual',
             'abonnements.paiements.show',
+            'abonnements.paiements.recu',
             // Une école dont l'abonnement a expiré doit pouvoir contacter CSB (paiement, renouvellement…).
             'support-csb.*'
         );

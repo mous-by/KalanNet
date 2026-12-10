@@ -128,6 +128,54 @@
     </div>
 </div>
 
+{{-- Mes reçus de paiement : un reçu A5 par paiement validé, à voir ou télécharger à tout moment. --}}
+@if($recus->isNotEmpty())
+@php $recuService = app(\App\Services\Abonnements\RecuAbonnement::class); @endphp
+<div class="card theme-card shadow-sm mt-4" id="mes-recus">
+    <div class="card-header theme-header d-flex align-items-center justify-content-between">
+        <h5 class="fw-bold mb-0"><i class="bi bi-receipt-cutoff me-2"></i>Mes reçus de paiement</h5>
+        <span class="badge bg-success">{{ $recus->count() }}</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Reçu n°</th>
+                    <th>Payé le</th>
+                    <th>Formule</th>
+                    <th class="text-end">Montant</th>
+                    <th>Période couverte</th>
+                    <th class="text-end">Reçu</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach($recus as $recu)
+                <tr>
+                    <td class="fw-bold font-monospace">{{ $recuService->numero($recu) }}</td>
+                    <td>{{ $recu->paye_at?->format('d/m/Y') }}</td>
+                    <td>{{ $recu->offre?->nom }}@if((float) $recu->frais_adhesion > 0)<div class="small text-muted">avec frais d’adhésion</div>@endif</td>
+                    <td class="text-end fw-bold">{{ number_format($recu->montant, 0, ',', ' ') }} {{ $recu->devise === 'XOF' ? 'F CFA' : $recu->devise }}</td>
+                    <td>
+                        @if($recu->abonnement?->debut_at && $recu->abonnement?->fin_at)
+                            du {{ $recu->abonnement->debut_at->format('d/m/Y') }} au <strong>{{ $recu->abonnement->fin_at->format('d/m/Y') }}</strong>
+                        @elseif($recu->abonnement?->debut_at)
+                            depuis le {{ $recu->abonnement->debut_at->format('d/m/Y') }}, sans date de fin
+                        @else
+                            —
+                        @endif
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ route('abonnements.paiements.recu', $recu) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success"><i class="bi bi-eye me-1"></i>Voir</a>
+                        <a href="{{ route('abonnements.paiements.recu', [$recu, 'telecharger' => 1]) }}" class="btn btn-sm btn-outline-secondary" title="Télécharger le PDF (A5)"><i class="bi bi-download"></i></a>
+                    </td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+    </div>
+</div>
+@endif
+
 <div class="card theme-card shadow-sm mt-4">
     <div class="card-header theme-header">
         <h5 class="fw-bold mb-0">Historique de mes demandes</h5>
@@ -152,7 +200,11 @@
                     <td>{{ $paiement->offre?->nom }}</td>
                     <td>{{ $paiement->fournisseur }}</td>
                     <td class="text-end fw-bold">{{ number_format($paiement->montant, 0, ',', ' ') }} {{ $paiement->devise }}</td>
-                    <td><span class="badge bg-{{ $statusClass($paiement->statut) }}">{{ \App\Services\Abonnements\AbonnementPaymentService::statusLabel($paiement->statut) }}</span></td>
+                    <td><span class="badge bg-{{ $statusClass($paiement->statut) }}">{{ \App\Services\Abonnements\AbonnementPaymentService::statusLabel($paiement->statut) }}</span>
+                        @if($paiement->statut === 'paye')
+                            <a href="{{ route('abonnements.paiements.recu', $paiement) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success ms-1 py-0" title="Reçu de paiement (PDF)"><i class="bi bi-receipt me-1"></i>Reçu</a>
+                        @endif
+                    </td>
                     <td>
                         @if($paiement->preuve_url)
                             <button type="button" class="btn btn-sm btn-outline-primary btn-view-proof" data-proof-url="{{ asset(ltrim($paiement->preuve_url, '/')) }}" data-proof-title="Preuve {{ $paiement->reference }}" data-bs-toggle="modal" data-bs-target="#proofPreviewModal">Voir</button>
@@ -203,7 +255,11 @@
                     <td class="fw-bold">{{ $paiement->reference }}</td>
                     <td>{{ $paiement->offre?->nom }}</td>
                     <td>{{ number_format($paiement->montant, 0, ',', ' ') }} {{ $paiement->devise }}</td>
-                    <td><span class="badge bg-{{ $statusClass($paiement->statut) }}">{{ \App\Services\Abonnements\AbonnementPaymentService::statusLabel($paiement->statut) }}</span></td>
+                    <td><span class="badge bg-{{ $statusClass($paiement->statut) }}">{{ \App\Services\Abonnements\AbonnementPaymentService::statusLabel($paiement->statut) }}</span>
+                        @if($paiement->statut === 'paye')
+                            <a href="{{ route('abonnements.paiements.recu', $paiement) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success ms-1 py-0" title="Reçu de paiement (PDF)"><i class="bi bi-receipt me-1"></i>Reçu</a>
+                        @endif
+                    </td>
                     <td>
                         @if($paiement->preuve_url)
                             <button type="button" class="btn btn-sm btn-outline-primary btn-view-proof" data-proof-url="{{ asset(ltrim($paiement->preuve_url, '/')) }}" data-proof-title="Preuve {{ $paiement->ecole?->nomEcole ?? '' }}" data-bs-toggle="modal" data-bs-target="#proofPreviewModal">Voir</button>
@@ -225,6 +281,12 @@
                             </form>
                         @else
                             <span class="text-muted small">{{ $paiement->reviewed_at?->format('d/m/Y H:i') ?? 'Aucune action' }}</span>
+                            @if($paiement->statut === 'paye')
+                                <form method="POST" action="{{ route('abonnements.paiements.recu.renvoyer', $paiement) }}" class="mt-1">
+                                    @csrf
+                                    <button class="btn btn-sm btn-outline-primary w-100" type="submit" title="Renvoyer le reçu à l’Admin et au Gestionnaire de l’école (notification et e-mail)"><i class="bi bi-send me-1"></i>Renvoyer le reçu</button>
+                                </form>
+                            @endif
                         @endif
                     </td>
                 </tr>

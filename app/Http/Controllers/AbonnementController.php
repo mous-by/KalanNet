@@ -54,6 +54,10 @@ class AbonnementController extends Controller
             ->orderByDesc('id')
             ->limit(12)
             ->get();
+        // Reçus de l'école : tous ses paiements validés, le plus récent d'abord.
+        $recus = $schoolId ? AbonnementPaiement::with(['offre', 'abonnement'])
+            ->where('ecole_id', $schoolId)->where('statut', 'paye')
+            ->orderByDesc('paye_at')->orderByDesc('id')->get() : collect();
         $canConfigure = $this->canConfigureAbonnements($user);
         $canReview = $this->canReviewAbonnements($user);
         // Les numéros de dépôt affichés (formulaire + carrousel) sont ceux du
@@ -90,7 +94,7 @@ class AbonnementController extends Controller
         // Numéros de dépôt et codes QR de la plateforme, modifiables par le SupAdmin.
         $depotPlateforme = $canConfigure ? \App\Support\CanauxDepot::tous() : null;
 
-        return view('abonnements.index', compact('offres', 'allOffres', 'abonnement', 'paiements', 'canConfigure', 'canReview', 'manualModes', 'canauxDepot', 'adminPaiements', 'canSubmitManual', 'tarifsAdhesion', 'fraisAdhesion', 'depotPlateforme'));
+        return view('abonnements.index', compact('offres', 'allOffres', 'abonnement', 'paiements', 'canConfigure', 'canReview', 'manualModes', 'canauxDepot', 'recus', 'adminPaiements', 'canSubmitManual', 'tarifsAdhesion', 'fraisAdhesion', 'depotPlateforme'));
     }
 
     public function payer(Request $request, AbonnementPaymentService $payments)
@@ -173,6 +177,51 @@ class AbonnementController extends Controller
         return view('abonnements.paiement', compact('paiement'));
     }
 
+    /** Reçu PDF d'un paiement validé : l'école qui a payé, son revendeur ou le SupAdmin. ?telecharger=1 : en fichier. */
+    public function recu(Request $request, AbonnementPaiement $paiement, \App\Services\Abonnements\RecuAbonnement $recus)
+    {
+        $user = Auth::user();
+        $schoolId = (int) (session('idEcole') ?: $user->idEcole);
+        $autorise = $user->droit === 'SupAdmin'
+            || ($user->droit === 'revendeur' && $user->id_revendeur
+                && (int) Ecole::withoutGlobalScopes()->whereKey($paiement->ecole_id)->value('id_revendeur') === (int) $user->id_revendeur)
+            || ($this->canManageAbonnements($user) && $schoolId === (int) $paiement->ecole_id);
+        abort_unless($autorise, 403);
+        abort_unless($recus->disponible($paiement), 404, 'Le reçu est disponible une fois le paiement validé.');
+
+        $pdf = $recus->pdf($paiement);
+
+        return $request->boolean('telecharger') ? $pdf->download($recus->nomFichier($paiement)) : $pdf->stream($recus->nomFichier($paiement));
+    }
+
+    /** Renvoyer le reçu à l'école (notification et e-mail) : SupAdmin, ou le revendeur pour ses écoles. */
+    public function renvoyerRecu(AbonnementPaiement $paiement, \App\Services\Abonnements\RecuAbonnement $recus)
+    {
+        $user = Auth::user();
+        abort_unless($this->canReviewAbonnements($user), 403);
+        $this->authorizePaiementReview($user, $paiement);
+        if (!$recus->disponible($paiement)) {
+            return back()->withErrors('Le reçu n’existe qu’une fois le paiement validé.');
+        }
+
+        $bilan = $recus->envoyer($paiement, true);
+        if ($bilan['notifications'] === 0) {
+            return back()->withErrors('Aucun Admin ni Gestionnaire actif dans cette école : le reçu n’a pas pu être renvoyé.');
+        }
+
+        return back()->with('success', 'Reçu n° '.$recus->numero($paiement).' renvoyé à l’école : '.$bilan['notifications'].' notification(s)'
+            .($bilan['emails'] ? ' et '.$bilan['emails'].' e-mail(s) avec le PDF.' : ', aucune adresse e-mail valide.'));
+    }
+
+    /** Page publique du QR code : le reçu est authentique si la clé correspond au paiement validé. */
+    public function verifierRecu(string $numero, string $cle, \App\Services\Abonnements\RecuAbonnement $recus)
+    {
+        $paiement = $recus->parNumero($numero);
+        $d = $paiement && $recus->cleValide($paiement, $cle) ? $recus->donnees($paiement) : null;
+
+        return response()->view('abonnements.recu-verification', ['d' => $d], $d ? 200 : 404);
+    }
+
     public function approvePaiement(Request $request, AbonnementPaiement $paiement, AbonnementPaymentService $payments)
     {
         $user = Auth::user();
@@ -191,7 +240,7 @@ class AbonnementController extends Controller
             return back()->withErrors($exception->getMessage());
         }
 
-        return back()->with('success', 'Paiement validé avec succès. L’abonnement est activé.');
+        return back()->with('success', 'Paiement validé avec succès. L’abonnement est activé et le reçu a été envoyé à l’école (notification et e-mail).');
     }
 
     public function rejectPaiement(Request $request, AbonnementPaiement $paiement, AbonnementPaymentService $payments)

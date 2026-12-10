@@ -53,6 +53,9 @@ Route::view('/politique-confidentialite', 'legal.confidentialite')->name('legal.
 // via bootstrap/app.php ('abonnements/webhook/*'). Signature verified for EVERY provider
 // (AbonnementPaymentService::verifyWebhook) : no configured secret = rejected.
 Route::post('/abonnements/webhook/{provider}', [AbonnementController::class, 'webhook'])->name('abonnements.webhook');
+// Page publique « Reçu authentique », ouverte par le QR code d'un reçu d'abonnement (clé liée au numéro et au montant).
+Route::get('/abonnements/recu/{numero}/{cle}', [AbonnementController::class, 'verifierRecu'])
+    ->where(['numero' => 'AB-[0-9]{4}-[0-9]+', 'cle' => '[0-9a-f]{20}'])->middleware('throttle:30,1')->name('abonnements.recu.verifier');
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -240,6 +243,8 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('/abonnements/offres/{offre}/statut', [AbonnementController::class, 'toggleOffre'])->name('abonnements.offres.toggle');
     Route::put('/abonnements/frais-adhesion', [AbonnementController::class, 'updateFraisAdhesion'])->name('abonnements.frais_adhesion.update');
     Route::post('/abonnements/numeros-depot', [AbonnementController::class, 'updateNumerosDepot'])->name('abonnements.numeros_depot.update');
+    Route::get('/abonnements/paiements/{paiement}/recu', [AbonnementController::class, 'recu'])->whereNumber('paiement')->name('abonnements.paiements.recu');
+    Route::post('/abonnements/paiements/{paiement}/recu/renvoyer', [AbonnementController::class, 'renvoyerRecu'])->whereNumber('paiement')->name('abonnements.paiements.recu.renvoyer');
     Route::get('/abonnements/paiements/{reference}', [AbonnementController::class, 'paiement'])->name('abonnements.paiements.show');
     Route::get('/pedagogie/bulletins', [BulletinController::class, 'classes'])->name('pedagogie.bulletins.classes');
     Route::get('/pedagogie/classes/{idClasse}/bulletins', [BulletinController::class, 'index'])->name('pedagogie.bulletins.index');

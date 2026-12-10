@@ -21,7 +21,13 @@
 <div class="card theme-card shadow-sm">
     <div class="card-header theme-header d-flex align-items-center justify-content-between">
         <h5 class="fw-bold mb-0">Suivi du paiement</h5>
-        <span class="badge bg-{{ $paiement->statut === 'paye' ? 'success' : 'warning' }}">{{ ucfirst(str_replace('_', ' ', $paiement->statut)) }}</span>
+        <div class="d-flex align-items-center gap-2">
+            @if($paiement->statut === 'paye')
+                <a href="{{ route('abonnements.paiements.recu', $paiement) }}" target="_blank" rel="noopener" class="btn btn-sm btn-light"><i class="bi bi-receipt me-1"></i>Voir le reçu</a>
+                <a href="{{ route('abonnements.paiements.recu', [$paiement, 'telecharger' => 1]) }}" class="btn btn-sm btn-light"><i class="bi bi-download me-1"></i>Télécharger</a>
+            @endif
+            <span class="badge bg-{{ $paiement->statut === 'paye' ? 'success' : 'warning' }}">{{ ucfirst(str_replace('_', ' ', $paiement->statut)) }}</span>
+        </div>
     </div>
     <div class="card-body">
         <div class="row g-3">

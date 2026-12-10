@@ -209,7 +209,7 @@ class AbonnementPaymentService
             throw new RuntimeException('Seuls les paiements en attente peuvent être validés.');
         }
 
-        return DB::transaction(function () use ($paiement, $reviewerId, $reviewNote) {
+        $valide = DB::transaction(function () use ($paiement, $reviewerId, $reviewNote) {
             $paiement->loadMissing('offre');
 
             $start = now()->startOfDay();
@@ -248,6 +248,11 @@ class AbonnementPaymentService
 
             return $paiement->fresh();
         });
+
+        // Reçu envoyé tout de suite à l'école (notification et e-mail), une fois la validation enregistrée.
+        app(RecuAbonnement::class)->envoyer($valide);
+
+        return $valide;
     }
 
     /**
@@ -305,7 +310,7 @@ class AbonnementPaymentService
             return $paiement;
         }
 
-        return DB::transaction(function () use ($paiement, $payload) {
+        $paye = DB::transaction(function () use ($paiement, $payload) {
             $paiement->loadMissing('offre', 'abonnement');
             $start = now();
             $currentEnd = $paiement->abonnement?->fin_at;
@@ -341,6 +346,10 @@ class AbonnementPaymentService
 
             return $paiement->fresh();
         });
+
+        app(RecuAbonnement::class)->envoyer($paye);
+
+        return $paye;
     }
 
     public function markFromWebhook(string $provider, array $payload): ?AbonnementPaiement
