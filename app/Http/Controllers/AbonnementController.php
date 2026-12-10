@@ -59,7 +59,8 @@ class AbonnementController extends Controller
         // Les numéros de dépôt affichés (formulaire + carrousel) sont ceux du
         // revendeur de l'école s'il en a un, sinon ceux de la plateforme.
         $manualModes = $payments->manualModesFor($ecole);
-        $manualNumbers = $payments->manualPaymentNumbers($ecole);
+        // Codes QR de dépôt (plateforme) à montrer à l'école, dans le carrousel « Comment payer ».
+        $canauxDepot = $payments->canauxDepot($ecole);
         $adminPaiements = collect();
         $canSubmitManual = (bool) $schoolId;
         // Période d'essai : les montants affichés incluent les frais d'adhésion, détaillés à l'écran.
@@ -69,7 +70,7 @@ class AbonnementController extends Controller
         // ni de validation, ne doit voir qu'un écran de réabonnement minimal —
         // pas l'historique complet ni les autres sections de cette page.
         if ($schoolId && !$canConfigure && !$canReview && SubscriptionGate::isBlocked((int) $schoolId)) {
-            return view('abonnements.blocked', compact('offres', 'manualModes', 'manualNumbers', 'canSubmitManual', 'fraisAdhesion'));
+            return view('abonnements.blocked', compact('offres', 'manualModes', 'canauxDepot', 'canSubmitManual', 'fraisAdhesion'));
         }
 
         if ($canReview) {
@@ -86,8 +87,10 @@ class AbonnementController extends Controller
             'public' => \App\Support\TarifsBienvenue::pour((new Ecole())->forceFill(['statut' => 'public'])),
             'prive' => \App\Support\TarifsBienvenue::pour((new Ecole())->forceFill(['statut' => 'prive'])),
         ] : [];
+        // Numéros de dépôt et codes QR de la plateforme, modifiables par le SupAdmin.
+        $depotPlateforme = $canConfigure ? \App\Support\CanauxDepot::tous() : null;
 
-        return view('abonnements.index', compact('offres', 'allOffres', 'abonnement', 'paiements', 'canConfigure', 'canReview', 'manualModes', 'adminPaiements', 'canSubmitManual', 'tarifsAdhesion', 'fraisAdhesion'));
+        return view('abonnements.index', compact('offres', 'allOffres', 'abonnement', 'paiements', 'canConfigure', 'canReview', 'manualModes', 'canauxDepot', 'adminPaiements', 'canSubmitManual', 'tarifsAdhesion', 'fraisAdhesion', 'depotPlateforme'));
     }
 
     public function payer(Request $request, AbonnementPaymentService $payments)
@@ -130,7 +133,8 @@ class AbonnementController extends Controller
 
         $data = $request->validate([
             'offre_id' => 'required|integer|exists:abonnement_offres,id',
-            'mode_paiement' => 'required|string|in:' . implode(',', array_keys(AbonnementPaymentService::MANUAL_MODES)),
+            // Seuls les canaux actifs de l'école (réglés par le SupAdmin, ou numéros du revendeur).
+            'mode_paiement' => ['required', 'string', \Illuminate\Validation\Rule::in(array_keys($payments->manualModesFor(Ecole::withoutGlobalScopes()->find($schoolId))))],
             'transaction_ref' => 'nullable|string|max:120',
             'owner_note' => 'nullable|string|max:1000',
             'receipt' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
@@ -299,6 +303,46 @@ class AbonnementController extends Controller
         }
 
         return back()->with('success', 'Frais d’adhésion mis à jour : ils s’appliquent au message de bienvenue des nouvelles écoles.');
+    }
+
+    /** Canaux de dépôt de la plateforme (SupAdmin) : numéro ou code marchand, code QR facultatif, actif ou non. */
+    public function updateNumerosDepot(Request $request)
+    {
+        if (!$this->canConfigureAbonnements(Auth::user())) {
+            abort(403);
+        }
+        $canaux = \App\Support\CanauxDepot::CANAUX;
+        $regles = ['retirer_qr' => ['nullable', 'array'], 'retirer_qr.*' => [Rule::in(array_keys($canaux))]];
+        $messages = [];
+        $noms = [];
+        foreach ($canaux as $canal => $info) {
+            $regles["canaux.$canal.type"] = ['required', Rule::in(array_keys(\App\Support\CanauxDepot::TYPES))];
+            $regles["canaux.$canal.valeur"] = ['nullable', 'string', 'max:40', "required_if:canaux.$canal.type,marchand",
+                // Numéro : chiffres, espaces, « + » ; code marchand : aussi lettres, « * », « # » et tirets.
+                fn ($attribut, $valeur, $echec) => preg_match(
+                    $request->input("canaux.$canal.type") === 'marchand' ? '/^[0-9A-Za-z+*# -]*$/' : '/^[0-9+ ]*$/', (string) $valeur
+                ) ? null : $echec('Le '.($request->input("canaux.$canal.type") === 'marchand' ? 'code marchand' : 'numéro')." {$info['libelle']} contient des caractères non permis."),
+            ];
+            $regles["canaux.$canal.actif"] = ['nullable', 'boolean'];
+            $regles["qr.$canal"] = ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'];
+            $messages["canaux.$canal.valeur.required_if"] = "Indiquez le code marchand {$info['libelle']}.";
+            $noms["canaux.$canal.valeur"] = ($request->input("canaux.$canal.type") === 'marchand' ? 'code marchand ' : 'numéro ').$info['libelle'];
+            $noms["qr.$canal"] = "code QR {$info['libelle']}";
+        }
+        $request->validate($regles, $messages, $noms);
+
+        if (!collect($canaux)->keys()->contains(fn ($canal) => $request->boolean("canaux.$canal.actif"))) {
+            return back()->withInput()->withErrors(['canaux' => 'Gardez au moins un canal actif : sinon les écoles ne savent pas où payer.']);
+        }
+
+        \App\Support\CanauxDepot::enregistrer(
+            (array) $request->input('canaux', []),
+            collect(array_keys($canaux))->mapWithKeys(fn ($canal) => [$canal => $request->file("qr.$canal")])->all(),
+            (array) $request->input('retirer_qr', []),
+            Auth::id()
+        );
+
+        return back()->with('success', 'Canaux de dépôt mis à jour : les écoles ne voient que les canaux actifs (formulaire de paiement et étapes « Comment payer »).');
     }
 
     public function toggleOffre(AbonnementOffre $offre)

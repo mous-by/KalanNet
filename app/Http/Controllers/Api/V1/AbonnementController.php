@@ -90,6 +90,15 @@ class AbonnementController extends WebAbonnementController
             'admin_paiements' => $adminPaiements,
             'manual_modes' => $payments->manualModesFor($ecole),
             'manual_numbers' => $payments->manualPaymentNumbers($ecole),
+            // Canaux de dépôt actifs : type « numero » ou « marchand », valeur, code QR (adresse complète) ou null.
+            'manual_canaux' => array_values(array_map(fn ($canal) => [
+                'canal' => $canal['canal'],
+                'libelle' => $canal['libelle'],
+                'mode' => $canal['mode'],
+                'type' => $canal['type'],
+                'valeur' => $canal['valeur'],
+                'qr' => $canal['qr'] ? asset($canal['qr']) : null,
+            ], $payments->canauxDepot($ecole))),
         ]);
     }
 
@@ -104,7 +113,8 @@ class AbonnementController extends WebAbonnementController
 
         $data = $request->validate([
             'offre_id' => 'required|integer|exists:abonnement_offres,id',
-            'mode_paiement' => 'required|string|in:' . implode(',', array_keys(AbonnementPaymentService::MANUAL_MODES)),
+            // Seuls les canaux actifs de l'école (réglés par le SupAdmin, ou numéros du revendeur).
+            'mode_paiement' => ['required', 'string', \Illuminate\Validation\Rule::in(array_keys($payments->manualModesFor(Ecole::withoutGlobalScopes()->find($schoolId))))],
             'transaction_ref' => 'nullable|string|max:120',
             'owner_note' => 'nullable|string|max:1000',
             'receipt' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',

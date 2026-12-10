@@ -30,68 +30,7 @@
     </div>
 </div>
 
-<div class="card theme-card shadow-sm mb-4">
-    <div id="reabonnementCarousel" class="carousel slide" data-bs-ride="carousel" data-bs-interval="6000">
-        <div class="carousel-indicators">
-            <button type="button" data-bs-target="#reabonnementCarousel" data-bs-slide-to="0" class="active" aria-current="true"></button>
-            <button type="button" data-bs-target="#reabonnementCarousel" data-bs-slide-to="1"></button>
-            <button type="button" data-bs-target="#reabonnementCarousel" data-bs-slide-to="2"></button>
-            <button type="button" data-bs-target="#reabonnementCarousel" data-bs-slide-to="3"></button>
-        </div>
-        <div class="carousel-inner">
-            <div class="carousel-item active">
-                <div class="p-5 text-center">
-                    <div class="display-4 mb-3"><i class="bi bi-1-circle-fill text-primary"></i></div>
-                    <h5 class="fw-bold">1. Choisissez votre formule</h5>
-                    <p class="text-muted mb-0">Sélectionnez ci-dessous la formule d'abonnement correspondant à votre école, dans le formulaire "Soumettre mon paiement".</p>
-                </div>
-            </div>
-            <div class="carousel-item">
-                <div class="p-5 text-center">
-                    <div class="display-4 mb-3"><i class="bi bi-2-circle-fill text-primary"></i></div>
-                    <h5 class="fw-bold">2. Effectuez le transfert</h5>
-                    <p class="text-muted mb-2">Envoyez le montant de la formule vers l'un de ces numéros, puis conservez le message de confirmation :</p>
-                    <div class="d-flex flex-wrap justify-content-center gap-3">
-                        <div class="border rounded-3 px-3 py-2 bg-light">
-                            <div class="small text-muted">Orange Money / Wave</div>
-                            <div class="fw-bold fs-5">{{ implode(' ', str_split($manualNumbers['orange_wave'], 2)) }}</div>
-                        </div>
-                        <div class="border rounded-3 px-3 py-2 bg-light">
-                            <div class="small text-muted">MobiCash</div>
-                            <div class="fw-bold fs-5">{{ implode(' ', str_split($manualNumbers['mobicash'], 2)) }}</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="carousel-item">
-                <div class="p-5 text-center">
-                    <div class="display-4 mb-3"><i class="bi bi-3-circle-fill text-primary"></i></div>
-                    <h5 class="fw-bold">3. Envoyez la preuve</h5>
-                    <p class="text-muted mb-2">Prenez une capture d'écran du message de confirmation reçu après le transfert, et indiquez la référence (ID) dans le formulaire ci-dessous.</p>
-                    <div class="d-inline-block text-start border rounded-3 p-3 bg-light mx-auto" style="max-width: 360px;">
-                        <div class="small text-muted mb-1"><i class="bi bi-chat-square-text me-1"></i>Exemple de message reçu (seul le montant et l'ID seront différents pour vous) :</div>
-                        <div class="fst-italic small">
-                            « Votre transfert de 2 070 FCFA vers le {{ $manualNumbers['orange_wave'] }} a réussi. Frais : 20 FCFA. ID : PP260906.2033.A62527. » — OFM MALI
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="carousel-item">
-                <div class="p-5 text-center">
-                    <div class="display-4 mb-3"><i class="bi bi-4-circle-fill text-primary"></i></div>
-                    <h5 class="fw-bold">4. Attendez la validation</h5>
-                    <p class="text-muted mb-0">Votre demande passe "En attente". Dès qu'elle est validée, l'accès complet à KalanNet est rétabli automatiquement — aucune autre action de votre part.</p>
-                </div>
-            </div>
-        </div>
-        <button class="carousel-control-prev" type="button" data-bs-target="#reabonnementCarousel" data-bs-slide="prev">
-            <span class="carousel-control-prev-icon" aria-hidden="true"></span>
-        </button>
-        <button class="carousel-control-next" type="button" data-bs-target="#reabonnementCarousel" data-bs-slide="next">
-            <span class="carousel-control-next-icon" aria-hidden="true"></span>
-        </button>
-    </div>
-</div>
+@include('abonnements._etapes-paiement')
 
 <div class="card theme-card shadow-sm">
     <div class="card-header theme-header">

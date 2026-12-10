@@ -141,34 +141,57 @@ class AbonnementPaymentService
     }
 
     /**
-     * Numéros de dépôt bruts à afficher à l'école — ceux de son revendeur s'il
-     * en a un et qu'il les a renseignés, sinon les numéros par défaut de la
-     * plateforme. Utilisé par le carrousel de réabonnement.
+     * Canaux de dépôt à montrer à l'école, actifs seulement : ceux réglés par le SupAdmin (numéro ou code marchand,
+     * code QR facultatif). Pour l'école d'un revendeur, le numéro du revendeur remplace celui du canal quand il est
+     * renseigné (sans code QR) : Orange Money et Wave prennent son numéro Orange/Wave, MobiCash son numéro MobiCash.
+     *
+     * @return array<string, array{canal: string, libelle: string, mode: string, type: string, valeur: string, qr: ?string, actif: bool}>
+     */
+    public function canauxDepot(?Ecole $ecole): array
+    {
+        $revendeur = $ecole?->id_revendeur ? Revendeur::find($ecole->id_revendeur) : null;
+        $numerosRevendeur = [
+            'orange_money' => $revendeur?->numero_orange_wave,
+            'wave' => $revendeur?->numero_orange_wave,
+            'mobicash' => $revendeur?->numero_mobicash,
+        ];
+
+        $canaux = [];
+        foreach (\App\Support\CanauxDepot::tous() as $canal => $info) {
+            $numero = trim((string) ($numerosRevendeur[$canal] ?? ''));
+            if ($numero !== '') {
+                $canaux[$canal] = ['type' => 'numero', 'valeur' => $numero, 'qr' => null, 'actif' => true] + $info;
+            } elseif ($info['actif'] && ($info['valeur'] !== '' || $info['qr'])) {
+                $canaux[$canal] = $info;
+            }
+        }
+
+        return $canaux;
+    }
+
+    /**
+     * Ancien format (orange_wave, mobicash), gardé pour les versions de l'application mobile qui le lisent :
+     * la valeur du premier canal actif de chaque groupe, vide sinon.
      */
     public function manualPaymentNumbers(?Ecole $ecole): array
     {
-        $revendeur = $ecole?->id_revendeur ? Revendeur::find($ecole->id_revendeur) : null;
+        $canaux = $this->canauxDepot($ecole);
 
         return [
-            'orange_wave' => $revendeur?->numero_orange_wave ?: '74745669',
-            'mobicash' => $revendeur?->numero_mobicash ?: '67205736',
+            'orange_wave' => $canaux['orange_money']['valeur'] ?? $canaux['wave']['valeur'] ?? '',
+            'mobicash' => $canaux['mobicash']['valeur'] ?? '',
         ];
     }
 
     /**
-     * Même chose que MANUAL_MODES (libellés du sélecteur "Canal de transfert"),
-     * mais avec les numéros effectifs (revendeur ou plateforme) pour que le
-     * formulaire et le carrousel ne se contredisent jamais.
+     * Choix du sélecteur « Canal de transfert » : les canaux actifs de l'école, avec leur numéro ou code marchand,
+     * pour que le formulaire et les étapes « Comment payer » ne se contredisent jamais.
      */
     public function manualModesFor(?Ecole $ecole): array
     {
-        $numeros = $this->manualPaymentNumbers($ecole);
-
-        return [
-            'Orange Money' => 'Orange Money - ' . $numeros['orange_wave'],
-            'Wave' => 'Wave - ' . $numeros['orange_wave'],
-            'MobiCash' => 'MobiCash - ' . $numeros['mobicash'],
-        ];
+        return collect($this->canauxDepot($ecole))
+            ->mapWithKeys(fn ($canal) => [$canal['mode'] => \App\Support\CanauxDepot::libelleMode($canal)])
+            ->all();
     }
 
     public function hasPendingManualPayment(int $schoolId): bool

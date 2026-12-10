@@ -27,6 +27,11 @@
     <div class="alert alert-danger border-0 border-start border-danger border-4">{{ $errors->first() }}</div>
 @endif
 
+{{-- Comment payer, étape par étape (premier paiement : abonnement + adhésion ; ensuite : abonnement seul). --}}
+@if($canSubmitManual)
+    @include('abonnements._etapes-paiement')
+@endif
+
 <div class="row g-4">
     <div class="col-lg-4">
         <div class="card theme-card shadow-sm h-100">
@@ -268,6 +273,36 @@
         </form>
     </div>
 </div>
+{{-- Numéros de dépôt de la plateforme et codes QR facultatifs : affichés aux écoles sans revendeur (ou dont le revendeur n'a pas de numéros). --}}
+@if($depotPlateforme)
+@php
+    $champsDepot = ['canaux', 'retirer_qr', 'retirer_qr.*'];
+    foreach (array_keys(\App\Support\CanauxDepot::CANAUX) as $c) {
+        array_push($champsDepot, "canaux.$c.type", "canaux.$c.valeur", "canaux.$c.actif", "qr.$c");
+    }
+@endphp
+<div class="card theme-card shadow-sm mt-4">
+    <div class="card-header theme-header d-flex align-items-center justify-content-between">
+        <h5 class="fw-bold mb-0"><i class="bi bi-phone me-2"></i>Canaux de dépôt de la plateforme</h5>
+        <span class="badge bg-primary">Superadmin</span>
+    </div>
+    <div class="card-body">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex flex-wrap gap-4">
+                @foreach($depotPlateforme as $canal)
+                    <div class="{{ $canal['actif'] ? '' : 'opacity-50' }}">
+                        <div class="small text-muted">{{ $canal['libelle'] }} · {{ $canal['type'] === 'marchand' ? 'code marchand' : 'numéro' }}</div>
+                        <div class="fw-bold fs-5">{{ $canal['valeur'] !== '' ? $canal['valeur'] : '—' }}@if($canal['qr']) <i class="bi bi-qr-code ms-1" title="Code QR"></i>@endif</div>
+                        <span class="badge {{ $canal['actif'] ? 'bg-success' : 'bg-secondary' }}">{{ $canal['actif'] ? 'Actif' : 'Inactif' }}</span>
+                    </div>
+                @endforeach
+            </div>
+            <button type="button" class="btn theme-action-btn" data-bs-toggle="modal" data-bs-target="#numerosDepotModal"><i class="bi bi-pencil-square me-1"></i>Modifier les canaux</button>
+        </div>
+        <p class="small text-muted mt-3 mb-0">Les écoles ne voient que les canaux actifs. Celles d’un revendeur qui a renseigné ses numéros voient ceux du revendeur.</p>
+    </div>
+</div>
+@endif
 <script>
     document.querySelectorAll('.frais-adhesion').forEach(function (champ) {
         champ.addEventListener('input', function () {
@@ -431,6 +466,94 @@
         </div>
     </div>
 </div>
+@endif
+
+@if($depotPlateforme)
+{{-- Fenêtre de modification des numéros de dépôt et des codes QR (rouverte d'elle-même si la saisie est refusée). --}}
+<div class="modal fade" id="numerosDepotModal" tabindex="-1" aria-labelledby="numerosDepotModalTitre" aria-hidden="true" data-ouvrir="{{ $errors->hasAny($champsDepot) ? '1' : '0' }}">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="numerosDepotModalTitre"><i class="bi bi-phone me-2"></i>Canaux de dépôt de la plateforme</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+            </div>
+            <form method="POST" action="{{ route('abonnements.numeros_depot.update') }}" enctype="multipart/form-data">
+                @csrf
+                <div class="modal-body">
+                    <p class="text-muted small mb-3">Pour chaque canal : un numéro de téléphone ou un code marchand, un code QR facultatif, et actif ou non. Les écoles ne voient que les canaux actifs (formulaire de paiement et étape 3 de « Comment payer votre abonnement »). Un numéro vide reprend le numéro par défaut ; un code marchand est obligatoire. Les écoles d’un revendeur qui a renseigné ses numéros voient ceux du revendeur.</p>
+                    @if($errors->hasAny($champsDepot))
+                        <div class="alert alert-danger small py-2">
+                            @foreach($champsDepot as $champ)
+                                @foreach($errors->get($champ) as $message)<div>{{ is_array($message) ? implode(' ', $message) : $message }}</div>@endforeach
+                            @endforeach
+                        </div>
+                    @endif
+                    <div class="row g-3">
+                        @foreach($depotPlateforme as $code => $canal)
+                            @php
+                                $typeChoisi = old("canaux.$code.type", $canal['type']);
+                                $actifChoisi = old('_token') ? (bool) old("canaux.$code.actif") : $canal['actif'];
+                                $valeurSaisie = old("canaux.$code.valeur", $canal['valeur']);
+                            @endphp
+                            <div class="col-md-4">
+                                <div class="border rounded-3 p-3 h-100 canal-depot">
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <span class="fw-bold">{{ $canal['libelle'] }}</span>
+                                        <div class="form-check form-switch mb-0">
+                                            <input type="hidden" name="canaux[{{ $code }}][actif]" value="0">
+                                            <input class="form-check-input" type="checkbox" role="switch" name="canaux[{{ $code }}][actif]" value="1" id="actif_{{ $code }}" @checked($actifChoisi)>
+                                            <label class="form-check-label small" for="actif_{{ $code }}">Actif</label>
+                                        </div>
+                                    </div>
+                                    <label class="form-label small fw-semibold" for="type_{{ $code }}">Type</label>
+                                    <select class="form-select form-select-sm mb-2 canal-depot-type" id="type_{{ $code }}" name="canaux[{{ $code }}][type]" data-sans-recherche>
+                                        @foreach(\App\Support\CanauxDepot::TYPES as $type => $libelleType)
+                                            <option value="{{ $type }}" @selected($typeChoisi === $type)>{{ $libelleType }}</option>
+                                        @endforeach
+                                    </select>
+                                    <label class="form-label small fw-semibold canal-depot-libelle" for="valeur_{{ $code }}">{{ $typeChoisi === 'marchand' ? 'Code marchand' : 'Numéro' }}</label>
+                                    <input type="text" class="form-control form-control-sm mb-2" id="valeur_{{ $code }}" name="canaux[{{ $code }}][valeur]" maxlength="40" value="{{ $valeurSaisie }}" placeholder="{{ $typeChoisi === 'marchand' ? 'Ex : 123456' : \App\Support\CanauxDepot::CANAUX[$code]['defaut'] }}" data-defaut="{{ \App\Support\CanauxDepot::CANAUX[$code]['defaut'] }}">
+                                    <label class="form-label small fw-semibold" for="qr_{{ $code }}"><i class="bi bi-qr-code me-1"></i>Code QR <span class="fw-normal text-muted">(facultatif)</span></label>
+                                    @if($canal['qr'])
+                                        <div class="text-center mb-2"><img src="{{ asset($canal['qr']) }}" alt="Code QR {{ $canal['libelle'] }} actuel" class="img-thumbnail" style="max-height: 120px;"></div>
+                                        <div class="form-check mb-2">
+                                            <input class="form-check-input" type="checkbox" name="retirer_qr[]" value="{{ $code }}" id="retirer_qr_{{ $code }}">
+                                            <label class="form-check-label small" for="retirer_qr_{{ $code }}">Retirer ce code QR</label>
+                                        </div>
+                                    @endif
+                                    <input type="file" class="form-control form-control-sm" id="qr_{{ $code }}" name="qr[{{ $code }}]" accept="image/png,image/jpeg,image/webp">
+                                    <div class="small text-muted mt-1">{{ $canal['qr'] ? 'Choisir une image pour le remplacer.' : 'PNG, JPG ou WebP, 2 Mo au plus.' }}</div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Annuler</button>
+                    <button class="btn theme-action-btn" type="submit"><i class="bi bi-check2 me-1"></i>Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var fenetre = document.getElementById('numerosDepotModal');
+        if (fenetre && fenetre.dataset.ouvrir === '1' && window.bootstrap) {
+            bootstrap.Modal.getOrCreateInstance(fenetre).show();
+        }
+        // Le libellé et l'exemple du champ suivent le type choisi (numéro ou code marchand).
+        document.querySelectorAll('.canal-depot-type').forEach(function (choix) {
+            choix.addEventListener('change', function () {
+                var bloc = choix.closest('.canal-depot');
+                var champ = bloc.querySelector('input[type=text]');
+                var marchand = choix.value === 'marchand';
+                bloc.querySelector('.canal-depot-libelle').textContent = marchand ? 'Code marchand' : 'Numéro';
+                champ.placeholder = marchand ? 'Ex : 123456' : champ.dataset.defaut;
+            });
+        });
+    });
+</script>
 @endif
 
 <div class="modal fade" id="proofPreviewModal" tabindex="-1" aria-hidden="true">
