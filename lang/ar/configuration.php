@@ -148,6 +148,8 @@ return [
     'eco_modal_email_label' => 'البريد الإلكتروني',
     'eco_modal_notif_sms_label' => 'إشعار عبر الرسائل القصيرة',
     'eco_modal_notif_email_label' => 'إشعار بريد إلكتروني لأولياء الأمور',
+    'eco_modal_notif_whatsapp_label' => 'إشعار واتساب لأولياء الأمور',
+    'eco_modal_notif_whatsapp_aide' => 'رسالة إلى أولياء أمور التلميذ الغائب عند المناداة في الامتحان.',
     'eco_modal_abonnement_label_edit' => 'تغيير/تفعيل الاشتراك',
     'eco_modal_abonnement_label_create' => 'خطة الاشتراك الأولية',
     'eco_modal_abonnement_keep' => 'عدم تغيير الاشتراك',

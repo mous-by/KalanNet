@@ -148,6 +148,8 @@ return [
     'eco_modal_email_label' => 'Email',
     'eco_modal_notif_sms_label' => 'SMS notification',
     'eco_modal_notif_email_label' => 'Parent email notification',
+    'eco_modal_notif_whatsapp_label' => 'Parent WhatsApp notification',
+    'eco_modal_notif_whatsapp_aide' => 'Message to the parents of a student absent at an exam roll call.',
     'eco_modal_abonnement_label_edit' => 'Change/activate subscription',
     'eco_modal_abonnement_label_create' => 'Initial subscription plan',
     'eco_modal_abonnement_keep' => 'Do not change subscription',

@@ -148,6 +148,8 @@ return [
     'eco_modal_email_label' => 'Email',
     'eco_modal_notif_sms_label' => 'Notification SMS',
     'eco_modal_notif_email_label' => 'Notification email parents',
+    'eco_modal_notif_whatsapp_label' => 'Notification WhatsApp parents',
+    'eco_modal_notif_whatsapp_aide' => 'Message aux parents d’un élève absent à un appel d’épreuve.',
     'eco_modal_abonnement_label_edit' => "Changer/activer l'abonnement",
     'eco_modal_abonnement_label_create' => "Plan d'abonnement initial",
     'eco_modal_abonnement_keep' => "Ne pas modifier l'abonnement",

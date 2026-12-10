@@ -42,6 +42,25 @@ return [
         'token' => env('CSB_SUPPORT_TOKEN'),
     ],
 
+    // WhatsApp aux parents (élève absent à un appel d'épreuve). WHATSAPP_DRIVER vide = désactivé.
+    //  - meta : API WhatsApp Business de Meta (Cloud API). Message à partir d'un modèle approuvé par Meta, 5 variables :
+    //    {{1}} élève, {{2}} statut, {{3}} appel, {{4}} date, {{5}} école.
+    //  - ultramsg : passerelle UltraMsg (texte libre, compte WhatsApp relié par QR code).
+    'whatsapp' => [
+        'driver' => env('WHATSAPP_DRIVER'),
+        'meta' => [
+            'token' => env('WHATSAPP_META_TOKEN'),
+            'phone_number_id' => env('WHATSAPP_META_PHONE_NUMBER_ID'),
+            'template' => env('WHATSAPP_META_TEMPLATE', 'absence_eleve'),
+            'langue' => env('WHATSAPP_META_LANGUE', 'fr'),
+            'version' => env('WHATSAPP_META_VERSION', 'v21.0'),
+        ],
+        'ultramsg' => [
+            'instance' => env('WHATSAPP_ULTRAMSG_INSTANCE'),
+            'token' => env('WHATSAPP_ULTRAMSG_TOKEN'),
+        ],
+    ],
+
     'abonnements' => [
         'orange_money' => [
             'endpoint' => env('ABONNEMENT_ORANGE_MONEY_ENDPOINT'),

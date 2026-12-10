@@ -1651,6 +1651,7 @@ class ConfigurationController extends Controller
             'nomComplexe' => 'nullable|string|max:255',
             'notification_sms' => 'nullable|boolean',
             'notification_email' => 'nullable|boolean',
+            'notification_whatsapp' => 'nullable|boolean',
             'logoEcole' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'abonnement_offre_id' => 'nullable',
             'id_revendeur' => 'nullable|integer|exists:revendeurs,id',
@@ -1836,6 +1837,11 @@ class ConfigurationController extends Controller
         $data['cap'] = $cap?->nom_cap ?? ($data['cap'] ?? null);
         $data['notification_sms'] = !empty($data['notification_sms']) ? 1 : 0;
         $data['notification_email'] = !empty($data['notification_email']) ? 1 : 0;
+        if (\App\Support\SchemaExiste::colonne('ecole', 'notification_whatsapp')) {
+            $data['notification_whatsapp'] = !empty($data['notification_whatsapp']) ? 1 : 0;
+        } else {
+            unset($data['notification_whatsapp']);
+        }
     }
 
     protected function authorizeEcoleMutation(Ecole $ecole): void

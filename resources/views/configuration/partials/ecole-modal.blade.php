@@ -120,6 +120,14 @@
                                 <option value="0" @selected(old('notification_email', $ecole->notification_email ?? 1) == 0)>{{ __('configuration.non') }}</option>
                             </select>
                         </div>
+                        <div class="col-md-3">
+                            <label class="form-label">{{ __('configuration.eco_modal_notif_whatsapp_label') }}</label>
+                            <select name="notification_whatsapp" class="form-select">
+                                <option value="1" @selected(old('notification_whatsapp', $ecole->notification_whatsapp ?? 1) == 1)>{{ __('configuration.oui') }}</option>
+                                <option value="0" @selected(old('notification_whatsapp', $ecole->notification_whatsapp ?? 1) == 0)>{{ __('configuration.non') }}</option>
+                            </select>
+                            <div class="form-text">{{ __('configuration.eco_modal_notif_whatsapp_aide') }}</div>
+                        </div>
                         @if(Auth::user()->droit === 'SupAdmin')
                             <div class="col-md-4">
                                 <label class="form-label">{{ $ecole ? __('configuration.eco_modal_abonnement_label_edit') : __('configuration.eco_modal_abonnement_label_create') }}</label>

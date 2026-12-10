@@ -222,6 +222,13 @@ class AppelEpreuveController extends Controller
         }
 
         $message = "Votre enfant {$eleve->prenom_eleve} {$eleve->nom_eleve} a été marqué \"{$status->type_controle}\" pendant l’appel {$data['libelle']} du " . date('d/m/Y', strtotime($data['date'])) . '.';
+        // WhatsApp : seulement pour une absence (« Absence », « Absent », « Absence injustifiée »…), si l'école le permet.
+        $whatsapp = $this->schoolAllowsParentWhatsApp($schoolId) && preg_match('/absen/iu', (string) $status->type_controle)
+            ? app(\App\Services\Notifications\WhatsApp::class) : null;
+        if ($whatsapp && !$whatsapp->actif()) {
+            $whatsapp = null;
+        }
+        $nomEcole = (string) (Ecole::withoutGlobalScopes()->whereKey($schoolId)->value('nomEcole') ?: session('nomEcole', 'KalanNet'));
 
         foreach ($eleve->parents as $parent) {
             if (($parent->pivot->informer ?? 'Non') !== 'Oui') {
@@ -241,6 +248,19 @@ class AppelEpreuveController extends Controller
                 });
             }
 
+            if ($whatsapp && $parent->telephone_parent
+                && ($numero = \App\Services\Notifications\WhatsApp::numeroInternational((string) $parent->telephone_parent, $schoolId))) {
+                $contenu = [
+                    'eleve' => trim($eleve->prenom_eleve.' '.$eleve->nom_eleve),
+                    'statut' => (string) $status->type_controle,
+                    'appel' => (string) $data['libelle'],
+                    'date' => date('d/m/Y', strtotime($data['date'])),
+                    'ecole' => $nomEcole,
+                ];
+                // Envoyé une fois la page affichée : l'enregistrement de l'appel n'attend pas WhatsApp.
+                app()->terminating(fn () => $whatsapp->envoyerAbsence($numero, $contenu));
+            }
+
             if ($emailEnabled && $parent->email_parent) {
                 try {
                     Mail::to($parent->email_parent)->send(new AppelNotification(
@@ -256,6 +276,15 @@ class AppelEpreuveController extends Controller
                 }
             }
         }
+    }
+
+    protected function schoolAllowsParentWhatsApp(?int $schoolId): bool
+    {
+        if (!$schoolId || !SchemaExiste::colonne('ecole', 'notification_whatsapp')) {
+            return (bool) $schoolId;
+        }
+
+        return (bool) Ecole::withoutGlobalScopes()->where('idEcole', $schoolId)->value('notification_whatsapp');
     }
 
     protected function schoolAllowsParentEmails(?int $schoolId): bool

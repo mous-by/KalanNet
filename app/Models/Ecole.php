@@ -33,6 +33,7 @@ class Ecole extends Model
         'academie',
         'notification_sms',
         'notification_email',
+        'notification_whatsapp',
         'franco_arabe',
         'adhesion_payee',
     ];
