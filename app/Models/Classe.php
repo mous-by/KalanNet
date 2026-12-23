@@ -36,11 +36,23 @@ class Classe extends Model
         'modele_bulletin',
         'note_classe_mode',
         'serie',
+        'mode_evaluation',
+        'id_cycle',
+        'promotion',
+        'groupe',
     ];
 
     protected $casts = [
         'deux_maitres' => 'boolean',
     ];
+
+    public const MODE_MODULAIRE = 'modulaire';
+
+    /** Cohorte de la formation modulaire (cycle + filière + promotion + groupe), notée par modules et sessions. */
+    public function estModulaire(): bool
+    {
+        return ($this->mode_evaluation ?? null) === self::MODE_MODULAIRE;
+    }
 
     public function ecole()
     {

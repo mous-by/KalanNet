@@ -111,6 +111,13 @@ class Permission extends Model
                 'planning_imprimer' => 'Imprimer emploi du temps',
             ],
         ],
+        'formation_modulaire' => [
+            'label' => 'Formation modulaire (ETP)',
+            'permissions' => [
+                'modulaire_apercu' => 'Voir la formation modulaire',
+                'modulaire_parametrage' => 'Paramétrer cycles, filières et modules',
+            ],
+        ],
         'evaluations' => [
             'label' => 'Évaluations',
             'permissions' => [

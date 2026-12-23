@@ -201,6 +201,12 @@ class ClasseController extends Controller
         $this->authorizePermission('classes_modification');
         $classe = Classe::with(['ligneClasses.matiere', 'ligneClasses.enseignant', 'ecole'])->findOrFail($id);
 
+        // Une cohorte modulaire n'a pas de matières : elle se règle dans Formation modulaire.
+        if ($classe->estModulaire()) {
+            return redirect()->to(route('configuration.modulaire').'#cohortes')
+                ->with('error', 'Classe de la formation modulaire : modifiez-la dans Formation modulaire › Cohortes.');
+        }
+
         $user = Auth::user();
         if ($user->droit !== 'SupAdmin' && $user->idEcole !== $classe->idEcole) {
             abort(403);
@@ -234,6 +240,7 @@ class ClasseController extends Controller
         if ($user->droit !== 'SupAdmin' && $user->idEcole !== $classe->idEcole) {
             abort(403);
         }
+        abort_if($classe->estModulaire(), 422, 'Classe de la formation modulaire : modifiez-la dans Formation modulaire.');
 
         $estSante = $this->estSante($classe->ecole);
         $data = $this->validateClasse($request, $classe->ecole);

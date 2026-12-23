@@ -14,6 +14,7 @@ use App\Http\Controllers\ParentController;
 use App\Http\Controllers\DomaineController;
 use App\Http\Controllers\MatiereController;
 use App\Http\Controllers\FiliereController;
+use App\Http\Controllers\FormationModulaireController;
 use App\Http\Controllers\InscriptionController;
 use App\Http\Controllers\PresenceController;
 use App\Http\Controllers\ThemeController;
@@ -370,6 +371,27 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/configuration/filieres', [FiliereController::class, 'store'])->name('configuration.filieres.store');
     Route::put('/configuration/filieres/{id}', [FiliereController::class, 'update'])->name('configuration.filieres.update');
     Route::delete('/configuration/filieres/{id}', [FiliereController::class, 'destroy'])->name('configuration.filieres.destroy');
+
+    // Formation modulaire (ETP) — écoles ouvertes au modulaire par le SupAdmin
+    Route::prefix('/configuration/modulaire')->name('configuration.modulaire')->controller(FormationModulaireController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/cycles/par-defaut', 'cyclesParDefaut')->name('.cycles.defaut');
+        Route::post('/cycles', 'cycleStore')->name('.cycles.store');
+        Route::put('/cycles/{id}', 'cycleUpdate')->whereNumber('id')->name('.cycles.update');
+        Route::delete('/cycles/{id}', 'cycleDestroy')->whereNumber('id')->name('.cycles.destroy');
+        Route::post('/filieres', 'filiereStore')->name('.filieres.store');
+        Route::get('/filieres/{id}', 'modules')->whereNumber('id')->name('.filieres.show');
+        Route::put('/filieres/{id}', 'filiereUpdate')->whereNumber('id')->name('.filieres.update');
+        Route::delete('/filieres/{id}', 'filiereDestroy')->whereNumber('id')->name('.filieres.destroy');
+        Route::post('/filieres/{id}/modules', 'moduleStore')->whereNumber('id')->name('.modules.store');
+        Route::post('/filieres/{id}/import', 'importExcel')->whereNumber('id')->name('.modules.import');
+        Route::put('/modules/{id}', 'moduleUpdate')->whereNumber('id')->name('.modules.update');
+        Route::delete('/modules/{id}', 'moduleDestroy')->whereNumber('id')->name('.modules.destroy');
+        Route::get('/modules/modele', 'modeleExcel')->name('.modules.modele');
+        Route::post('/referentiel', 'chargerReferentiel')->name('.referentiel');
+        Route::post('/cohortes', 'cohorteStore')->name('.cohortes.store');
+        Route::put('/cohortes/{id}', 'cohorteUpdate')->whereNumber('id')->name('.cohortes.update');
+    });
 
     // Revendeurs — gestion par le SupAdmin
     Route::get('/configuration/revendeurs', [RevendeurController::class, 'index'])->name('configuration.revendeurs');

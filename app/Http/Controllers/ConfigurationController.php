@@ -1657,6 +1657,7 @@ class ConfigurationController extends Controller
             'id_revendeur' => 'nullable|integer|exists:revendeurs,id',
             'franco_arabe' => 'nullable|boolean',
             'adhesion_payee' => 'nullable|boolean',
+            'formation_modulaire' => 'nullable|boolean',
         ]);
 
         unset($data['abonnement_offre_id']);
@@ -1666,6 +1667,12 @@ class ConfigurationController extends Controller
             $data['adhesion_payee'] = $request->boolean('adhesion_payee');
         } else {
             unset($data['adhesion_payee']);
+        }
+        // Formation modulaire (ETP) : activée par le SupAdmin seul.
+        if (Auth::user()->droit === 'SupAdmin' && $request->has('formation_modulaire') && \App\Support\SchemaExiste::colonne('ecole', 'formation_modulaire')) {
+            $data['formation_modulaire'] = $request->boolean('formation_modulaire');
+        } else {
+            unset($data['formation_modulaire']);
         }
         $data['id_pays'] = $paysId;
 

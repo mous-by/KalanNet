@@ -36,10 +36,12 @@ class Ecole extends Model
         'notification_whatsapp',
         'franco_arabe',
         'adhesion_payee',
+        'formation_modulaire',
     ];
 
     protected $casts = [
         'franco_arabe' => 'boolean',
+        'formation_modulaire' => 'boolean',
         'afficher_sur_csb' => 'boolean',
     ];
 
