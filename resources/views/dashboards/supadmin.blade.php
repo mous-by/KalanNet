@@ -265,12 +265,32 @@
 <div class="row g-4">
     <!-- Ecoles -->
     <div class="col-lg-8">
-        <div class="card border-0 shadow-sm rounded-4 bg-card mb-4">
+        <div class="card border-0 shadow-sm rounded-4 bg-card mb-4" id="vue-ecoles">
             <div class="card-header bg-transparent border-0 p-4 pb-0 d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <h5 class="fw-bold mb-0"><i class="bi bi-calendar-check me-2"></i>Vue Globale des Écoles <span class="badge bg-primary ms-2">{{ number_format($totalEcoles, 0, ',', ' ') }}</span></h5>
                 <a href="{{ route('configuration.ecoles') }}" class="btn btn-sm btn-outline-primary">Gérer Écoles</a>
             </div>
             <div class="card-body p-4">
+                {{-- Filtre : nom de l'école et état de l'abonnement ; 15 écoles par page. --}}
+                <form method="GET" action="{{ route('dashboard') }}#vue-ecoles" class="row g-2 align-items-end mb-3">
+                    <div class="col-sm-5">
+                        <input type="search" name="ecole_q" value="{{ $filtreEcole }}" class="form-control form-control-sm" placeholder="Rechercher une école">
+                    </div>
+                    <div class="col-sm-4">
+                        <select name="ecole_etat" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="">Tous les états ({{ number_format($totalEcoles, 0, ',', ' ') }})</option>
+                            @foreach($etatsAbonnement as $cle => $libelle)
+                                <option value="{{ $cle }}" @selected($filtreEtat === $cle)>{{ $libelle }} ({{ number_format($comptesEtats[$cle] ?? 0, 0, ',', ' ') }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-sm-3 d-flex gap-2">
+                        <button class="btn btn-sm btn-primary flex-grow-1"><i class="bi bi-search me-1"></i>Filtrer</button>
+                        @if($filtreEcole !== '' || $filtreEtat)
+                            <a href="{{ route('dashboard') }}#vue-ecoles" class="btn btn-sm btn-light" title="Effacer le filtre"><i class="bi bi-x-lg"></i></a>
+                        @endif
+                    </div>
+                </form>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">
@@ -345,6 +365,12 @@
                         </tbody>
                     </table>
                 </div>
+                @if($subscriptionOverview->total() > 0)
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+                        <span class="small text-muted">{{ $subscriptionOverview->firstItem() }} à {{ $subscriptionOverview->lastItem() }} sur {{ number_format($subscriptionOverview->total(), 0, ',', ' ') }} école(s)</span>
+                        {{ $subscriptionOverview->links() }}
+                    </div>
+                @endif
             </div>
         </div>
     </div>
