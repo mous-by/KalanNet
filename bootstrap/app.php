@@ -47,6 +47,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->alias([
             'permission' => \App\Http\Middleware\EnsurePermission::class,
+            'profil' => \App\Http\Middleware\EnsureProfilEcole::class,
         ]);
         // Sans ça, la priorité par défaut de Laravel fait passer 'auth' avant
         // CheckMaintenanceMode (peu importe l'ordre dans web()) : un visiteur

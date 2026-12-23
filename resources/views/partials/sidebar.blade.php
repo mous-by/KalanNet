@@ -96,18 +96,18 @@
         'generer_bulletins',
         'générer_bulletins',
     ]);
-    // École entièrement modulaire : ni notes par matière, ni bulletins, ni appels d'épreuve, ni examens DEF/BAC.
-    $modulaireSeul = \App\Support\Modulaire\Acces::ecoleToutModulaire($user);
-    if ($modulaireSeul) {
-        $showOfficialPrograms = false;
-        $canViewEvaluations = false;
-        $canViewNationalResults = false;
-        $canGenerateBulletins = false;
-    }
+    // Ce qui ne concerne pas l'école (formation modulaire, École de Santé, hors Mali) : règles de ProfilEcole,
+    // les mêmes que le verrou des routes.
+    $sansObjet = fn (string $f) => \App\Support\ProfilEcole::exclut($f, $user);
+    $showOfficialPrograms = $showOfficialPrograms && !$sansObjet('programmes');
+    $canViewEvaluations = $canViewEvaluations && !$sansObjet('evaluations');
+    $canViewNationalResults = $canViewNationalResults && !$sansObjet('resultats_nationaux');
+    $canGenerateBulletins = $canGenerateBulletins && !$sansObjet('bulletins');
+    $canAppelEpreuve = !$sansObjet('appels_epreuves') && $user->userHasAnyPermission(['controle_apercu', 'controle_creation', 'controle_création']);
     $canOpenEvaluationsMenu = $canViewEvaluations
         || $canViewNationalResults
         || $canGenerateBulletins
-        || (!$modulaireSeul && $user->userHasAnyPermission(['controle_apercu', 'controle_creation', 'controle_création']));
+        || $canAppelEpreuve;
 @endphp
 
 <!--start sidebar -->
@@ -285,7 +285,7 @@
                 <li><a href="{{ route('series-lycees.index') }}"><i class="bi bi-circle"></i>Séries des lycées</a></li>
                 @endif
                 @endif
-                @if ($user->userHasPermission('matieres_apercu'))
+                @if ($user->userHasPermission('matieres_apercu') && !$sansObjet('matieres'))
                 <li><a href="{{ route('pedagogie.matieres') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.subjects') }}</a></li>
                 @endif
                 @if ($showOfficialPrograms && ($user->userHasAnyPermission(['programmes_apercu', 'programme_apercu', 'appercu_programm', 'programmes_pdf', 'voir_pdf_programme', 'programmes_creation', 'programme_création', 'programmes_modification', 'programme_modification', 'programmes_supprimer', 'programme_supprimer']) || $user->droit === 'SupAdmin'))
@@ -305,7 +305,7 @@
                 <div class="menu-title">{{ __('messages.menu.tests_evaluations') }}</div>
             </a>
             <ul>
-                @if(!$modulaireSeul && $user->userHasAnyPermission(['controle_apercu', 'controle_creation', 'controle_création']))
+                @if($canAppelEpreuve)
                 <li><a href="{{ route('appels-epreuves.index') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.presence_call') }}</a></li>
                 @endif
                 @if($canViewEvaluations)
@@ -363,7 +363,7 @@
         @endif
 
         {{-- Évaluations communes reçues de l'académie / du CAP : Admin et Gestionnaire. --}}
-        @if(!$modulaireSeul && in_array($user->droit, ['Admin', 'Gestionnaire'], true) && \App\Http\Controllers\EvaluationCommuneController::autorise($user))
+        @if(!$sansObjet('evaluations_communes') && in_array($user->droit, ['Admin', 'Gestionnaire'], true) && \App\Http\Controllers\EvaluationCommuneController::autorise($user))
             <li>
                 <a href="{{ route('evaluations-communes.index') }}">
                     <div class="parent-icon"><i class="bi bi-journal-check"></i></div>

@@ -102,6 +102,11 @@
     </figure>
 
     <h4 id="doc-2" class="fw-bold text-uppercase mt-5 mb-3 border-bottom pb-2">2. Avant de commencer : la Configuration</h4>
+    <div class="doc-note">KalanNet n'affiche à chaque établissement que ce qui le concerne. Une <strong>École de
+    Santé</strong> (filière et année) ne voit ni Résultats nationaux (DEF/BAC), ni Évaluations communes de
+    l'académie, ni Programmes et Classes officiels ; elle garde ses notes, ses bulletins et ses matières. Une école
+    en <strong>formation modulaire</strong> a ses propres écrans (voir la partie Formation modulaire). Ces pages sont
+    refusées même si on tape leur adresse, et chaque école ne voit jamais que ses propres données.</div>
     <p>Cette étape concerne surtout les administrateurs de l'école, en général une seule fois par année scolaire.
     Elle se trouve dans le menu <strong>Configuration</strong> (icône en forme d'engrenage).</p>
     <ul>
@@ -505,12 +510,22 @@
     évalué module par module, sur 100, et non par matière et par trimestre. Le SupAdmin ouvre une école au
     modulaire ; un nouveau menu <strong>Formation modulaire</strong> apparaît alors.</p>
 
-    <h5 class="fw-bold mt-4">Un menu allégé</h5>
+    <h5 class="fw-bold mt-4">Un KalanNet adapté à l'établissement</h5>
     <p>Une école <strong>entièrement modulaire</strong> (aucune classe classique) ne voit plus les écrans de
     l'évaluation classique : Notes &amp; Évaluations, Générer Bulletins, Appel de Présence, Résultats nationaux,
-    Programmes officiels, Évaluations communes, et, dans la Configuration, Types de notes, Classes officielles et
-    Statuts des contrôles. Le menu de l'application mobile suit la même règle. Une école qui garde des classes
-    classiques garde tous ses menus.</p>
+    Programmes officiels, Évaluations communes, Matières, et, dans la Configuration, Types de notes, Classes
+    officielles et Statuts des contrôles. Ces pages sont aussi refusées si on tape leur adresse, sur le site comme
+    dans l'application mobile. Une école qui garde des classes classiques garde tous ses menus.</p>
+    <ul>
+        <li><strong>Classes</strong> : le bouton devient <strong>Ajouter une cohorte</strong> et mène à
+        Configuration → Formation modulaire ; une cohorte s'ouvre sur ses modules et ses notes.</li>
+        <li><strong>Tableau de bord</strong> : nombre de cohortes, modules validés et tableau
+        <strong>Avancement des cohortes</strong> (modules évalués, sessions en cours, taux de validation).</li>
+        <li><strong>Enseignant</strong> : son tableau de bord affiche <strong>Mes modules</strong>, avec un accès
+        direct à la saisie des notes.</li>
+        <li><strong>Réinscription</strong> : une cohorte garde la même classe toute sa formation ; KalanNet propose
+        de reconduire chaque apprenant dans sa cohorte, sans moyenne annuelle ni examen DEF/BAC.</li>
+    </ul>
 
     <h5 class="fw-bold mt-4">1. Paramétrer (Configuration → Formation modulaire)</h5>
     <ol>

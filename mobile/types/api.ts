@@ -13,6 +13,8 @@ export interface Ecole {
   statut?: string | null;
   // École entièrement modulaire (ETP) : pas de notes par matière, bulletins ni appels d'épreuve.
   modulaire_seul?: boolean;
+  // Fonctions sans objet pour cette école (formation modulaire, École de Santé, hors Mali), refusées par le serveur.
+  fonctions_sans_objet?: string[];
   logo: string | null;
   devise?: Devise;
 }

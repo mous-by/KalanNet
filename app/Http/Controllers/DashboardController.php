@@ -150,7 +150,11 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
-        $teacherProgressRows = $this->schoolTeacherProgress($schoolId, $idAnnee);
+        // École entièrement modulaire : avancement des cohortes à la place de la progression par matière.
+        $modulaireSeul = $schoolId && \App\Support\Modulaire\Acces::ecoleToutModulaire($user);
+        $avancementCohortes = $modulaireSeul ? \App\Support\Modulaire\TableauDeBord::avancement((int) $schoolId) : collect();
+        $sansProgrammes = \App\Support\ProfilEcole::exclut('programmes', $user);
+        $teacherProgressRows = $sansProgrammes ? collect() : $this->schoolTeacherProgress($schoolId, $idAnnee);
         $presenceProgressRows = $this->schoolPresenceProgress($schoolId, $idAnnee);
         $subscriptionOverview = $user->droit === 'SupAdmin' ? $this->subscriptionOverview() : collect();
 
@@ -172,7 +176,10 @@ class DashboardController extends Controller
             'classesData',
             'teacherProgressRows',
             'presenceProgressRows',
-            'subscriptionOverview'
+            'subscriptionOverview',
+            'modulaireSeul',
+            'avancementCohortes',
+            'sansProgrammes'
         );
     }
 
@@ -258,10 +265,17 @@ class DashboardController extends Controller
         $teacherPermissions = [
             'emargement' => $user->userHasPermission('emargement_faire'),
             'presence' => $user->droit === 'enseignant' || $user->userHasPermission('presence_apercu'),
-            'evaluations' => $user->userHasPermission('evaluation_apercu'),
-            'programmes' => $user->userHasAnyPermission(['programmes_apercu', 'programmes_pdf', 'voir_pdf_programme']),
+            'evaluations' => $user->userHasPermission('evaluation_apercu') && !\App\Support\ProfilEcole::exclut('evaluations', $user),
+            'programmes' => $user->userHasAnyPermission(['programmes_apercu', 'programmes_pdf', 'voir_pdf_programme']) && !\App\Support\ProfilEcole::exclut('programmes', $user),
             'timetable' => $user->droit === 'enseignant' || $user->userHasPermission('enseignants_emploi') || $user->userHasPermission('classes_apercu'),
+            'modulaire' => \App\Support\Modulaire\Acces::peutVoirNotes($user),
         ];
+        // Formation modulaire : les modules dont l'enseignant est le formateur, à la place des matières.
+        $mesModules = $teacherPermissions['modulaire'] && $user->id_enseignant
+            ? \App\Models\AffectationModule::with(['classe:id_classe,nom_classe', 'module:id_module,numero,intitule'])
+                ->where('id_enseignant', $user->id_enseignant)->get()
+                ->sortBy(fn ($a) => [$a->classe?->nom_classe, $a->module?->numero])->values()
+            : collect();
 
         return compact(
             'enseignant',
@@ -277,7 +291,8 @@ class DashboardController extends Controller
             'recentPresences',
             'recentEvaluations',
             'teacherPresenceProgressRows',
-            'teacherPermissions'
+            'teacherPermissions',
+            'mesModules'
         );
     }
 

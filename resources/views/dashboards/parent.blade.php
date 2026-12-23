@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@php($sansObjet = fn ($f) => \App\Support\ProfilEcole::exclut($f))
 <div class="page-breadcrumb d-none d-sm-flex align-items-center mb-4 mt-2">
     <div class="breadcrumb-title pe-3">Tableau de Bord</div>
     <div class="ps-3">
@@ -86,6 +87,7 @@
     </div>
 </div>
 
+@unless($sansObjet('matieres'))
 <div class="row g-4 mb-4">
     <div class="col-12">
         <div class="card theme-card shadow-sm">
@@ -148,6 +150,7 @@
         </div>
     </div>
 </div>
+@endunless
 
 <div class="row g-4">
     <div class="col-lg-8">
@@ -336,7 +339,8 @@
             </div>
         @endif
 
-        <div class="card theme-card shadow-sm mb-4">
+        @unless($sansObjet('bulletins'))
+<div class="card theme-card shadow-sm mb-4">
             <div class="card-body p-4">
                 <h5 class="fw-bold mb-3">Bulletins publiés</h5>
                 @forelse($publishedBulletins as $bulletin)
@@ -361,6 +365,7 @@
                 @endforelse
             </div>
         </div>
+@endunless
 
         <div class="card theme-card shadow-sm mb-4">
             <div class="card-body p-4">
@@ -386,7 +391,8 @@
             </div>
         </div>
 
-        <div class="card theme-card shadow-sm" id="appel-presence-parent">
+        @unless($sansObjet('appels_epreuves'))
+<div class="card theme-card shadow-sm" id="appel-presence-parent">
             <div class="card-body p-4">
                 <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
                     <h5 class="fw-bold mb-0">Appel de présence</h5>
@@ -435,9 +441,11 @@
                 @endforelse
             </div>
         </div>
+@endunless
     </div>
 </div>
 
+@unless($sansObjet('programmes'))
 <div class="row g-4 mt-1 mb-4">
     <div class="col-12">
         <div class="card theme-card shadow-sm">
@@ -498,6 +506,7 @@
         </div>
     </div>
 </div>
+@endunless
 
 <style>
     .widget-icon { width: 54px; height: 54px; display: flex; align-items: center; justify-content: center; }

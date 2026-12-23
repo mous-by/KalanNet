@@ -161,6 +161,13 @@ Renvoie le profil courant + statut d'abonnement — à appeler au démarrage de 
 
 `ecole.modulaire_seul` vaut `true` pour une école entièrement modulaire (ouverte à la formation modulaire, sans classe classique) : l'application y cache les écrans de l'évaluation classique (notes par matière, bulletins, appels d'épreuve, résultats nationaux, évaluations communes, types de notes, classes officielles, statuts des contrôles). Toujours `false` pour le SupAdmin.
 
+`ecole.fonctions_sans_objet` liste les fonctions qui ne concernent pas l'école (règles de `App\Support\ProfilEcole`) : `evaluations`, `bulletins`, `appels_epreuves`, `resultats_nationaux`, `programmes`, `evaluations_communes`, `matieres`, `types_notes`, `classes_officielles`, `statuts_controles`. École entièrement modulaire : toutes ; École de Santé : `resultats_nationaux`, `evaluations_communes`, `programmes`, `classes_officielles` ; école hors Mali : `programmes`, `classes_officielles`. Vide pour le SupAdmin. L'application cache ces écrans, et le serveur refuse leurs routes :
+
+```json
+{ "message": "Bulletins : non disponible, votre établissement suit la formation modulaire.", "code": "fonction_sans_objet" }
+```
+(statut `403`).
+
 ---
 
 ## Dashboard

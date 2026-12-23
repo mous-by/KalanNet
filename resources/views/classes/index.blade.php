@@ -13,13 +13,20 @@
         </div>
     </div>
 
+    @php $modulaireSeul = \App\Support\Modulaire\Acces::ecoleToutModulaire(); @endphp
     <div class="mb-3 d-flex justify-content-end gap-2">
         @if($classes->contains('ordreEnseignement', 'secondairegenerale'))
             <a href="{{ route('pedagogie.series') }}" class="btn btn-outline-secondary px-4">
                 <i class="bi bi-signpost-split me-2"></i>{{ __('classes.serie_lien') }}
             </a>
         @endif
-        @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('classes_creation'))
+        @if($modulaireSeul)
+            @if(\App\Support\Modulaire\Acces::peutParametrer())
+                <a href="{{ route('configuration.modulaire') }}#cohortes" class="btn border-0 border-start border-primary border-4 bg-light-primary text-primary px-4">
+                    <i class="bi bi-plus-lg me-2"></i>Ajouter une cohorte
+                </a>
+            @endif
+        @elseif(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('classes_creation'))
             <a href="{{ route('classes.create') }}" class="btn border-0 border-start border-primary border-4 bg-light-primary text-primary px-4">
                 <i class="bi bi-plus-lg me-2"></i>{{ __('classes.add') }}
             </a>
@@ -75,9 +82,15 @@
                                         </a>
                                         <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-3">
                                             <li>
+                                                @if($classe->estModulaire())
+                                                    <a class="dropdown-item py-2" href="{{ route('modulaire.classe', $classe->id_classe) }}">
+                                                        <i class="bi bi-list-check text-info me-2"></i>Modules et notes
+                                                    </a>
+                                                @else
                                                 <a class="dropdown-item py-2" href="{{ route('classes.show', $classe->id_classe) }}">
                                                     <i class="bi bi-eye text-info me-2"></i>{{ __('classes.action_preview') }}
                                                 </a>
+                                                @endif
                                             </li>
                                             @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('classes_modification'))
                                                 <li>
@@ -99,6 +112,7 @@
                                                     </form>
                                                 </li>
                                             @endif
+                                            @unless($classe->estModulaire())
                                             <li>
                                                 <a class="dropdown-item py-2" href="{{ route('pedagogie.timetable', ['id_classe' => $classe->id_classe]) }}">
                                                     <i class="bi bi-calendar-plus text-primary me-2"></i>{{ __('classes.action_timetable') }}
@@ -111,6 +125,7 @@
                                                     </a>
                                                 </li>
                                             @endif
+                                            @endunless
                                             @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('classes_supprimer'))
                                                 <li><hr class="dropdown-divider"></li>
                                                 <li>

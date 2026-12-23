@@ -27,8 +27,8 @@ export interface MenuItem {
   superviseurs?: boolean;
   // Rôles autorisés (en plus des permissions) ; le SupAdmin passe toujours.
   roles?: string[];
-  // Caché dans une école entièrement modulaire (comme le menu latéral web) : écrans de l'évaluation classique.
-  hideForModulaire?: boolean;
+  // Fonction du profil d'école (App\Support\ProfilEcole) : cachée quand le serveur la déclare sans objet.
+  fonction?: string;
 }
 
 export const ROLES_SUPERVISEURS = ['DAE', 'DCAP'];
@@ -48,7 +48,7 @@ export function isMenuItemVisible(user: User | null | undefined, item: MenuItem)
   if (item.superviseurs) return !item.permissions || hasAnyPermission(user, item.permissions);
   if (item.hideForParent && user?.droit === 'parent') return false;
   if (user?.droit !== 'SupAdmin') {
-    if (item.hideForModulaire && user?.ecole?.modulaire_seul) return false;
+    if (item.fonction && user?.ecole?.fonctions_sans_objet?.includes(item.fonction)) return false;
     if (item.hideForEcoleType && user?.ecole?.type === item.hideForEcoleType) return false;
     if (item.onlyForEcoleType && user?.ecole?.type !== item.onlyForEcoleType) return false;
   }
@@ -92,19 +92,19 @@ export const MENU_SECTIONS: MenuSection[] = [
         permissions: ['eleves_dossier', 'dossiers_eleves_apercu'],
         hideForParent: true,
       },
-      { labelKey: 'plus.subjects', icon: 'book-open-variant', href: '/plus/matieres', permissions: ['matieres_apercu'] },
+      { labelKey: 'plus.subjects', icon: 'book-open-variant', href: '/plus/matieres', permissions: ['matieres_apercu'], fonction: 'matieres' },
       {
         labelKey: 'plus.timetable',
         icon: 'calendar-clock',
         href: '/plus/timetable',
         permissions: ['classes_apercu', 'enseignants_emploi', 'planning_apercu'],
       },
-      { labelKey: 'plus.evaluations', icon: 'clipboard-text', href: '/plus/evaluations', permissions: ['evaluation_apercu'], hideForModulaire: true },
+      { labelKey: 'plus.evaluations', icon: 'clipboard-text', href: '/plus/evaluations', permissions: ['evaluation_apercu'], fonction: 'evaluations' },
       {
         labelKey: 'plus.evaluations_communes',
         icon: 'file-lock-outline',
         href: '/plus/evaluations-communes',
-        hideForModulaire: true,
+        fonction: 'evaluations_communes',
         permissions: ['evaluations_communes_apercu'],
         roles: ['Admin', 'Gestionnaire'],
       },
@@ -114,21 +114,21 @@ export const MENU_SECTIONS: MenuSection[] = [
         labelKey: 'plus.bulletins',
         icon: 'file-document',
         href: '/plus/bulletins',
-        hideForModulaire: true,
+        fonction: 'bulletins',
         permissions: ['bulletins_apercu', 'bulletins_generation', 'bulletins_pdf', 'bulletins_impression', 'bulletins_publication', 'generer_bulletins'],
       },
       {
         labelKey: 'plus.national_results',
         icon: 'school',
         href: '/plus/resultats-nationaux',
-        hideForModulaire: true,
+        fonction: 'resultats_nationaux',
         permissions: ['resultats_nationaux_apercu', 'resultats_def_terminal_apercu', 'reinscriptions_apercu', 'inscriptions_reinscrire'],
       },
       {
         labelKey: 'plus.exam_calls',
         icon: 'alert-circle-outline',
         href: '/plus/appels-epreuves/new',
-        hideForModulaire: true,
+        fonction: 'appels_epreuves',
         permissions: ['controle_apercu', 'controle_creation'],
       },
     ],
@@ -173,12 +173,12 @@ export const MENU_SECTIONS: MenuSection[] = [
       { labelKey: 'plus.school_years', icon: 'calendar-range', href: '/plus/configuration/annees', permissions: ['annees_scolaires_apercu'] },
       { labelKey: 'plus.academies', icon: 'city-variant-outline', href: '/plus/configuration/academies', permissions: ['academies_apercu'] },
       { labelKey: 'plus.caps', icon: 'office-building-outline', href: '/plus/configuration/caps', permissions: ['dcap_apercu'] },
-      { labelKey: 'plus.grade_types', icon: 'numeric', href: '/plus/configuration/types-notes', permissions: ['types_notes_apercu'], hideForModulaire: true },
+      { labelKey: 'plus.grade_types', icon: 'numeric', href: '/plus/configuration/types-notes', permissions: ['types_notes_apercu'], fonction: 'types_notes' },
       {
         labelKey: 'plus.official_classes',
         icon: 'google-classroom',
         href: '/plus/configuration/classes-officielles',
-        hideForModulaire: true,
+        fonction: 'classes_officielles',
         permissions: ['classes_officielles_apercu'],
         hideForEcoleType: 'École de Santé',
       },
@@ -189,7 +189,7 @@ export const MENU_SECTIONS: MenuSection[] = [
         permissions: ['filieres_apercu'],
         onlyForEcoleType: 'École de Santé',
       },
-      { labelKey: 'plus.control_statuses', icon: 'flag-outline', href: '/plus/configuration/status-controles', permissions: ['status_controles_apercu'], hideForModulaire: true },
+      { labelKey: 'plus.control_statuses', icon: 'flag-outline', href: '/plus/configuration/status-controles', permissions: ['status_controles_apercu'], fonction: 'statuts_controles' },
       {
         labelKey: 'plus.subscription',
         icon: 'star-circle',

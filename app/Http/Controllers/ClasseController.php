@@ -41,6 +41,9 @@ class ClasseController extends Controller
     public function create(Request $request)
     {
         $this->authorizePermission('classes_creation');
+        if ($retour = $this->versCohortes()) {
+            return $retour;
+        }
         $idEcole = session('idEcole');
         $user = Auth::user();
         $suite = $request->filled('depuis') ? $this->suiteDe((int) $request->query('depuis'), $idEcole) : null;
@@ -148,6 +151,9 @@ class ClasseController extends Controller
     public function store(Request $request)
     {
         $this->authorizePermission('classes_creation');
+        if ($retour = $this->versCohortes()) {
+            return $retour;
+        }
         $idEcole = session('idEcole');
         $ecole = $this->resolveEcole(Auth::user(), $idEcole);
         $estSante = $this->estSante($ecole);
@@ -192,8 +198,26 @@ class ClasseController extends Controller
         if ($user->droit !== 'SupAdmin' && $user->idEcole !== $classe->idEcole) {
             return abort(403);
         }
+        // Cohorte modulaire : ni matières ni enseignants par matière, son écran est celui de la formation modulaire.
+        if ($classe->estModulaire() && \App\Support\Modulaire\Acces::peutVoirNotes()) {
+            return redirect()->route('modulaire.classe', $classe->id_classe);
+        }
 
         return view('classes.show', compact('classe'));
+    }
+
+    /**
+     * École entièrement modulaire : une classe s'y crée comme cohorte (filière, promotion, groupe). Créer ici une
+     * classe classique la ferait sortir du « tout modulaire » et ramènerait les menus de l'évaluation classique.
+     */
+    protected function versCohortes()
+    {
+        if (!\App\Support\Modulaire\Acces::ecoleToutModulaire()) {
+            return null;
+        }
+
+        return redirect()->to(route('configuration.modulaire').'#cohortes')
+            ->with('info', 'Formation modulaire : une classe se crée comme cohorte (cycle, filière, promotion et groupe). Les modules viennent de la filière.');
     }
 
     public function edit($id)

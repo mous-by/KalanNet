@@ -59,9 +59,9 @@
         <div class="card theme-card shadow-sm h-100">
             <div class="card-body p-4 d-flex align-items-center justify-content-between">
                 <div>
-                    <p class="text-muted text-uppercase small fw-bold mb-1">Classes</p>
+                    <p class="text-muted text-uppercase small fw-bold mb-1">{{ $modulaireSeul ? 'Cohortes' : 'Classes' }}</p>
                     <h3 class="fw-bold mb-0">{{ number_format($totalClasses) }}</h3>
-                    <small class="text-muted d-block mt-2">Divisions pédagogiques</small>
+                    <small class="text-muted d-block mt-2">{{ $modulaireSeul ? 'Classes modulaires' : 'Divisions pédagogiques' }}</small>
                 </div>
                 <div class="widget-icon theme-icon-box rounded-3">
                     <i class="bi bi-door-open fs-4"></i>
@@ -87,6 +87,11 @@
         <div class="card theme-card shadow-sm h-100">
             <div class="card-body p-4 d-flex align-items-center justify-content-between">
                 <div>
+                    @if($modulaireSeul)
+                    <p class="text-muted text-uppercase small fw-bold mb-1">Modules validés</p>
+                    <h3 class="fw-bold mb-0 text-success">{{ number_format($avancementCohortes->sum('valides')) }}</h3>
+                    <small class="text-muted d-block mt-2">Résultats « Validé » dans les cohortes</small>
+                    @else
                     <p class="text-muted text-uppercase small fw-bold mb-1">Diplômés</p>
                     <h3 class="fw-bold mb-0 text-success">{{ number_format($totalDiplomes) }}</h3>
                     <small class="text-muted d-block mt-2">
@@ -96,6 +101,7 @@
                             Admis {{ $examensLabel }}, sortis avec succès
                         @endif
                     </small>
+                    @endif
                 </div>
                 <div class="widget-icon bg-success-soft text-success rounded-3 p-3">
                     <i class="bi bi-mortarboard fs-4"></i>
@@ -105,6 +111,52 @@
     </div>
 </div>
 
+@if($modulaireSeul)
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm rounded-4 bg-card">
+            <div class="card-header bg-transparent border-0 p-4 pb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h5 class="fw-bold mb-0">Avancement des cohortes</h5>
+                <a href="{{ route('modulaire.index') }}" class="btn btn-sm btn-outline-primary">Formation modulaire</a>
+            </div>
+            <div class="card-body p-4">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr><th>Cohorte</th><th>Filière</th><th class="text-center">Apprenants</th><th class="text-center">Modules évalués</th><th class="text-center">Sessions en cours</th><th style="min-width: 200px;">Validation</th></tr>
+                        </thead>
+                        <tbody>
+                            @forelse($avancementCohortes as $c)
+                                <tr>
+                                    <td class="fw-bold"><a href="{{ route('modulaire.classe', $c['id']) }}">{{ $c['nom'] }}</a></td>
+                                    <td>{{ $c['filiere'] ?? '—' }}</td>
+                                    <td class="text-center">{{ $c['effectif'] }}</td>
+                                    <td class="text-center">{{ $c['evalues'] }}/{{ $c['prevus'] }}</td>
+                                    <td class="text-center">@if($c['ouvertes'])<span class="badge bg-warning text-dark">{{ $c['ouvertes'] }}</span>@else — @endif</td>
+                                    <td>
+                                        @if($c['taux'] === null)
+                                            <span class="text-muted small">Aucun module évalué</span>
+                                        @else
+                                            <div class="d-flex align-items-center gap-2">
+                                                <div class="progress flex-grow-1" style="height: 8px;"><div class="progress-bar bg-success" style="width: {{ $c['taux'] }}%"></div></div>
+                                                <span class="fw-bold text-primary text-nowrap">{{ number_format($c['taux'], 0, ',', ' ') }}%</span>
+                                            </div>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="6" class="text-center py-4 text-muted">Aucune cohorte. Créez-les dans Configuration → Formation modulaire.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@endif
+
+@unless($sansProgrammes)
 <div class="row g-4 mb-4">
     <div class="col-12">
         <div class="card border-0 shadow-sm rounded-4 bg-card">
@@ -153,6 +205,8 @@
         </div>
     </div>
 </div>
+
+@endunless
 
 <div class="row g-4 mb-4">
     <div class="col-12">
@@ -316,6 +370,15 @@
                             <small class="text-muted">Enregistrer un versement</small>
                         </div>
                     </a>
+                    @if($modulaireSeul)
+                    <a href="{{ route('modulaire.index') }}" class="btn btn-outline-warning text-start p-3 rounded-3 d-flex align-items-center transition">
+                        <i class="bi bi-list-check fs-4 me-3"></i>
+                        <div>
+                            <div class="fw-bold">Formation modulaire</div>
+                            <small class="text-muted">Notes des modules et sessions</small>
+                        </div>
+                    </a>
+                    @elseif(!\App\Support\ProfilEcole::exclut('evaluations'))
                     <a href="{{ route('evaluations.index') }}" class="btn btn-outline-warning text-start p-3 rounded-3 d-flex align-items-center transition">
                         <i class="bi bi-journal-check fs-4 me-3"></i>
                         <div>
@@ -323,6 +386,7 @@
                             <small class="text-muted">Saisir les notes</small>
                         </div>
                     </a>
+                    @endif
                 </div>
             </div>
         </div>
