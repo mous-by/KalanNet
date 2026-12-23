@@ -57,7 +57,22 @@
     if ($visibleTabs->isEmpty()) {
         $visibleTabs = collect(['administrateurs' => $tabs['administrateurs']]);
     }
-    $activeTab = $visibleTabs->keys()->first();
+    $activeTab = in_array(request('tab'), $visibleTabs->keys()->all(), true) ? request('tab') : $visibleTabs->keys()->first();
+
+    // 50 comptes par page et par onglet : la liste entière (des milliers de comptes pour le SupAdmin)
+    // faisait une page de plusieurs mégaoctets, longue à afficher.
+    $parPage = 50;
+    $visibleTabs = $visibleTabs->map(function ($tab, $key) use ($parPage) {
+        $nomPage = 'page_'.$key;
+        $page = max(1, (int) request($nomPage, 1));
+        $tab['total'] = $tab['users']->count();
+        $tab['users'] = (new \Illuminate\Pagination\LengthAwarePaginator(
+            $tab['users']->values()->forPage($page, $parPage), $tab['total'], $parPage, $page,
+            ['path' => request()->url(), 'pageName' => $nomPage]
+        ))->withQueryString()->appends('tab', $key);
+
+        return $tab;
+    });
 
     $canSeeDaeActions = $connectedUser->droit === 'SupAdmin' || $connectedUser->userHasPermission('dae_voiraction');
     $canSeeDcapActions = $connectedUser->droit === 'SupAdmin' || $connectedUser->userHasPermission('dcap_voiraction');
@@ -123,7 +138,7 @@
                             <li class="nav-item" role="presentation">
                                 <button class="nav-link {{ $key === $activeTab ? 'active theme-pill-active' : '' }}" id="{{ $key }}-tab" data-bs-toggle="tab" data-bs-target="#{{ $key }}" type="button" role="tab">
                                     {{ $tab['label'] }}
-                                    <span class="badge theme-icon-soft ms-1">{{ $tab['users']->count() }}</span>
+                                    <span class="badge theme-icon-soft ms-1">{{ $tab['total'] }}</span>
                                 </button>
                             </li>
                         @endforeach
@@ -183,6 +198,12 @@
                                         'statusAllowed' => $connectedUser->droit === 'SupAdmin' || $connectedUser->droit === 'Admin',
                                         'deleteAllowed' => $connectedUser->droit === 'SupAdmin' || $connectedUser->userHasPermission('utilisateurs_supprimer'),
                                     ])
+                                @endif
+                                @if($tab['users']->hasPages())
+                                    <div class="mt-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                        <span class="small text-muted">{{ $tab['users']->firstItem() }} à {{ $tab['users']->lastItem() }} sur {{ $tab['total'] }}</span>
+                                        {{ $tab['users']->links() }}
+                                    </div>
                                 @endif
                             </div>
                         @endforeach
