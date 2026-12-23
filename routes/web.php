@@ -16,6 +16,7 @@ use App\Http\Controllers\MatiereController;
 use App\Http\Controllers\FiliereController;
 use App\Http\Controllers\FormationModulaireController;
 use App\Http\Controllers\NotesModulairesController;
+use App\Http\Controllers\DocumentsModulairesController;
 use App\Http\Controllers\InscriptionController;
 use App\Http\Controllers\PresenceController;
 use App\Http\Controllers\ThemeController;
@@ -56,6 +57,9 @@ Route::view('/politique-confidentialite', 'legal.confidentialite')->name('legal.
 // (AbonnementPaymentService::verifyWebhook) : no configured secret = rejected.
 Route::post('/abonnements/webhook/{provider}', [AbonnementController::class, 'webhook'])->name('abonnements.webhook');
 // Page publique « Reçu authentique », ouverte par le QR code d'un reçu d'abonnement (clé liée au numéro et au montant).
+// Vérification publique d'un relevé ou d'une liste de la formation modulaire (QR code).
+Route::get('/modulaire/verifier/{code}/{cle}', [DocumentsModulairesController::class, 'verifier'])
+    ->where(['code' => '(RN|RC|LS|LA)-[0-9]+-[0-9]+', 'cle' => '[0-9a-f]{16}'])->middleware('throttle:30,1')->name('modulaire.verifier');
 Route::get('/abonnements/recu/{numero}/{cle}', [AbonnementController::class, 'verifierRecu'])
     ->where(['numero' => 'AB-[0-9]{4}-[0-9]+', 'cle' => '[0-9a-f]{20}'])->middleware('throttle:30,1')->name('abonnements.recu.verifier');
 
@@ -180,6 +184,14 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/{id}/modules/{module}/notes', 'enregistrer')->whereNumber(['id', 'module'])->name('notes');
         Route::post('/{id}/modules/{module}/arreter', 'arreter')->whereNumber(['id', 'module'])->name('arreter');
         Route::post('/{id}/modules/{module}/session-suivante', 'sessionSuivante')->whereNumber(['id', 'module'])->name('session-suivante');
+    });
+    Route::prefix('/modulaire/classes/{id}/documents')->whereNumber('id')->name('modulaire.documents.')->controller(DocumentsModulairesController::class)->group(function () {
+        Route::get('/liste', 'liste')->name('liste');
+        Route::get('/modules/{module}', 'resultatModule')->whereNumber('module')->name('module');
+        Route::get('/releves/{type}', 'releves')->whereIn('type', ['notes', 'competences'])->name('releves');
+        Route::get('/releves/{type}/{eleve}', 'releve')->whereIn('type', ['notes', 'competences'])->whereNumber('eleve')->name('releve');
+        Route::get('/resultats', 'resultats')->name('resultats');
+        Route::get('/dettes/{sorte}', 'dettes')->whereIn('sorte', ['sans', 'avec'])->name('dettes');
     });
 
     Route::match(['get', 'post'], '/evaluations', [EvaluationController::class, 'index'])->name('evaluations.index');

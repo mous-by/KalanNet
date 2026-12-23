@@ -65,6 +65,7 @@ class NotesModulairesController extends Controller
             'cycle' => CycleFormation::find($classe->id_cycle),
             'lignes' => $lignes->groupBy(fn ($l) => $l['module']->annee_formation ?? 0)->sortKeys(),
             'effectif' => $apprenants->count(),
+            'apprenants' => $apprenants,
             'nbEvalues' => $lignes->where('evalue', true)->count(),
         ]);
     }

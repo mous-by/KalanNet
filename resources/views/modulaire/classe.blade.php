@@ -15,6 +15,48 @@
                 <span><strong>{{ $nbEvalues }}</strong> module(s) évalué(s) sur {{ $lignes->flatten(1)->count() }}</span>
             </div>
 
+            {{-- Documents (PDF, et Excel pour les tableaux) --}}
+            @php $doc = fn ($route, $params = []) => route('modulaire.documents.'.$route, [$classe->id_classe, ...$params]); @endphp
+            <div class="border rounded-3 p-3 mb-4 bg-light-subtle">
+                <div class="fw-bold mb-2"><i class="bi bi-printer me-1"></i>Documents</div>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ $doc('liste') }}"><i class="bi bi-people me-1"></i>Liste de la classe</a>
+                    <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ $doc('releves', ['notes']) }}"><i class="bi bi-file-earmark-text me-1"></i>Les relevés de notes</a>
+                    <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ $doc('releves', ['competences']) }}"><i class="bi bi-award me-1"></i>Les relevés de compétences</a>
+                    <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ $doc('resultats') }}"><i class="bi bi-table me-1"></i>Résultats des modules</a>
+                    <a class="btn btn-sm btn-outline-success" target="_blank" href="{{ $doc('dettes', ['sans']) }}"><i class="bi bi-check2-all me-1"></i>Sans dette</a>
+                    <a class="btn btn-sm btn-outline-warning" target="_blank" href="{{ $doc('dettes', ['avec']) }}"><i class="bi bi-exclamation-diamond me-1"></i>Avec dette</a>
+                </div>
+                <div class="d-flex flex-wrap gap-2 small mb-3">
+                    <span class="text-muted">Excel :</span>
+                    <a href="{{ $doc('liste') }}?format=xlsx">liste</a> ·
+                    <a href="{{ $doc('resultats') }}?format=xlsx">résultats des modules</a> ·
+                    <a href="{{ $doc('dettes', ['sans']) }}?format=xlsx">sans dette</a> ·
+                    <a href="{{ $doc('dettes', ['avec']) }}?format=xlsx">avec dette</a>
+                </div>
+                @if($apprenants->isNotEmpty())
+                    <form class="row g-2 align-items-end" onsubmit="event.preventDefault(); const e = this.eleve.value; if (e) window.open(this.dataset.base.replace('__T__', this.type.value).replace('__E__', e), '_blank');"
+                          data-base="{{ route('modulaire.documents.releve', [$classe->id_classe, '__T__', '__E__']) }}">
+                        <div class="col-sm-6">
+                            <label class="form-label small mb-1">Relevé individuel</label>
+                            <select name="eleve" class="form-select form-select-sm" required>
+                                <option value="">Choisir un apprenant</option>
+                                @foreach($apprenants as $a)
+                                    <option value="{{ $a->id_eleve }}">{{ mb_strtoupper($a->nom_eleve) }} {{ $a->prenom_eleve }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-sm-4">
+                            <select name="type" class="form-select form-select-sm">
+                                <option value="notes">Relevé de notes</option>
+                                <option value="competences">Relevé de compétences</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-2"><button class="btn btn-sm btn-primary w-100">Ouvrir</button></div>
+                    </form>
+                @endif
+            </div>
+
             @if($lignes->isEmpty())
                 <p class="text-muted text-center py-4 mb-0">La filière n'a pas encore de modules.</p>
             @endif
