@@ -24,6 +24,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class DashboardController extends Controller
 {
@@ -282,8 +283,24 @@ class DashboardController extends Controller
 
     protected function supAdminDashboardData($user): array
     {
-        $subscriptionOverview = $this->subscriptionOverview();
-        $totalEcoles = $subscriptionOverview->count();
+        // Vue globale des écoles : filtre (nom, état de l'abonnement) et 15 écoles par page.
+        $toutesEcoles = $this->subscriptionOverview();
+        $totalEcoles = $toutesEcoles->count();
+        $comptesEtats = $toutesEcoles->countBy('etat');
+        $filtreEcole = trim((string) request('ecole_q'));
+        $filtreEtat = array_key_exists(request('ecole_etat'), self::ETATS_ABONNEMENT) ? request('ecole_etat') : null;
+        $filtrees = $toutesEcoles
+            ->when($filtreEtat, fn ($c) => $c->where('etat', $filtreEtat))
+            ->when($filtreEcole !== '', fn ($c) => $c->filter(fn ($row) => str_contains(
+                Str::lower(Str::ascii((string) $row['ecole']->nomEcole)), Str::lower(Str::ascii($filtreEcole))
+            )))
+            ->values();
+        $page = max(1, (int) request('page_ecoles', 1));
+        $subscriptionOverview = (new \Illuminate\Pagination\LengthAwarePaginator(
+            $filtrees->forPage($page, 15), $filtrees->count(), 15, $page,
+            ['path' => request()->url(), 'pageName' => 'page_ecoles']
+        ))->withQueryString()->fragment('vue-ecoles');
+        $etatsAbonnement = self::ETATS_ABONNEMENT;
         
         // Connected Users (active in the last 15 minutes)
         $connectedUsers = \App\Models\User::with('ecole')
@@ -325,6 +342,10 @@ class DashboardController extends Controller
         return compact(
             'subscriptionOverview',
             'totalEcoles',
+            'comptesEtats',
+            'filtreEcole',
+            'filtreEtat',
+            'etatsAbonnement',
             'connectedUsers',
             'health',
             'pendingValidations',
@@ -334,30 +355,54 @@ class DashboardController extends Controller
         );
     }
 
+    /**
+     * Abonnement retenu pour chaque école (l'actif d'abord, puis la fin la plus lointaine) :
+     * deux requêtes au total, au lieu d'une par école.
+     */
     private function subscriptionOverview()
     {
+        $abonnements = Abonnement::with('offre')
+            ->orderByRaw("CASE WHEN statut = 'actif' THEN 0 ELSE 1 END")
+            ->orderByDesc('fin_at')
+            ->orderByDesc('id')
+            ->get()
+            ->unique('ecole_id')
+            ->keyBy('ecole_id');
+        $aujourdhui = now()->startOfDay();
+
         return Ecole::query()
             ->orderBy('nomEcole')
             ->get()
-            ->map(function (Ecole $ecole) {
-                $abonnement = Abonnement::with('offre')
-                    ->where('ecole_id', $ecole->idEcole)
-                    ->orderByRaw("CASE WHEN statut = 'actif' THEN 0 ELSE 1 END")
-                    ->orderByDesc('fin_at')
-                    ->orderByDesc('id')
-                    ->first();
-
-                $daysRemaining = null;
-                if ($abonnement?->fin_at) {
-                    $daysRemaining = now()->startOfDay()->diffInDays($abonnement->fin_at->copy()->startOfDay(), false);
-                }
+            ->map(function (Ecole $ecole) use ($abonnements, $aujourdhui) {
+                $abonnement = $abonnements->get($ecole->idEcole);
+                $daysRemaining = $abonnement?->fin_at
+                    ? $aujourdhui->diffInDays($abonnement->fin_at->copy()->startOfDay(), false)
+                    : null;
 
                 return [
                     'ecole' => $ecole,
                     'abonnement' => $abonnement,
                     'days_remaining' => $daysRemaining,
+                    'etat' => self::etatAbonnement($abonnement, $daysRemaining),
                 ];
             });
+    }
+
+    public const ETATS_ABONNEMENT = [
+        'bientot' => 'Fin dans 7 jours ou moins',
+        'expire' => 'Expiré',
+        'aucun' => 'Sans abonnement',
+        'actif' => 'Actif',
+    ];
+
+    private static function etatAbonnement(?Abonnement $abonnement, $reste): string
+    {
+        return match (true) {
+            !$abonnement => 'aucun',
+            $reste !== null && $reste < 0 => 'expire',
+            $reste !== null && $reste <= 7 => 'bientot',
+            default => 'actif',
+        };
     }
 
     protected function notifySchoolUsersSubscriptionUpdated(Abonnement $abonnement): void
