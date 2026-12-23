@@ -44,7 +44,7 @@
         $subSchoolLabel = null;
     }
 
-    $rangAffiche = $rang ?: '-';
+    $rangAffiche = \App\Support\Rang::texte($rang ? (int) $rang : null, $apercu->genre_eleve ?? null, (bool) ($exaequo ?? false));
     // Secondaire : matières principales puis secondaires, libellé vertical à droite.
     $avecGroupes = !empty($groupes ?? []);
     $totalAffiche = $total_eleves ?: '-';
@@ -243,7 +243,7 @@
         @if(!empty($annuel))
             <tr>
                 <td><strong>Moyenne annuelle :</strong> {{ number_format($annuel['moyenne'], 2) }}</td>
-                <td><strong>Rang annuel :</strong> {{ $annuel['rang'] }} / {{ $annuel['total'] }}</td>
+                <td><strong>Rang annuel :</strong> {{ \App\Support\Rang::texte($annuel['rang'] ? (int) $annuel['rang'] : null, $apercu->genre_eleve ?? null) }} / {{ $annuel['total'] }}</td>
                 <td>({{ $annuel['libelle'] }})</td>
             </tr>
             @if(!empty($tendance))

@@ -55,7 +55,7 @@
         $seuil = $surDix ? 5 : 10;
         $fmt = fn ($n) => number_format((float) $n, 2, ',', '');
         $largeurMatiere = round(63.5 / $nbMatieres, 2);
-        $rangTexte = fn ($r) => $r['rang'].($r['rang'] === 1 ? 'er' : 'e').(($exaequo[$r['rang']] ?? 0) > 1 ? ' ex' : '');
+        $rangTexte = fn ($r) => \App\Support\Rang::texte($r['rang'] ? (int) $r['rang'] : null, $r['apercu']->genre_eleve ?? null, ($exaequo[$r['rang']] ?? 0) > 1);
     @endphp
 
     <table class="entete">

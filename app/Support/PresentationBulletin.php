@@ -53,7 +53,7 @@ class PresentationBulletin
             'logo' => self::logo($ecole->logoEcole ?? null),
             'periodeTitre' => $periode,
             'anneeScolaire' => $apercu->annee ?? '',
-            'rangTexte' => $rang ? $rang.($rang === 1 ? 'er' : 'e').(($bulletin['exaequo'] ?? false) ? ' ex' : '') : '-',
+            'rangTexte' => Rang::texte($rang ? (int) $rang : null, $apercu->genre_eleve ?? null, (bool) ($bulletin['exaequo'] ?? false)),
             'surDix' => Ordres::surDix($ordre),
             'telephone' => $ecole->telephone ?? null,
             'signataire' => self::signataire($ecole, $ordre),

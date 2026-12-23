@@ -1,7 +1,7 @@
 {{-- Bulletin de fin d'année : moyenne et rang annuels (moyenne des périodes composées). --}}
 @if(!empty($annuel))
     @php
-        $rangAnnuel = $annuel['rang'].($annuel['rang'] === 1 ? 'er' : 'e');
+        $rangAnnuel = \App\Support\Rang::texte($annuel['rang'] ? (int) $annuel['rang'] : null, $apercu->genre_eleve ?? null);
         $sur = ($surDix ?? false) ? 10 : 20;
     @endphp
     <table style="width:100%; margin-top:{{ $marge ?? '2mm' }}; border:1.5px solid #000; border-collapse:collapse;">

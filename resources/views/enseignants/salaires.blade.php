@@ -222,14 +222,21 @@
                 <h5 class="mb-0 fw-bold">
                     <i class="bx {{ $mode === 'state' ? 'bx-list-check' : 'bx-money-withdraw' }} me-2"></i>{{ $mode === 'state' ? 'Mandat de paiement des enseignants' : 'Paiement des enseignants' }}
                 </h5>
-                <a href="{{ route('enseignants.salaires', $filters) }}" class="btn btn-sm {{ $mode === 'pay' ? 'theme-tab-btn active' : 'theme-tab-btn' }}">Paiement</a>
-                <a href="{{ route('enseignants.salaires.etat', $filters) }}" class="btn btn-sm {{ $mode === 'state' ? 'theme-tab-btn active' : 'theme-tab-btn' }}">État</a>
+                {{-- Choix de l'affichage : un seul actif, marqué d'un rond coché sur fond blanc. --}}
+                <div class="salary-mode-switch" role="group" aria-label="Affichage">
+                    <a href="{{ route('enseignants.salaires', $filters) }}" class="salary-mode-option {{ $mode === 'pay' ? 'active' : '' }}" @if($mode === 'pay') aria-current="page" @endif>
+                        <i class="bx {{ $mode === 'pay' ? 'bx-radio-circle-marked' : 'bx-radio-circle' }}"></i>Paiement des salaires
+                    </a>
+                    <a href="{{ route('enseignants.salaires.etat', $filters) }}" class="salary-mode-option {{ $mode === 'state' ? 'active' : '' }}" @if($mode === 'state') aria-current="page" @endif>
+                        <i class="bx {{ $mode === 'state' ? 'bx-radio-circle-marked' : 'bx-radio-circle' }}"></i>État de paiement
+                    </a>
+                </div>
             </div>
             <div class="d-flex align-items-center flex-wrap gap-2">
                 <span class="badge theme-header-badge">{{ $sources[$filters['source']] ?? $filters['source'] }} - {{ $months[$filters['mois']] ?? $filters['mois'] }} {{ $filters['annee'] }}</span>
                 @if($mode === 'state')
-                    <a href="{{ route('enseignants.salaires.etat.pdf', $filters) }}" target="_blank" class="btn btn-sm theme-tab-btn active">
-                        <i class="bx bx-file me-1"></i>PDF
+                    <a href="{{ route('enseignants.salaires.etat.pdf', $filters) }}" target="_blank" class="btn btn-sm salary-pdf-btn">
+                        <i class="bx bx-download me-1"></i>Télécharger le PDF
                     </a>
                 @endif
             </div>
@@ -358,6 +365,39 @@
             background-color: var(--theme-accent) !important;
             border-color: var(--theme-accent) !important;
             color: #fff !important;
+        }
+        .salary-mode-switch {
+            display: inline-flex;
+            flex-wrap: wrap;
+            gap: 2px;
+            padding: 3px;
+            border-radius: 999px;
+            background: rgba(255,255,255,.14);
+            border: 1px solid rgba(255,255,255,.32);
+        }
+        html[data-theme] .salary-mode-option {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 14px;
+            border-radius: 999px;
+            font-size: .85rem;
+            font-weight: 600;
+            text-decoration: none;
+            color: var(--text-on-accent) !important;
+        }
+        html[data-theme] .salary-mode-option i { font-size: 1.15rem; }
+        html[data-theme] .salary-mode-option:hover { background: rgba(255,255,255,.14); }
+        html[data-theme] .salary-mode-option.active {
+            background: #fff;
+            color: var(--theme-accent) !important;
+            box-shadow: 0 1px 3px rgba(0,0,0,.25);
+        }
+        html[data-theme] .salary-pdf-btn {
+            background: #fff !important;
+            border-color: #fff !important;
+            color: var(--theme-accent) !important;
+            font-weight: 600;
         }
         html[data-theme] .theme-tab-btn {
             background: rgba(255,255,255,.12) !important;
