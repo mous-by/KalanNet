@@ -72,6 +72,39 @@
                 </div>
             </div>
 
+            {{-- Frais de correction --}}
+            @php $reglageFrais = \App\Support\Modulaire\FraisCorrection::reglage($ecole); @endphp
+            <div class="card theme-card shadow-sm">
+                <div class="card-header theme-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <h5 class="mb-0 fw-bold"><i class="bi bi-cash-coin me-2"></i>Frais de correction</h5>
+                    <a href="{{ route('modulaire.frais') }}" class="btn btn-sm btn-light">État des frais</a>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small">Dans le public, chaque copie corrigée est payée à part du salaire (475 F CFA par défaut). Dans le privé, les enseignants restent payés selon leur contrat : pas de frais par défaut.</p>
+                    @if($peutParametrer)
+                        <form method="POST" action="{{ route('configuration.modulaire.frais') }}" class="row g-2 align-items-end">
+                            @csrf @method('PUT')
+                            <div class="col-md-6">
+                                <label class="form-label small mb-1">Mode</label>
+                                <select name="mode" class="form-select form-select-sm">
+                                    <option value="defaut" @selected($reglageFrais['par_defaut'])>Par défaut ({{ $ecole->estPublique() ? '475 F par copie' : 'aucun frais' }})</option>
+                                    @foreach(\App\Support\Modulaire\FraisCorrection::MODES as $cle => $libelle)
+                                        <option value="{{ $cle }}" @selected(!$reglageFrais['par_defaut'] && $reglageFrais['mode'] === $cle)>{{ $libelle }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small mb-1">Montant (F CFA)</label>
+                                <input type="number" name="montant" class="form-control form-control-sm" min="0" value="{{ $reglageFrais['par_defaut'] ? '' : $reglageFrais['montant'] }}" placeholder="{{ $reglageFrais['montant'] ?: '' }}">
+                            </div>
+                            <div class="col-md-3"><button class="btn btn-sm btn-primary w-100">Enregistrer</button></div>
+                        </form>
+                    @else
+                        <p class="mb-0">{{ \App\Support\Modulaire\FraisCorrection::MODES[$reglageFrais['mode']] }}@if($reglageFrais['montant']) : {{ number_format($reglageFrais['montant'], 0, ',', ' ') }} F CFA @endif</p>
+                    @endif
+                </div>
+            </div>
+
             {{-- Filières --}}
             <div class="card theme-card shadow-sm">
                 <div class="card-header theme-header d-flex align-items-center justify-content-between flex-wrap gap-2">

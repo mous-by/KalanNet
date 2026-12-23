@@ -37,6 +37,8 @@ class Ecole extends Model
         'franco_arabe',
         'adhesion_payee',
         'formation_modulaire',
+        'modulaire_frais_mode',
+        'modulaire_frais_montant',
     ];
 
     protected $casts = [

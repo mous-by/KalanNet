@@ -66,6 +66,11 @@ class Acces
         return self::a($user, ['modulaire_notes_modifier_arretees']);
     }
 
+    public static function peutGererFrais(?User $user = null): bool
+    {
+        return self::a($user, ['modulaire_frais_correction']);
+    }
+
     private static function a(?User $user, array $permissions): bool
     {
         $user ??= auth()->user();

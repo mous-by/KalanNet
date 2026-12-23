@@ -1,0 +1,144 @@
+<?php
+
+namespace App\Support\Modulaire;
+
+use App\Models\Classe;
+use App\Models\Ecole;
+use App\Models\Enseignant;
+use App\Models\ModuleFormation;
+use App\Models\NoteModule;
+use App\Models\Salaire;
+use App\Models\SessionModule;
+use Illuminate\Support\Collection;
+
+/**
+ * Frais de correction de la formation modulaire (DE de l'IFP de Ségou, décembre 2026) :
+ * dans le public, 475 F CFA par copie corrigée, payés à part du salaire ; dans le privé, les enseignants
+ * restent payés selon leur contrat (CDI, CDD, VCT), donc pas de frais par défaut. Réglable par l'école :
+ * par copie, forfait par module (par session corrigée) ou aucun.
+ */
+class FraisCorrection
+{
+    public const COPIE = 'copie';
+    public const MODULE = 'module';
+    public const AUCUN = 'aucun';
+    public const TARIF_PUBLIC = 475;
+
+    public const MODES = [
+        self::COPIE => 'Par copie corrigée',
+        self::MODULE => 'Forfait par module corrigé',
+        self::AUCUN => 'Pas de frais de correction',
+    ];
+
+    /** @return array{mode: string, montant: int, par_defaut: bool} */
+    public static function reglage(?Ecole $ecole): array
+    {
+        $mode = $ecole?->modulaire_frais_mode;
+        if (!isset(self::MODES[$mode ?? ''])) {
+            $public = $ecole ? $ecole->estPublique() : true;
+
+            return ['mode' => $public ? self::COPIE : self::AUCUN, 'montant' => $public ? self::TARIF_PUBLIC : 0, 'par_defaut' => true];
+        }
+
+        return ['mode' => $mode, 'montant' => $mode === self::AUCUN ? 0 : (int) $ecole->modulaire_frais_montant, 'par_defaut' => false];
+    }
+
+    /** Copies corrigées d'une session : les notes saisies, sans les absents. */
+    public static function copies(SessionModule $session): int
+    {
+        return NoteModule::withoutGlobalScopes()->where('id_session_module', $session->id_session_module)
+            ->where('absent', false)->whereNotNull('note')->count();
+    }
+
+    /** À l'arrêt : copies et frais figés avec le tarif du moment. */
+    public static function figer(SessionModule $session): void
+    {
+        $r = self::reglage(Ecole::withoutGlobalScopes()->find($session->id_ecole));
+        $copies = self::copies($session);
+        $session->update([
+            'copies' => $copies,
+            'mode_correction' => $r['mode'],
+            'tarif_correction' => $r['montant'],
+            'frais_correction' => self::montant($r['mode'], $r['montant'], $copies),
+        ]);
+    }
+
+    /** Note modifiée après l'arrêt : le nombre de copies change, le tarif figé reste. */
+    public static function recompter(SessionModule $session): void
+    {
+        if (!$session->estArretee() || $session->mode_correction === null) {
+            return;
+        }
+        $copies = self::copies($session);
+        $session->update(['copies' => $copies, 'frais_correction' => self::montant($session->mode_correction, (int) $session->tarif_correction, $copies)]);
+    }
+
+    public static function montant(string $mode, int $tarif, int $copies): int
+    {
+        return match ($mode) {
+            self::COPIE => $copies * $tarif,
+            self::MODULE => $copies > 0 ? $tarif : 0,
+            default => 0,
+        };
+    }
+
+    /**
+     * État d'un mois : sessions arrêtées dont la date (date de la session, sinon date d'arrêt) tombe dans le mois,
+     * groupées par correcteur, avec ce qui a déjà été payé.
+     *
+     * @return array{enseignants: Collection, sans_correcteur: Collection, total: int, paye: int}
+     */
+    public static function etat(int $idEcole, int $annee, int $mois, ?int $idEnseignant = null): array
+    {
+        $debut = sprintf('%04d-%02d-01', $annee, $mois);
+        $fin = date('Y-m-t', strtotime($debut));
+        $sessions = SessionModule::withoutGlobalScopes()->where('id_ecole', $idEcole)->whereNotNull('arretee_le')
+            ->whereRaw('COALESCE(date_session, DATE(arretee_le)) BETWEEN ? AND ?', [$debut, $fin])
+            ->when($idEnseignant, fn ($q) => $q->where('id_enseignant', $idEnseignant))
+            ->orderBy('id_enseignant')->orderBy('id_classe')->orderBy('id_module')->orderBy('numero')
+            ->get();
+
+        $modules = ModuleFormation::withoutGlobalScopes()->whereIn('id_module', $sessions->pluck('id_module')->unique())->get()->keyBy('id_module');
+        $classes = Classe::withoutGlobalScopes()->whereIn('id_classe', $sessions->pluck('id_classe')->unique())->pluck('nom_classe', 'id_classe');
+        $ligne = fn (SessionModule $s) => [
+            'session' => $s,
+            'classe' => $classes[$s->id_classe] ?? '—',
+            'module' => $modules->get($s->id_module),
+            'date' => $s->date_session ?? $s->arretee_le,
+        ];
+
+        $enseignants = Enseignant::withoutGlobalScopes()->whereIn('id_enseignant', $sessions->pluck('id_enseignant')->filter()->unique())
+            ->get(['id_enseignant', 'nom_prenom_enseignant', 'type_contrat_enseignant'])->keyBy('id_enseignant');
+
+        $parEnseignant = $sessions->whereNotNull('id_enseignant')->groupBy('id_enseignant')
+            ->map(function (Collection $liste, $id) use ($enseignants, $ligne, $annee, $mois) {
+                $du = (int) $liste->sum('frais_correction');
+                $paye = (int) (Salaire::with('lignes')->where('reference', self::reference((int) $id, $annee, $mois))->first()?->lignes->sum('montant_verse') ?? 0);
+
+                return [
+                    'enseignant' => $enseignants->get($id),
+                    'lignes' => $liste->map($ligne)->values(),
+                    'copies' => (int) $liste->sum('copies'),
+                    'du' => $du,
+                    'paye' => $paye,
+                    'reste' => max($du - $paye, 0),
+                ];
+            })
+            ->filter(fn ($e) => $e['enseignant'])
+            ->sortBy(fn ($e) => $e['enseignant']->nom_prenom_enseignant)
+            ->values();
+
+        return [
+            'enseignants' => $parEnseignant,
+            'sans_correcteur' => $sessions->whereNull('id_enseignant')->map($ligne)->values(),
+            'total' => (int) $parEnseignant->sum('du'),
+            'paye' => (int) $parEnseignant->sum('paye'),
+        ];
+    }
+
+    /** Référence du paiement d'un mois de frais de correction (table salaire, type « correction »). */
+    public static function reference(int $idEnseignant, int $annee, int $mois): string
+    {
+        return sprintf('COR-%04d-%02d-%d', $annee, $mois, $idEnseignant);
+    }
+}

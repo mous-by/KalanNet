@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AffectationModule;
 use App\Models\AnneeScolaire;
 use App\Models\Classe;
 use App\Models\CycleFormation;
@@ -12,6 +13,7 @@ use App\Models\NoteModule;
 use App\Models\SessionModule;
 use App\Support\Modulaire\Acces;
 use App\Support\Modulaire\CalculModulaire;
+use App\Support\Modulaire\FraisCorrection;
 use App\Support\Modulaire\ResultatsCohorte;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -34,7 +36,13 @@ class NotesModulairesController extends Controller
         $effectifs = DB::table('eleve')->whereIn('id_classe', $cohortes->pluck('id_classe'))->where('etat_dossier', 0)
             ->groupBy('id_classe')->pluck(DB::raw('count(*)'), 'id_classe');
 
-        return view('modulaire.index', compact('cohortes', 'effectifs'));
+        $idEnseignant = Auth::user()->id_enseignant;
+        $mesModules = $idEnseignant
+            ? AffectationModule::with(['classe', 'module'])->where('id_enseignant', $idEnseignant)->whereIn('id_classe', $cohortes->pluck('id_classe'))->get()
+                ->sortBy(fn ($a) => [$a->classe?->nom_classe, $a->module?->numero])->values()
+            : collect();
+
+        return view('modulaire.index', compact('cohortes', 'effectifs', 'mesModules'));
     }
 
     /** Opérations sur une cohorte : modules évalués, en cours, pas encore commencés. */
@@ -66,6 +74,8 @@ class NotesModulairesController extends Controller
             'lignes' => $lignes->groupBy(fn ($l) => $l['module']->annee_formation ?? 0)->sortKeys(),
             'effectif' => $apprenants->count(),
             'apprenants' => $apprenants,
+            'formateurs' => AffectationModule::where('id_classe', $classe->id_classe)->with('enseignant:id_enseignant,nom_prenom_enseignant')->get()
+                ->mapWithKeys(fn ($a) => [$a->id_module => $a->enseignant?->nom_prenom_enseignant]),
             'nbEvalues' => $lignes->where('evalue', true)->count(),
         ]);
     }
@@ -95,7 +105,7 @@ class NotesModulairesController extends Controller
 
         $arretee = $session?->estArretee() ?? false;
         $peutEcrire = $arretee ? Acces::peutModifierArretees() : Acces::peutSaisirNotes();
-        $peutEcrire = $peutEcrire && $this->correcteurAutorise($session);
+        $peutEcrire = $peutEcrire && $this->correcteurAutorise($session, $classe, $module);
 
         return view('modulaire.saisie', [
             'classe' => $classe,
@@ -143,7 +153,7 @@ class NotesModulairesController extends Controller
         }
         $arretee = $session?->estArretee() ?? false;
         abort_unless($arretee ? Acces::peutModifierArretees() : Acces::peutSaisirNotes(), 403, 'Permission insuffisante.');
-        abort_unless($this->correcteurAutorise($session), 403, 'Ce module est corrigé par un autre enseignant.');
+        abort_unless($this->correcteurAutorise($session, $classe, $module), 403, 'Ce module est corrigé par un autre enseignant.');
         if ($arretee && blank($data['motif'] ?? null)) {
             throw ValidationException::withMessages(['motif' => 'Session arrêtée : indiquez le motif de la modification.']);
         }
@@ -160,7 +170,9 @@ class NotesModulairesController extends Controller
             ]);
             $session->fill([
                 'date_session' => $data['date_session'] ?? $session->date_session ?? now()->toDateString(),
-                'id_enseignant' => $data['id_enseignant'] ?? $session->id_enseignant ?? ($user->droit === 'Admin' ? null : $user->id_enseignant),
+                // Correcteur : choisi, sinon celui de la session, sinon le formateur affecté, sinon l'enseignant qui saisit.
+                'id_enseignant' => $data['id_enseignant'] ?? $session->id_enseignant ?? AffectationModule::formateur($classe->id_classe, $module->id_module)
+                    ?? (in_array($user->droit, ['SupAdmin', 'Admin'], true) ? null : $user->id_enseignant),
             ])->save();
 
             $existantes = NoteModule::withoutGlobalScopes()->where('id_session_module', $session->id_session_module)->get()->keyBy('id_eleve');
@@ -198,6 +210,11 @@ class NotesModulairesController extends Controller
                     ]);
                     $bilan['saisies']++;
                 }
+            }
+
+            // Après l'arrêt, une note ajoutée ou retirée change le nombre de copies corrigées.
+            if ($arretee) {
+                FraisCorrection::recompter($session);
             }
 
             // Note effacée (session non arrêtée) : la ligne disparaît.
@@ -238,6 +255,7 @@ class NotesModulairesController extends Controller
                 ]);
             }
             $session->update(['arretee_par' => Auth::id(), 'arretee_le' => now()]);
+            FraisCorrection::figer($session);
         });
 
         $message = "Session {$session->numero} du module {$module->numero} arrêtée.";
@@ -266,7 +284,8 @@ class NotesModulairesController extends Controller
 
         $session = SessionModule::create([
             'id_ecole' => $classe->idEcole, 'id_classe' => $classe->id_classe, 'id_module' => $module->id_module,
-            'numero' => $derniere->numero + 1, 'id_enseignant' => $derniere->id_enseignant,
+            'numero' => $derniere->numero + 1,
+            'id_enseignant' => AffectationModule::formateur($classe->id_classe, $module->id_module) ?? $derniere->id_enseignant,
             'id_annee' => AnneeScolaire::enCours((int) $classe->idEcole)?->id_anneeScolaire,
         ]);
 
@@ -292,14 +311,18 @@ class NotesModulairesController extends Controller
         return ModuleFormation::where('id_filiere', $classe->id_filiere)->findOrFail($idModule);
     }
 
-    /** Un enseignant ne saisit que les modules dont il est le correcteur (ou ceux qui n'en ont pas encore). */
-    protected function correcteurAutorise(?SessionModule $session): bool
+    /**
+     * Un enseignant ne saisit que les modules dont il est le correcteur : celui de la session, sinon le formateur
+     * affecté au module ; un module sans l'un ni l'autre reste ouvert à tout enseignant qui a la permission.
+     */
+    protected function correcteurAutorise(?SessionModule $session, Classe $classe, ModuleFormation $module): bool
     {
         $user = Auth::user();
-        if (in_array($user->droit, ['SupAdmin', 'Admin'], true) || !$user->id_enseignant || !$session?->id_enseignant) {
+        if (in_array($user->droit, ['SupAdmin', 'Admin'], true) || !$user->id_enseignant) {
             return true;
         }
+        $correcteur = $session?->id_enseignant ?: AffectationModule::formateur($classe->id_classe, $module->id_module);
 
-        return (int) $session->id_enseignant === (int) $user->id_enseignant;
+        return !$correcteur || (int) $correcteur === (int) $user->id_enseignant;
     }
 }

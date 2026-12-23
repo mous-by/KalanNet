@@ -17,6 +17,7 @@ use App\Http\Controllers\FiliereController;
 use App\Http\Controllers\FormationModulaireController;
 use App\Http\Controllers\NotesModulairesController;
 use App\Http\Controllers\DocumentsModulairesController;
+use App\Http\Controllers\FraisCorrectionController;
 use App\Http\Controllers\InscriptionController;
 use App\Http\Controllers\PresenceController;
 use App\Http\Controllers\ThemeController;
@@ -184,6 +185,14 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/{id}/modules/{module}/notes', 'enregistrer')->whereNumber(['id', 'module'])->name('notes');
         Route::post('/{id}/modules/{module}/arreter', 'arreter')->whereNumber(['id', 'module'])->name('arreter');
         Route::post('/{id}/modules/{module}/session-suivante', 'sessionSuivante')->whereNumber(['id', 'module'])->name('session-suivante');
+    });
+    Route::controller(FraisCorrectionController::class)->group(function () {
+        Route::get('/modulaire/classes/{id}/formateurs', 'formateurs')->whereNumber('id')->name('modulaire.formateurs');
+        Route::post('/modulaire/classes/{id}/formateurs', 'enregistrerFormateurs')->whereNumber('id')->name('modulaire.formateurs.enregistrer');
+        Route::get('/modulaire/frais-correction', 'index')->name('modulaire.frais');
+        Route::get('/modulaire/frais-correction/pdf', 'pdf')->name('modulaire.frais.pdf');
+        Route::post('/modulaire/frais-correction/paiements', 'payer')->name('modulaire.frais.payer');
+        Route::put('/configuration/modulaire/frais-correction', 'reglage')->name('configuration.modulaire.frais');
     });
     Route::prefix('/modulaire/classes/{id}/documents')->whereNumber('id')->name('modulaire.documents.')->controller(DocumentsModulairesController::class)->group(function () {
         Route::get('/liste', 'liste')->name('liste');

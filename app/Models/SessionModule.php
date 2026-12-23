@@ -15,12 +15,16 @@ class SessionModule extends Model
 
     protected $fillable = [
         'id_ecole', 'id_classe', 'id_module', 'numero', 'date_session', 'id_annee', 'id_enseignant', 'arretee_par', 'arretee_le',
+        'copies', 'mode_correction', 'tarif_correction', 'frais_correction',
     ];
 
     protected $casts = [
         'numero' => 'integer',
         'date_session' => 'date',
         'arretee_le' => 'datetime',
+        'copies' => 'integer',
+        'tarif_correction' => 'integer',
+        'frais_correction' => 'integer',
     ];
 
     public function module()
