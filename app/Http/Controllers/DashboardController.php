@@ -482,6 +482,7 @@ class DashboardController extends Controller
         $latePlans = $financialRows->where('retards', '>', 0)->count();
         $annonces = $this->parentAnnouncements($parent, $schoolId);
         $publishedBulletins = $this->parentPublishedBulletins($children);
+        $modulaire = \App\Support\Modulaire\EspaceParent::resultats($children, request()->is('api/*'));
         $childrenProgressRows = $this->parentChildrenProgress($children, $anneeEnCours?->id_anneeScolaire);
         $childrenPresenceProgressRows = $this->parentChildrenPresenceProgress($children, $anneeEnCours?->id_anneeScolaire);
         $callPeriod = request('appel_presence_periode', 'today');
@@ -498,6 +499,7 @@ class DashboardController extends Controller
             'callPeriod',
             'annonces',
             'publishedBulletins',
+            'modulaire',
             'anneeEnCours',
             'totalExpected',
             'totalPaid',

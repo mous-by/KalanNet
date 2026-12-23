@@ -186,6 +186,9 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/{id}/modules/{module}/arreter', 'arreter')->whereNumber(['id', 'module'])->name('arreter');
         Route::post('/{id}/modules/{module}/session-suivante', 'sessionSuivante')->whereNumber(['id', 'module'])->name('session-suivante');
     });
+    // Formation modulaire côté parents : relevé de l'enfant (sessions arrêtées seulement)
+    Route::get('/parent/modulaire/{eleve}/releve/{type}', [\App\Http\Controllers\ParentModulaireController::class, 'releve'])
+        ->whereNumber('eleve')->whereIn('type', ['notes', 'competences'])->name('parent.modulaire.releve');
     Route::controller(FraisCorrectionController::class)->group(function () {
         Route::get('/modulaire/classes/{id}/formateurs', 'formateurs')->whereNumber('id')->name('modulaire.formateurs');
         Route::post('/modulaire/classes/{id}/formateurs', 'enregistrerFormateurs')->whereNumber('id')->name('modulaire.formateurs.enregistrer');

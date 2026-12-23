@@ -25,9 +25,9 @@ class DocumentsModulaires
     public ?CycleFormation $cycle;
     public ?Ecole $ecole;
 
-    public function __construct(public Classe $classe)
+    public function __construct(public Classe $classe, bool $arreteesSeulement = false)
     {
-        $this->resultats = new ResultatsCohorte($classe);
+        $this->resultats = new ResultatsCohorte($classe, $arreteesSeulement);
         $this->apprenants = ResultatsCohorte::apprenants($classe);
         $this->filiere = Filiere::withoutGlobalScopes()->find($classe->id_filiere);
         $this->cycle = CycleFormation::withoutGlobalScopes()->find($classe->id_cycle);

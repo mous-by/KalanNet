@@ -24,20 +24,21 @@ class ResultatsCohorte
     /** @var array<int, array<int, array<int, array{note: ?float, absent: bool}>>> id_module => id_eleve => numéro => note */
     private array $notes = [];
 
-    public function __construct(public Classe $classe)
+    /** $arreteesSeulement : ce que voient les parents, sans les sessions en cours de saisie. */
+    public function __construct(public Classe $classe, public bool $arreteesSeulement = false)
     {
         $this->modules = ModuleFormation::withoutGlobalScopes()
             ->where('id_filiere', $classe->id_filiere)->where('actif', true)
             ->orderBy('numero')->get()->keyBy('id_module');
 
         $this->sessions = SessionModule::withoutGlobalScopes()
-            ->where('id_classe', $classe->id_classe)->orderBy('numero')->get()
+            ->where('id_classe', $classe->id_classe)
+            ->when($arreteesSeulement, fn ($q) => $q->whereNotNull('arretee_le'))
+            ->orderBy('numero')->get()
             ->groupBy('id_module');
 
-        $numeros = SessionModule::withoutGlobalScopes()->where('id_classe', $classe->id_classe)
-            ->pluck('numero', 'id_session_module')->all();
-        $modulesDesSessions = SessionModule::withoutGlobalScopes()->where('id_classe', $classe->id_classe)
-            ->pluck('id_module', 'id_session_module')->all();
+        $numeros = $this->sessions->flatten()->pluck('numero', 'id_session_module')->all();
+        $modulesDesSessions = $this->sessions->flatten()->pluck('id_module', 'id_session_module')->all();
 
         if ($numeros) {
             NoteModule::withoutGlobalScopes()->whereIn('id_session_module', array_keys($numeros))

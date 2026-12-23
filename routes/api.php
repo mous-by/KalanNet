@@ -159,6 +159,8 @@ Route::prefix('v1')->group(function () {
         Route::delete('/bulletins/classes/{idClasse}/publish', [BulletinController::class, 'unpublishClassBulletins']);
         Route::post('/bulletins/classes/{idClasse}/pdf', [WebBulletinController::class, 'downloadClassBulletins']);
         Route::get('/bulletins/{id}/telecharger', [WebBulletinController::class, 'downloadBulletin']);
+        Route::get('/parent/modulaire/{eleve}/releve/{type}', [\App\Http\Controllers\ParentModulaireController::class, 'releve'])
+            ->whereNumber('eleve')->whereIn('type', ['notes', 'competences']);
 
         Route::get('/programmes', [ProgrammeController::class, 'index']);
         Route::get('/programmes/create', [ProgrammeController::class, 'create']);

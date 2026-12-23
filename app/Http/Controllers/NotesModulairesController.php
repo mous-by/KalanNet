@@ -262,6 +262,14 @@ class NotesModulairesController extends Controller
         if ($manquants) {
             $message .= ' '.count($manquants).' apprenant(s) sans note ont été notés absents (0).';
         }
+        // Les parents voient le résultat dès l'arrêt ; un échec de l'avis n'annule pas l'arrêt.
+        try {
+            if ($avises = \App\Support\Modulaire\EspaceParent::notifierArret($session->fresh())) {
+                $message .= " {$avises} parent(s) avisé(s) dans l'application.";
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return redirect()->route('modulaire.saisie', [$classe->id_classe, $module->id_module, 'session' => $session->numero])->with('success', $message);
     }

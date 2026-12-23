@@ -287,6 +287,55 @@
             </div>
         </div>
 
+        @if(($modulaire ?? collect())->isNotEmpty())
+            <div class="card theme-card shadow-sm mb-4" id="modulaire-parent">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-1">Formation modulaire</h5>
+                    <p class="small text-muted mb-3">Résultats des sessions arrêtées. Un module est validé à partir de son seuil ; sinon l'apprenant repasse une session.</p>
+                    @foreach($modulaire as $m)
+                        <div class="border rounded p-3 mb-3">
+                            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+                                <div>
+                                    <div class="fw-bold">{{ $m['nom'] }}</div>
+                                    <div class="small text-muted">{{ $m['classe'] }}</div>
+                                </div>
+                                <div class="d-flex gap-2 flex-wrap">
+                                    <span class="badge bg-success">{{ $m['valides'] }} validé(s)</span>
+                                    @if($m['en_session'])<span class="badge bg-warning text-dark">{{ $m['en_session'] }} en session</span>@endif
+                                    <span class="badge bg-secondary">{{ $m['evalues'] }}/{{ $m['modules_prevus'] }} évalué(s)</span>
+                                </div>
+                            </div>
+                            @if($m['modules']->isEmpty())
+                                <div class="text-muted small">Aucun module évalué pour le moment.</div>
+                            @else
+                                <div class="small mb-2">
+                                    Moyenne : <strong>{{ $m['moyenne'] === null ? '—' : number_format($m['moyenne'], 2, ',', ' ').'/100' }}</strong>
+                                    @if($m['mention']) · Mention : <strong>{{ $m['mention'] }}</strong>@endif
+                                </div>
+                                <div class="table-responsive">
+                                    <table class="table table-sm align-middle mb-2">
+                                        <thead><tr><th style="width:3rem">N°</th><th>Module</th><th class="text-center">Note</th><th>Résultat</th></tr></thead>
+                                        <tbody>
+                                            @foreach($m['modules'] as $l)
+                                                <tr>
+                                                    <td>{{ $l['numero'] }}</td>
+                                                    <td>{{ $l['intitule'] }}</td>
+                                                    <td class="text-center">{{ $l['note'] === null ? '—' : rtrim(rtrim(number_format($l['note'], 2, ',', ''), '0'), ',') }}</td>
+                                                    <td><span class="badge {{ $l['observation'] === 'valide' ? 'bg-success' : ($l['observation'] === 'session' ? 'bg-warning text-dark' : 'bg-light text-dark') }}">{{ $l['libelle'] }}</span>@if($l['sessions'] > 1) <span class="small text-muted">({{ $l['sessions'] }} sessions)</span>@endif</td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <a href="{{ $m['releve_notes'] }}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-earmark-pdf me-1"></i>Relevé de notes</a>
+                                <a href="{{ $m['releve_competences'] }}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-earmark-pdf me-1"></i>Relevé de compétences</a>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
         <div class="card theme-card shadow-sm mb-4">
             <div class="card-body p-4">
                 <h5 class="fw-bold mb-3">Bulletins publiés</h5>

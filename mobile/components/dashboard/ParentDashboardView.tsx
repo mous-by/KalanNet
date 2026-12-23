@@ -5,6 +5,8 @@ import { useAuth } from '@/context/AuthContext';
 import { formatMontant } from '@/lib/currency';
 import { SURFACE } from '@/lib/themes';
 
+import ModulaireParentSection, { type EnfantModulaire } from './ModulaireParentSection';
+
 interface Classe {
   id_classe: number;
   nom_classe: string;
@@ -54,6 +56,8 @@ export interface ParentDashboardData {
   financialRows: FinancialRow[];
   annonces: Annonce[];
   publishedBulletins: PublishedBulletin[];
+  /** Enfants en formation modulaire (absent sur un serveur plus ancien). */
+  modulaire?: EnfantModulaire[];
   totalExpected: number;
   totalPaid: number;
   totalRemaining: number;
@@ -135,6 +139,8 @@ export default function ParentDashboardView({ data }: { data: ParentDashboardDat
           </View>
         ))
       )}
+
+      {data.modulaire && data.modulaire.length > 0 ? <ModulaireParentSection enfants={data.modulaire} /> : null}
 
       {data.publishedBulletins.length > 0 ? (
         <View style={styles.bulletinBanner}>
