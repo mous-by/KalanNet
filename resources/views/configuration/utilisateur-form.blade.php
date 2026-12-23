@@ -77,6 +77,10 @@
 
                             <div class="col-md-4 js-field js-enseignant d-none">
                                 <label class="form-label">{{ __('configuration.uf_enseignant_label') }} <span class="text-danger">*</span></label>
+                                @unless($isEdit)
+                                    <input type="search" class="form-control form-control-sm mb-2 js-recherche-personne" data-type="enseignant" data-cible="id_enseignant"
+                                           placeholder="Rechercher : 2 lettres du nom ou début du téléphone" autocomplete="off">
+                                @endunless
                                 <select name="id_enseignant" id="id_enseignant" class="form-select" @disabled($isEdit)>
                                     <option value="">{{ __('configuration.uf_choisir_enseignant') }}</option>
                                     @foreach($enseignants as $enseignant)
@@ -89,6 +93,10 @@
 
                             <div class="col-md-4 js-field js-parent d-none">
                                 <label class="form-label">{{ __('configuration.ut_tab_parents') }} <span class="text-danger">*</span></label>
+                                @unless($isEdit)
+                                    <input type="search" class="form-control form-control-sm mb-2 js-recherche-personne" data-type="parent" data-cible="id_parent"
+                                           placeholder="Rechercher : 2 lettres du nom ou début du téléphone" autocomplete="off">
+                                @endunless
                                 <select name="id_parent" id="id_parent" class="form-select" @disabled($isEdit)>
                                     <option value="">{{ __('configuration.uf_choisir_parent') }}</option>
                                     @foreach($parents as $parent)
@@ -251,6 +259,39 @@
             radios.forEach((radio) => radio.addEventListener('change', setVisibility));
             schoolSelect?.addEventListener('change', syncManagedOrders);
             droitSelect?.addEventListener('change', syncManagedOrders);
+            // Recherche à la frappe : la liste ne contient que les 20 fiches trouvées.
+            const urlRecherche = @json(route('configuration.utilisateurs.recherche-personnes'));
+            document.querySelectorAll('.js-recherche-personne').forEach(function (champ) {
+                const select = document.getElementById(champ.dataset.cible);
+                const premiere = select.options[0].cloneNode(true);
+                let minuteur = null;
+                let derniere = 0;
+                champ.addEventListener('input', function () {
+                    clearTimeout(minuteur);
+                    const q = champ.value.trim();
+                    if (q.length < 2) return;
+                    minuteur = setTimeout(function () {
+                        const numero = ++derniere;
+                        const params = new URLSearchParams({ type: champ.dataset.type, q: q });
+                        if (schoolSelect && schoolSelect.value) params.set('idEcole', schoolSelect.value);
+                        fetch(urlRecherche + '?' + params, { headers: { 'Accept': 'application/json' } })
+                            .then(function (r) { return r.ok ? r.json() : []; })
+                            .then(function (liste) {
+                                if (numero !== derniere) return; // une frappe plus récente est partie
+                                select.replaceChildren(premiere.cloneNode(true));
+                                select.options[0].textContent = liste.length ? (liste.length + ' fiche(s) trouvée(s) : choisissez') : 'Aucune fiche trouvée';
+                                liste.forEach(function (p) {
+                                    const o = new Option(p.nom + (p.ecole ? ' — ' + p.ecole : '') + (p.contact ? ' (' + p.contact + ')' : ''), p.id);
+                                    o.dataset.email = p.email || '';
+                                    o.dataset.contact = p.contact || '';
+                                    select.add(o);
+                                });
+                                if (liste.length === 1) { select.selectedIndex = 1; select.dispatchEvent(new Event('change')); }
+                            });
+                    }, 300);
+                });
+            });
+
             fillFromSelect('id_enseignant');
             fillFromSelect('id_parent');
             setVisibility();
