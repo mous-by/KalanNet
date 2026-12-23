@@ -273,7 +273,7 @@ class FormationModulaireController extends Controller
 
         $bilan = Referentiels::charger('ifp_segou', $data['codes'], $ecole->idEcole, $data['id_cycle'] ?? null);
 
-        return back()->with('success', "Référentiel de l'IFP de Ségou chargé : {$bilan['filieres']} filière(s) créée(s), {$bilan['modules']} module(s) ajouté(s). Vérifiez les rubriques et les années prévues de chaque filière.");
+        return back()->with('success', "Référentiel chargé : {$bilan['filieres']} filière(s) créée(s), {$bilan['modules']} module(s) ajouté(s). Vérifiez les rubriques et les années prévues de chaque filière.");
     }
 
     /* ---------------- Cohortes (classes modulaires) ---------------- */

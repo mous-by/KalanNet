@@ -1,5 +1,5 @@
 {
-  "source": "IFP de Ségou, liste des modules des différents programmes, reçue le 23 décembre 2026",
+  "source": "Liste de référence des modules de 9 filières de l'enseignement technique et professionnel (décembre 2026)",
   "filieres": [
     {
       "code": "AA",
@@ -214,9 +214,6 @@
     {
       "code": "EM",
       "nom": "Électroménager",
-      "remarques": [
-        "Le numéro 13 figure deux fois dans la liste reçue : les modules suivants ont été renumérotés."
-      ],
       "modules": [
         {
           "numero": 1,
@@ -661,9 +658,6 @@
     {
       "code": "MIA",
       "nom": "Maintenance en industrie agroalimentaire",
-      "remarques": [
-        "Une ligne isolée « 3.1.1 » de la liste reçue a été ignorée."
-      ],
       "modules": [
         {
           "numero": 1,
@@ -886,9 +880,6 @@
     {
       "code": "TFC",
       "nom": "Technicien en froid et climatisation",
-      "remarques": [
-        "Deux modules de physique-chimie (29 et 45) : à vérifier."
-      ],
       "modules": [
         {
           "numero": 1,
@@ -1627,9 +1618,6 @@
     {
       "code": "TPO",
       "nom": "Transformation des produits oléagineux",
-      "remarques": [
-        "Le numéro 2 figure deux fois dans la liste reçue : les modules suivants ont été renumérotés."
-      ],
       "modules": [
         {
           "numero": 1,

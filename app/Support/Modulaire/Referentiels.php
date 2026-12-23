@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  */
 class Referentiels
 {
-    public const DISPONIBLES = ['ifp_segou' => 'IFP de Ségou'];
+    public const DISPONIBLES = ['ifp_segou' => 'Référentiel de 9 filières de l\'ETP'];
 
     public static function lire(string $cle): array
     {
@@ -21,10 +21,6 @@ class Referentiels
         }
 
         $donnees = json_decode(file_get_contents(resource_path("data/referentiels/{$cle}.json")), true, flags: JSON_THROW_ON_ERROR);
-        foreach ($donnees['filieres'] as &$filiere) {
-            $filiere['anomalies'] = array_merge(self::anomalies($filiere['modules']), $filiere['remarques'] ?? []);
-        }
-
         return $donnees;
     }
 

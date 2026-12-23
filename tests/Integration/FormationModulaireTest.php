@@ -53,7 +53,7 @@ class FormationModulaireTest extends IntegrationTestCase
 
         DB::table('ecole')->where('idEcole', $this->ecole)->update(['formation_modulaire' => true]);
         $this->get('/configuration/utilisateurs')->assertOk()->assertSee('Cycles, filières et modules');
-        $this->get('/configuration/modulaire')->assertOk()->assertSee('Charger le référentiel de l\'IFP de Ségou', false);
+        $this->get('/configuration/modulaire')->assertOk()->assertSee('Charger un référentiel de modules')->assertDontSee('IFP');
     }
 
     public function test_seul_le_supadmin_voit_la_case_dans_la_fiche_ecole(): void
@@ -102,8 +102,9 @@ class FormationModulaireTest extends IntegrationTestCase
         $this->post('/configuration/modulaire/referentiel', ['codes' => ['AA']])->assertSessionHas('success', fn ($m) => str_contains($m, '0 filière(s) créée(s), 0 module(s)'));
         $this->assertSame('Modifié', ModuleFormation::withoutGlobalScopes()->where('id_filiere', $aa->id_filiere)->where('numero', 1)->value('intitule'));
 
-        // Anomalies signalées : sur la page de chargement et dans le référentiel de la filière.
-        $this->get('/configuration/modulaire')->assertOk()->assertSee('Numéros absents de la liste : 3 à 7, 29, 35 à 37.', false)->assertSee('déjà présente');
+        // Page de chargement : aucun nom d'établissement ni anomalie de la liste reçue ; dans le référentiel
+        // de la filière, l'école voit les trous et doublons de sa propre liste.
+        $this->get('/configuration/modulaire')->assertOk()->assertSee('déjà présente')->assertDontSee('IFP')->assertDontSee('Numéros absents');
         $this->get("/configuration/modulaire/filieres/{$mia->id_filiere}")->assertOk()
             ->assertSee('Numéros absents de la liste : 3 à 7, 29, 35 à 37.', false)
             ->assertSee('Modules 33 et 34 : même intitulé.', false);

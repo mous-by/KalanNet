@@ -85,7 +85,7 @@
                 </div>
                 <div class="card-body">
                     @if($filieres->isEmpty())
-                        <p class="text-muted text-center py-3 mb-0">Aucune filière. Ajoutez-en une, ou chargez celles de l'IFP de Ségou ci-dessous.</p>
+                        <p class="text-muted text-center py-3 mb-0">Aucune filière. Ajoutez-en une, ou chargez un référentiel ci-dessous.</p>
                     @else
                         <div class="table-responsive">
                             <table class="table table-bordered align-middle mb-0">
@@ -155,15 +155,15 @@
                 </div>
             </div>
 
-            {{-- Référentiel de l'IFP de Ségou --}}
+            {{-- Chargement d'un référentiel de modules --}}
             @if($peutParametrer)
                 <div class="card theme-card shadow-sm">
                     <div class="card-header theme-header">
-                        <h5 class="mb-0 fw-bold"><i class="bi bi-cloud-download me-2"></i>Charger le référentiel de l'IFP de Ségou</h5>
+                        <h5 class="mb-0 fw-bold"><i class="bi bi-cloud-download me-2"></i>Charger un référentiel de modules</h5>
                     </div>
                     <form method="POST" action="{{ route('configuration.modulaire.referentiel') }}" class="card-body">
                         @csrf
-                        <p class="text-muted small">{{ $referentiel['source'] }}. Les modules sont chargés tels qu'ils ont été reçus ; les anomalies de la liste sont signalées pour que vous les corrigiez dans le référentiel de la filière. Une filière déjà présente garde ses modules : seuls les numéros manquants sont ajoutés.</p>
+                        <p class="text-muted small">Cochez les filières à créer avec leur liste de modules. Vous pourrez ensuite modifier chaque module (intitulé, rubrique, année prévue, seuil), en ajouter ou en supprimer. Une filière déjà présente garde ses modules : seuls les numéros manquants sont ajoutés.</p>
                         <div class="row g-2 mb-3">
                             @foreach($referentiel['filieres'] as $f)
                                 @php $present = in_array($f['code'], $codesPresents, true); @endphp
@@ -177,9 +177,6 @@
                                                 @if($present)<span class="badge bg-success-subtle text-success ms-1">déjà présente</span>@endif
                                             </label>
                                         </div>
-                                        @foreach($f['anomalies'] as $anomalie)
-                                            <div class="small text-warning-emphasis ms-4"><i class="bi bi-exclamation-triangle me-1"></i>{{ $anomalie }}</div>
-                                        @endforeach
                                     </div>
                                 </div>
                             @endforeach
