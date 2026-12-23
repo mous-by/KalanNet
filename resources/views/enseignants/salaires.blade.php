@@ -78,7 +78,7 @@
                     <label class="form-label small fw-bold text-muted text-uppercase">Mois</label>
                     <select name="mois" class="form-select">
                         @foreach($months as $value => $label)
-                            <option value="{{ $value }}" @selected($filters['mois'] === $value)>{{ $label }}</option>
+                            <option value="{{ $value }}" @selected($filters['mois'] === str_pad((string) $value, 2, '0', STR_PAD_LEFT))>{{ $label }}</option>
                         @endforeach
                     </select>
                 </div>
