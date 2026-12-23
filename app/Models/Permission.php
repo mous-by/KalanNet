@@ -116,6 +116,9 @@ class Permission extends Model
             'permissions' => [
                 'modulaire_apercu' => 'Voir la formation modulaire',
                 'modulaire_parametrage' => 'Paramétrer cycles, filières et modules',
+                'modulaire_notes_saisie' => 'Saisir les notes des modules',
+                'modulaire_notes_arreter' => 'Arrêter les résultats d\'une session',
+                'modulaire_notes_modifier_arretees' => 'Modifier une note après l\'arrêt (avec motif, tracé)',
             ],
         ],
         'evaluations' => [

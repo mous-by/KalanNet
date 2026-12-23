@@ -17,7 +17,13 @@ class Acces
             return null;
         }
 
-        $ecole = Ecole::withoutGlobalScopes()->whereKey($idEcole)->first();
+        // Une seule lecture par requête (menu latéral, menu de configuration, contrôleur).
+        $cle = 'modulaire_ecole_'.$idEcole;
+        $ecole = request()->attributes->get($cle);
+        if ($ecole === null) {
+            $ecole = Ecole::withoutGlobalScopes()->whereKey($idEcole)->first() ?: false;
+            request()->attributes->set($cle, $ecole);
+        }
 
         return $ecole && $ecole->formation_modulaire ? $ecole : null;
     }
@@ -37,5 +43,34 @@ class Acces
 
         return $user && self::ecoleCourante($user)
             && (in_array($user->droit, ['SupAdmin', 'Admin'], true) || $user->userHasPermission('modulaire_parametrage'));
+    }
+
+    /** Notes : voir les résultats (aperçu, saisie ou arrêt). */
+    public static function peutVoirNotes(?User $user = null): bool
+    {
+        return self::a($user, ['modulaire_apercu', 'modulaire_notes_saisie', 'modulaire_notes_arreter', 'modulaire_notes_modifier_arretees']);
+    }
+
+    public static function peutSaisirNotes(?User $user = null): bool
+    {
+        return self::a($user, ['modulaire_notes_saisie']);
+    }
+
+    public static function peutArreter(?User $user = null): bool
+    {
+        return self::a($user, ['modulaire_notes_arreter']);
+    }
+
+    public static function peutModifierArretees(?User $user = null): bool
+    {
+        return self::a($user, ['modulaire_notes_modifier_arretees']);
+    }
+
+    private static function a(?User $user, array $permissions): bool
+    {
+        $user ??= auth()->user();
+
+        return $user && self::ecoleCourante($user)
+            && (in_array($user->droit, ['SupAdmin', 'Admin'], true) || $user->userHasAnyPermission($permissions));
     }
 }

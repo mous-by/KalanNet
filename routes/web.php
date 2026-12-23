@@ -15,6 +15,7 @@ use App\Http\Controllers\DomaineController;
 use App\Http\Controllers\MatiereController;
 use App\Http\Controllers\FiliereController;
 use App\Http\Controllers\FormationModulaireController;
+use App\Http\Controllers\NotesModulairesController;
 use App\Http\Controllers\InscriptionController;
 use App\Http\Controllers\PresenceController;
 use App\Http\Controllers\ThemeController;
@@ -171,6 +172,16 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/appels-epreuves', [AppelEpreuveController::class, 'index'])->name('appels-epreuves.index');
     Route::get('/appels-epreuves/create', [AppelEpreuveController::class, 'create'])->name('appels-epreuves.create');
     Route::post('/appels-epreuves', [AppelEpreuveController::class, 'store'])->name('appels-epreuves.store');
+    // Formation modulaire : notes par module et par session
+    Route::prefix('/modulaire/classes')->name('modulaire.')->controller(NotesModulairesController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{id}', 'classe')->whereNumber('id')->name('classe');
+        Route::get('/{id}/modules/{module}', 'saisie')->whereNumber(['id', 'module'])->name('saisie');
+        Route::post('/{id}/modules/{module}/notes', 'enregistrer')->whereNumber(['id', 'module'])->name('notes');
+        Route::post('/{id}/modules/{module}/arreter', 'arreter')->whereNumber(['id', 'module'])->name('arreter');
+        Route::post('/{id}/modules/{module}/session-suivante', 'sessionSuivante')->whereNumber(['id', 'module'])->name('session-suivante');
+    });
+
     Route::match(['get', 'post'], '/evaluations', [EvaluationController::class, 'index'])->name('evaluations.index');
     Route::get('/evaluations/create', [EvaluationController::class, 'create'])->name('evaluations.create');
     Route::post('/evaluations/store', [EvaluationController::class, 'store'])->name('evaluations.store');

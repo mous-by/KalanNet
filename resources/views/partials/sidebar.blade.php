@@ -313,6 +313,15 @@
         </li>
         @endif
 
+        @if(session('idEcole') && \App\Support\Modulaire\Acces::peutVoirNotes($user))
+        <li>
+            <a href="{{ route('modulaire.index') }}">
+                <div class="parent-icon"><i class="bi bi-mortarboard-fill"></i></div>
+                <div class="menu-title">Formation modulaire</div>
+            </a>
+        </li>
+        @endif
+
         <li class="menu-label">{{ __('messages.menu.management') }}</li>
 
         {{-- Rapport succinct de rentrée : écoles du préscolaire et du fondamental. --}}
