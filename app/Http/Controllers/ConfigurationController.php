@@ -469,7 +469,7 @@ class ConfigurationController extends Controller
                 'ecole' => $sansEcole, 'academie', 'cap',
                 'enseignant' => $sansEcole, 'enseignant.ecole' => $sansEcole,
                 'parent' => $sansEcole, 'parent.ecole' => $sansEcole,
-            ])->withCount('permissions'),
+            ])->select('utilisateurs.*')->addSelect(['permissions_count' => self::nombrePermissions()]),
             $user,
             $idEcole
         )
@@ -1161,10 +1161,20 @@ class ConfigurationController extends Controller
         return $query->where('idEcole', $idEcole ?: $user->idEcole);
     }
 
+    /**
+     * Nombre de permissions d'un compte, compté sur user_permission seule : la jointure avec
+     * permissions qu'ajoute withCount('permissions') faisait une lecture par ligne (1 s pour 1 250 comptes).
+     * Même résultat : la clé étrangère garantit que chaque permission_id existe.
+     */
+    protected static function nombrePermissions()
+    {
+        return DB::table('user_permission')->selectRaw('count(*)')->whereColumn('user_permission.user_id', 'utilisateurs.idUtilisateur');
+    }
+
     protected function permissionAssignableUsers(User $user, ?int $idEcole, ?int $schoolFilter = null)
     {
         $query = $this->userScope(
-            User::with(['ecole', 'academie', 'cap'])->withCount('permissions'),
+            User::with(['ecole', 'academie', 'cap'])->select('utilisateurs.*')->addSelect(['permissions_count' => self::nombrePermissions()]),
             $user,
             $idEcole
         );
