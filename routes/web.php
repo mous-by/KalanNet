@@ -401,6 +401,7 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/configuration/annees/{id}', [ConfigurationController::class, 'destroyAnnee'])->name('configuration.annees.destroy');
     Route::get('/configuration/utilisateurs', [ConfigurationController::class, 'utilisateurs'])->name('configuration.utilisateurs');
     Route::get('/configuration/utilisateurs/create', [ConfigurationController::class, 'createUtilisateur'])->name('configuration.utilisateurs.create');
+    Route::get('/configuration/utilisateurs/recherche-personnes', [ConfigurationController::class, 'rechercherPersonnes'])->name('configuration.utilisateurs.recherche-personnes');
     Route::post('/configuration/utilisateurs', [ConfigurationController::class, 'storeUtilisateur'])->name('configuration.utilisateurs.store');
     Route::get('/configuration/utilisateurs/permissions/assigner', [ConfigurationController::class, 'assignUserPermissions'])->name('configuration.utilisateurs.permissions.assigner');
     Route::get('/configuration/utilisateurs/{id}/edit', [ConfigurationController::class, 'editUtilisateur'])->name('configuration.utilisateurs.edit');

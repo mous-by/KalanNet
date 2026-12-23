@@ -505,8 +505,9 @@ class ConfigurationController extends Controller
 
         return view('configuration.utilisateur-form', [
             'ecoles' => $this->ecoleScope(Ecole::query(), $authUser, $idEcole)->orderBy('nomEcole')->get(),
-            'enseignants' => $this->enseignantsScope(Enseignant::query(), $authUser, $idEcole)->orderBy('nom_prenom_enseignant')->get(),
-            'parents' => $this->parentsScope(ParentModel::query(), $authUser, $idEcole)->orderBy('nom_prenom_parent')->get(),
+            // Recherche à la frappe (rechercherPersonnes) : seule la fiche déjà choisie est chargée.
+            'enseignants' => $this->personnesChoisies('enseignant', old('id_enseignant'), $authUser, $idEcole),
+            'parents' => $this->personnesChoisies('parent', old('id_parent'), $authUser, $idEcole),
             'academies' => Academie::orderBy('nom_academie')->get(),
             'caps' => Cap::with('academie')->orderBy('nom_cap')->get(),
             'complexeOrders' => ExamenNational::ordresLabels($idEcole),
@@ -649,8 +650,8 @@ class ConfigurationController extends Controller
             'utilisateur' => $utilisateur,
             'selectedType' => $this->userFormType($utilisateur),
             'ecoles' => $this->ecoleScope(Ecole::query(), $authUser, $idEcole)->orderBy('nomEcole')->get(),
-            'enseignants' => $this->enseignantsScope(Enseignant::query(), $authUser, $idEcole)->orderBy('nom_prenom_enseignant')->get(),
-            'parents' => $this->parentsScope(ParentModel::query(), $authUser, $idEcole)->orderBy('nom_prenom_parent')->get(),
+            'enseignants' => $this->personnesChoisies('enseignant', old('id_enseignant', $utilisateur->id_enseignant), $authUser, $idEcole),
+            'parents' => $this->personnesChoisies('parent', old('id_parent', $utilisateur->id_parent), $authUser, $idEcole),
             'academies' => Academie::orderBy('nom_academie')->get(),
             'caps' => Cap::with('academie')->orderBy('nom_cap')->get(),
             'complexeOrders' => ExamenNational::ordresLabels($idEcole),
@@ -1119,6 +1120,58 @@ class ConfigurationController extends Controller
         }
 
         return $query;
+    }
+
+    /**
+     * Fiches enseignant ou parent à lier à un compte, cherchées à la frappe (nom ou téléphone), 20 au plus.
+     * Le formulaire chargeait toutes les fiches (742 000 parents pour le SupAdmin : mémoire épuisée).
+     */
+    public function rechercherPersonnes(Request $request)
+    {
+        $authUser = Auth::user();
+        if (!in_array($authUser->droit, ['SupAdmin', 'Admin'], true) && !$authUser->userHasAnyPermission(['utilisateurs_creation', 'utilisateurs_modification'])) {
+            abort(403);
+        }
+        $data = $request->validate([
+            'type' => 'required|in:enseignant,parent',
+            'q' => 'required|string|min:2|max:100',
+            'idEcole' => 'nullable|integer',
+        ]);
+        $q = trim($data['q']);
+        $parent = $data['type'] === 'parent';
+        [$nom, $tel, $email, $colEcole, $id] = $parent
+            ? ['nom_prenom_parent', 'telephone_parent', 'email_parent', 'idEcole', 'id_parent']
+            : ['nom_prenom_enseignant', 'telephone_enseignant', 'email_enseignant', 'id_ecole', 'id_enseignant'];
+        $requete = $parent
+            ? $this->parentsScope(ParentModel::query(), $authUser, session('idEcole'))
+            : $this->enseignantsScope(Enseignant::query(), $authUser, session('idEcole'))->where('is_deleted', 0);
+
+        $resultats = $requete
+            ->when($authUser->droit === 'SupAdmin' && !empty($data['idEcole']), fn ($r) => $r->where($colEcole, $data['idEcole']))
+            ->where(fn ($r) => $r->where($nom, 'like', '%'.addcslashes($q, '%_\\').'%')->orWhere($tel, 'like', addcslashes($q, '%_\\').'%'))
+            ->orderBy($nom)->limit(20)
+            ->get([$id, $nom, $tel, $email, $colEcole]);
+        $ecoles = Ecole::withoutGlobalScopes()->whereIn('idEcole', $resultats->pluck($colEcole)->unique())->pluck('nomEcole', 'idEcole');
+
+        return response()->json($resultats->map(fn ($p) => [
+            'id' => $p->{$id},
+            'nom' => mb_strtoupper((string) $p->{$nom}),
+            'email' => $p->{$email},
+            'contact' => $p->{$tel},
+            'ecole' => $authUser->droit === 'SupAdmin' ? ($ecoles[$p->{$colEcole}] ?? null) : null,
+        ])->values());
+    }
+
+    /** La fiche déjà choisie (formulaire renvoyé ou compte modifié), pour la garder sélectionnée. */
+    protected function personnesChoisies(string $type, $id, User $user, ?int $idEcole)
+    {
+        if (!$id) {
+            return collect();
+        }
+
+        return $type === 'parent'
+            ? $this->parentsScope(ParentModel::query(), $user, $idEcole)->whereKey($id)->get()
+            : $this->enseignantsScope(Enseignant::query(), $user, $idEcole)->whereKey($id)->get();
     }
 
     protected function enseignantsScope($query, User $user, ?int $idEcole)
