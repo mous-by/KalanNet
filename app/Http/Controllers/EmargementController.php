@@ -34,7 +34,7 @@ class EmargementController extends Controller
         $this->authorizePermission('emargement_faire');
 
         $query = $this->scopeForUser(
-            Emargement::with(['enseignant', 'classe', 'matiere', 'trimestre', 'anneeScolaire', 'lecon']),
+            Emargement::with(['enseignant', 'classe', 'matiere', 'module', 'trimestre', 'anneeScolaire', 'lecon']),
             $user,
             $idEcole
         );
@@ -162,12 +162,13 @@ class EmargementController extends Controller
         $data = $request->validate([
             'id_enseignant' => 'required|integer|exists:enseignants,id_enseignant',
             'id_classe' => 'required|integer|exists:classe,id_classe',
-            'id_matiere' => 'required|integer|exists:matiere,id_matiere',
+            // Matière (id) ou module d'une cohorte (« M{id} », voir Cours).
+            'id_matiere' => ['required', 'regex:/^M?\d{1,10}$/'],
             'chapitre' => 'nullable|string|max:255',
             'id_lecon' => 'nullable|integer|exists:programme_lecons,id_lecon',
             'new_lecon_titre' => 'nullable|string|max:255',
             'nombre_heure' => 'required|numeric|min:0.1667|max:24',
-            'id_trimestre' => 'required|integer|exists:trimestre,id_trimestre',
+            'id_trimestre' => 'nullable|integer|exists:trimestre,id_trimestre',
             'id_anneeScolaire' => 'required|integer|exists:anneescolaire,id_anneeScolaire',
             'date_emargement' => 'required|date',
         ]);
@@ -177,19 +178,47 @@ class EmargementController extends Controller
             $data['id_enseignant'] = $user->id_enseignant;
         }
 
-        $assigned = LigneClasse::query()
-            ->where('id_enseignants', $data['id_enseignant'])
-            ->where('id_classe', $data['id_classe'])
-            ->where('id_matiere', $data['id_matiere'])
-            ->exists();
+        // La classe doit être une classe de l'école (portée de l'école) ; un id d'une autre école est refusé.
+        $classe = Classe::find((int) $data['id_classe']) ?? throw ValidationException::withMessages(['id_classe' => 'Classe introuvable.']);
 
-        if (!$assigned) {
-            throw ValidationException::withMessages([
-                'id_matiere' => 'Cette matière n’est pas assignée à cet enseignant pour cette classe.',
-            ]);
+        if ($idModule = \App\Support\Modulaire\Cours::module($data['id_matiere'])) {
+            // Séance d'un module : pas de leçon du programme officiel ni de trimestre ; le contenu de la séance est noté.
+            \App\Support\Modulaire\Cours::verifier($classe, $idModule, (int) $data['id_enseignant']);
+            $contenu = trim((string) (($data['new_lecon_titre'] ?? '') ?: ($data['chapitre'] ?? '')));
+            if ($contenu === '') {
+                throw ValidationException::withMessages(['new_lecon_titre' => 'Indiquez le contenu de la séance.']);
+            }
+            $data['id_module'] = $idModule;
+            $data['id_matiere'] = null;
+            $data['id_lecon'] = null;
+            $data['chapitre'] = mb_substr($contenu, 0, 255);
+        } else {
+            if (!ctype_digit((string) $data['id_matiere']) || !Matiere::whereKey((int) $data['id_matiere'])->exists()) {
+                throw ValidationException::withMessages(['id_matiere' => 'Matière introuvable.']);
+            }
+            if ($classe->estModulaire()) {
+                throw ValidationException::withMessages(['id_matiere' => 'Cohorte modulaire : choisissez un module.']);
+            }
+            if (empty($data['id_trimestre'])) {
+                throw ValidationException::withMessages(['id_trimestre' => 'Le trimestre est obligatoire.']);
+            }
+            $data['id_matiere'] = (int) $data['id_matiere'];
+            $data['id_module'] = null;
+
+            $assigned = LigneClasse::query()
+                ->where('id_enseignants', $data['id_enseignant'])
+                ->where('id_classe', $data['id_classe'])
+                ->where('id_matiere', $data['id_matiere'])
+                ->exists();
+
+            if (!$assigned) {
+                throw ValidationException::withMessages([
+                    'id_matiere' => 'Cette matière n’est pas assignée à cet enseignant pour cette classe.',
+                ]);
+            }
+
+            $data['id_lecon'] = $this->resolveLessonId($data);
         }
-
-        $data['id_lecon'] = $this->resolveLessonId($data);
         $this->ensureWeeklyVctLimit($data, $ignoreId);
 
         unset($data['new_lecon_titre']);
@@ -328,6 +357,23 @@ class EmargementController extends Controller
             ];
         }
 
+        // Formation modulaire : les modules dont l'enseignant est le formateur, à la place des matières (valeur « M{id} »).
+        $modules = \App\Support\Modulaire\Cours::affectations(
+            $user->droit === 'enseignant' ? (int) $user->id_enseignant : null,
+            $user->droit === 'SupAdmin' ? null : $idEcole
+        );
+        foreach ($modules as $affectation) {
+            $teacherId = (int) $affectation->id_enseignant;
+            $classId = (int) $affectation->id_classe;
+            $classesByTeacher[$teacherId][$classId] = ['id' => $classId, 'label' => $affectation->classe->nom_classe];
+            $cle = \App\Support\Modulaire\Cours::cle((int) $affectation->id_module);
+            $matieresByTeacherClasse[$teacherId.'_'.$classId][$cle] = [
+                'id' => $cle,
+                'label' => \App\Support\Modulaire\Cours::libelle($affectation->module),
+                'module' => true,
+            ];
+        }
+
         // Leçons déjà émargées cette année (une leçon faite l'an dernier reste à faire).
         $completedByClasseMatiere = Emargement::query()
             ->whereIn('id_enseignant', $assignments->pluck('id_enseignants')->unique()->filter())
@@ -378,7 +424,8 @@ class EmargementController extends Controller
             'leconsByClasseMatiere' => $leconsByClasseMatiere,
             'progressByClasseMatiere' => $progressByClasseMatiere,
             'hasTimetableCourses' => $timetableCourses->isNotEmpty(),
-            'hasAssignments' => $assignments->isNotEmpty(),
+            'hasAssignments' => $assignments->isNotEmpty() || $modules->isNotEmpty(),
+            'hasModules' => $modules->isNotEmpty(),
         ];
     }
 
@@ -585,7 +632,7 @@ class EmargementController extends Controller
                 'message' => trim(($emargement->enseignant?->nom_prenom_enseignant ?? 'Un enseignant')
                     . ' a émargé'
                     . ' - ' . ($emargement->classe?->nom_classe ?? 'Classe')
-                    . ' / ' . ($emargement->matiere?->nom_matiere ?? 'Matière')),
+                    . ' / ' . ($emargement->libelle_cours ?: 'Matière')),
                 'link' => route('enseignants.emargements', ['valide' => 0], false),
                 'data' => [
                     'id_emargement' => $emargement->id_emargement,

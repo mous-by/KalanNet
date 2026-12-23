@@ -15,6 +15,7 @@ class Presence extends Model
     protected $fillable = [
         'id_enseignant',
         'id_classe',
+        'id_module',
         'date_presence',
         'nombre_heure',
         'id_trimestre',
@@ -51,5 +52,17 @@ class Presence extends Model
     public function lecons()
     {
         return $this->hasMany(LeconPresence::class, 'id_presence', 'id_presence');
+    }
+
+    /** Formation modulaire : le module d'une cohorte, à la place de la matière. */
+    public function module()
+    {
+        return $this->belongsTo(ModuleFormation::class, 'id_module', 'id_module');
+    }
+
+    /** Matière, ou module d'une cohorte. */
+    public function getLibelleCoursAttribute(): string
+    {
+        return $this->id_module ? \App\Support\Modulaire\Cours::libelle($this->module) : '';
     }
 }

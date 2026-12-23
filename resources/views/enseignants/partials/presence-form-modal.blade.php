@@ -8,6 +8,7 @@
     $isTeacher = $authUser->droit === 'enseignant';
     $selectedTeacher = old('id_enseignant', $presence->id_enseignant ?? $authUser->id_enseignant);
     $selectedClass = old('id_classe', $presence->id_classe ?? null);
+    $selectedModule = old('id_module', $presence->id_module ?? null);
     $selectedAnnee = old('id_anneeScolaire', $presence->id_anneeScolaire ?? $currentAcademicYearId);
     $durationOptions = [
         '0.1667' => '10 minutes',
@@ -34,7 +35,8 @@
             <form action="{{ $action }}" method="POST" class="presence-dynamic-form"
                   data-form-data='@json($presenceFormData)'
                   data-selected-teacher="{{ $selectedTeacher }}"
-                  data-selected-class="{{ $selectedClass }}">
+                  data-selected-class="{{ $selectedClass }}"
+                  data-selected-module="{{ $selectedModule }}">
                 @csrf
                 @if($method !== 'POST')
                     @method($method)
@@ -70,14 +72,20 @@
                                 <option value="">Sélectionner</option>
                             </select>
                         </div>
+                        <div class="col-md-6 js-module-wrapper d-none">
+                            <label class="form-label">Module</label>
+                            <select name="id_module" class="form-select js-module-select">
+                                <option value="">Sélectionner</option>
+                            </select>
+                        </div>
                         <div class="col-md-6">
                             <label class="form-label">Nombre total d'heures</label>
                             <input type="number" name="nombre_heure" class="form-control js-total-hours" min="0.1667" max="24" step="0.0001"
                                    value="{{ old('nombre_heure', $presence->nombre_heure ?? '') }}" required readonly>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-6 js-trimestre-wrapper">
                             <label class="form-label">Trimestre</label>
-                            <select name="id_trimestre" class="form-select" required>
+                            <select name="id_trimestre" class="form-select js-trimestre-select" required>
                                 <option value="">Sélectionner</option>
                                 @foreach($trimestres as $trimestre)
                                     <option value="{{ $trimestre->id_trimestre }}" @selected(old('id_trimestre', $presence->id_trimestre ?? null) == $trimestre->id_trimestre)>
@@ -165,6 +173,30 @@
                 const totalHoursInput = form.querySelector('.js-total-hours');
                 const selectedTeacher = form.dataset.selectedTeacher || '';
                 let selectedClass = form.dataset.selectedClass || '';
+                let selectedModule = form.dataset.selectedModule || '';
+                const moduleWrapper = form.querySelector('.js-module-wrapper');
+                const moduleSelect = form.querySelector('.js-module-select');
+                const trimestreWrapper = form.querySelector('.js-trimestre-wrapper');
+                const trimestreSelect = form.querySelector('.js-trimestre-select');
+
+                // Cohorte modulaire : choisir le module de la séance ; pas de trimestre.
+                function setModuleOptions() {
+                    const cohorte = (formData.cohortes || []).map(String).includes(String(classSelect.value));
+                    const modules = formData.modulesByTeacherClasse?.[`${teacherSelect.value || selectedTeacher}_${classSelect.value}`] || [];
+                    moduleWrapper.classList.toggle('d-none', !cohorte);
+                    moduleSelect.required = cohorte;
+                    trimestreWrapper.classList.toggle('d-none', cohorte);
+                    trimestreSelect.required = !cohorte;
+                    moduleSelect.innerHTML = '<option value="">Sélectionner</option>';
+                    modules.forEach((m) => {
+                        const option = document.createElement('option');
+                        option.value = m.id;
+                        option.textContent = m.label;
+                        option.selected = String(m.id) === String(selectedModule);
+                        moduleSelect.appendChild(option);
+                    });
+                    selectedModule = '';
+                }
 
                 function setClassOptions() {
                     const teacherId = teacherSelect.value || selectedTeacher;
@@ -271,6 +303,9 @@
                     teacherSelect.value = selectedTeacher;
                 }
                 setClassOptions();
+                setModuleOptions();
+                classSelect.addEventListener('change', setModuleOptions);
+                teacherSelect?.addEventListener('change', function () { setClassOptions(); setModuleOptions(); });
                 toggleRemoveButtons();
                 recalculateTotalHours();
             });

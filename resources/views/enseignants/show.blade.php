@@ -294,7 +294,7 @@
                                             <tr>
                                                 <td>{{ optional($emargement->date_emargement)->format('d/m/Y H:i') ?: 'N/A' }}</td>
                                                 <td>{{ $emargement->classe->nom_classe ?? 'N/A' }}</td>
-                                                <td>{{ $emargement->matiere->nom_matiere ?? 'N/A' }}</td>
+                                                <td>{{ $emargement->libelle_cours ?: 'N/A' }}</td>
                                                 <td>{{ $emargement->lecon->titre ?? 'N/A' }}</td>
                                                 <td>{{ \App\Support\Duree::libelle($emargement->nombre_heure) }}</td>
                                                 <td>

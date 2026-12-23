@@ -572,6 +572,19 @@
     frais.</p>
     <div class="doc-note">Le tarif est retenu le jour de l'arrêt : changer le tarif ne modifie pas les sessions
     déjà arrêtées. Une note ajoutée après l'arrêt compte une copie de plus, au tarif retenu.</div>
+
+    <h5 class="fw-bold mt-4">6. Émargement, cahier de présence et emploi du temps</h5>
+    <ul>
+        <li><strong>Émargement</strong> : pour une cohorte, la liste « Matière ou module » propose les modules dont
+        l'enseignant est le formateur. Il n'y a ni leçon du programme officiel ni trimestre : notez le
+        <strong>contenu de la séance</strong>.</li>
+        <li><strong>Cahier de présence</strong> : pour une cohorte, choisissez le <strong>module</strong> (à la place du
+        trimestre).</li>
+        <li><strong>Emploi du temps</strong> : la grille d'une cohorte propose ses modules, avec leur formateur comme
+        enseignant ; un enseignant n'y voit que ses modules. Le PDF affiche le nom des modules.</li>
+    </ul>
+    <div class="doc-note">Seul le formateur désigné d'un module (voir l'étape 2) peut émarger ou noter sa présence
+    sur ce module : désignez les formateurs avant le début des cours.</div>
     @endif
 
     <h4 id="doc-11" class="fw-bold text-uppercase mt-5 mb-3 border-bottom pb-2">{{ $numCatalogue }}. Catalogue rapide : « où trouver quoi »</h4>

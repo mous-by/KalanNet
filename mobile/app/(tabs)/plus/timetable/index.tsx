@@ -19,7 +19,7 @@ const PAUSE_SOIR_MINUTES = 60;
 
 interface Course {
   id: number;
-  id_matiere: number;
+  id_matiere: number | string;
   id_enseignant: number | null;
   heure_debut: string;
   heure_fin: string;
@@ -50,7 +50,7 @@ function ajouterMinutes(heure: string, minutes: number): string {
 
 interface SlotForm {
   jour: string;
-  id_matiere: number | null;
+  id_matiere: number | string | null;
   id_enseignant: number | null;
   heure_debut: string;
   heure_fin: string;
@@ -265,7 +265,7 @@ export default function TimetableScreen() {
               label={requiredLabel('Matière')}
               value={slot.id_matiere}
               options={matiereOptions}
-              onChange={(v) => setSlot((prev) => ({ ...prev, id_matiere: v as number }))}
+              onChange={(v) => setSlot((prev) => ({ ...prev, id_matiere: v }))}
             />
             <SelectField
               label="Enseignant (optionnel)"

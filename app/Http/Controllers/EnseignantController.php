@@ -107,7 +107,7 @@ class EnseignantController extends Controller
         );
 
         $recentEmargements = $enseignant->emargements()
-            ->with(['classe', 'matiere', 'trimestre', 'lecon'])
+            ->with(['classe', 'matiere', 'module', 'trimestre', 'lecon'])
             ->orderByDesc('date_emargement')
             ->limit(8)
             ->get();

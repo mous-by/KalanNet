@@ -20,7 +20,7 @@ class PresenceController extends WebPresenceController
         $this->authorizePermission('presence_apercu');
 
         $query = $this->scopeForUser(
-            Presence::with(['enseignant', 'classe', 'trimestre', 'anneeScolaire', 'lecons']),
+            Presence::with(['enseignant', 'classe', 'module', 'trimestre', 'anneeScolaire', 'lecons']),
             $user,
             $idEcole
         );
@@ -41,6 +41,8 @@ class PresenceController extends WebPresenceController
             'trimestres' => Trimestre::orderBy('id_trimestre')->get(),
             'annees' => AnneeScolaire::orderByDesc('id_anneeScolaire')->get(),
             'permissions' => $this->presencePermissions($user),
+            // Cohortes modulaires et modules de chaque formateur : l'application demande le module pour une cohorte.
+            'formData' => $this->presenceFormData($user, $idEcole),
         ]);
     }
 

@@ -29,6 +29,7 @@ class TimetableController extends WebTimetableController
             ->when($isTeacher, fn ($query) => $query->whereIn(
                 'id_classe',
                 LigneClasse::where('id_enseignants', $user->id_enseignant)->pluck('id_classe')
+                    ->merge(\App\Models\AffectationModule::where('id_enseignant', $user->id_enseignant)->pluck('id_classe'))
             ))
             ->when($user->droit !== 'SupAdmin', fn ($query) => $query->where('idEcole', $idEcole))
             ->orderBy('nom_classe')
@@ -43,7 +44,19 @@ class TimetableController extends WebTimetableController
         $selectedAnnee = $idAnnee ? $annees->firstWhere('id_anneeScolaire', $idAnnee) : null;
 
         $lignesClasse = collect();
-        if ($selectedClasse) {
+        if ($selectedClasse && $selectedClasse->estModulaire()) {
+            // Cohorte : ses modules, présentés comme des matières (« M{id} ») avec leur formateur, pour que
+            // l'application, même dans une ancienne version, les propose sans changement.
+            [$cours, $formateurs] = $this->coursDeLaCohorte($selectedClasse, $isTeacher ? (int) $user->id_enseignant : null);
+            $noms = \App\Models\Enseignant::whereIn('id_enseignant', array_values($formateurs))->pluck('nom_prenom_enseignant', 'id_enseignant');
+            $lignesClasse = $cours->map(fn ($c) => [
+                'id_matiere' => $c->id_matiere,
+                'id_classe' => $selectedClasse->id_classe,
+                'id_enseignants' => isset($formateurs[$c->id_matiere]) ? (int) $formateurs[$c->id_matiere] : null,
+                'matiere' => ['id_matiere' => $c->id_matiere, 'nom_matiere' => $c->nom_matiere],
+                'enseignant' => isset($formateurs[$c->id_matiere]) ? ['id_enseignant' => (int) $formateurs[$c->id_matiere], 'nom_prenom_enseignant' => $noms[$formateurs[$c->id_matiere]] ?? null] : null,
+            ])->values();
+        } elseif ($selectedClasse) {
             $lignesClasse = LigneClasse::with(['matiere', 'enseignant'])
                 ->where('id_classe', $selectedClasse->id_classe)
                 ->when($isTeacher, fn ($query) => $query->where('id_enseignants', $user->id_enseignant))
@@ -53,11 +66,12 @@ class TimetableController extends WebTimetableController
 
         $timetable = collect();
         if ($idClasse && $idAnnee) {
-            $timetable = EmploiDuTemps::with(['matiere', 'enseignant'])
+            $timetable = EmploiDuTemps::with(['matiere', 'module', 'enseignant'])
                 ->where('id_classe', $idClasse)
                 ->where('id_annee_scolaire', $idAnnee)
                 ->when($isTeacher, fn ($query) => $query->where('id_enseignant', $user->id_enseignant))
                 ->get()
+                ->each(fn ($c) => \App\Support\Modulaire\Cours::presenterCommeMatiere($c))
                 ->groupBy('jour');
         }
 
@@ -88,12 +102,12 @@ class TimetableController extends WebTimetableController
             'heure_fin' => 'required|date_format:H:i|after:heure_debut',
         ]);
 
-        $this->authorizeClasseForTimetable((int) $data['id_classe']);
-        \App\Support\MatiereClasse::verifier((int) $data['id_classe'], $data['id_matiere']);
+        $classe = $this->authorizeClasseForTimetable((int) $data['id_classe']);
+        $course = EmploiDuTemps::create($this->coursValide($classe, $data));
+        $course->load(['matiere', 'module', 'enseignant']);
+        \App\Support\Modulaire\Cours::presenterCommeMatiere($course);
 
-        $course = EmploiDuTemps::create($data);
-
-        return response()->json($course->load(['matiere', 'enseignant']), 201);
+        return response()->json($course, 201);
     }
 
     public function update(Request $request, $id)
@@ -112,11 +126,12 @@ class TimetableController extends WebTimetableController
         ]);
 
         $course = $this->authorizeCourseForTimetable((int) $id);
-        $this->authorizeClasseForTimetable((int) $data['id_classe']);
-        \App\Support\MatiereClasse::verifier((int) $data['id_classe'], $data['id_matiere']);
-        $course->update($data);
+        $classe = $this->authorizeClasseForTimetable((int) $data['id_classe']);
+        $course->update($this->coursValide($classe, $data));
+        $course = $course->fresh(['matiere', 'module', 'enseignant']);
+        \App\Support\Modulaire\Cours::presenterCommeMatiere($course);
 
-        return response()->json($course->fresh(['matiere', 'enseignant']));
+        return response()->json($course);
     }
 
     public function destroy(Request $request, $id)
@@ -144,10 +159,12 @@ class TimetableController extends WebTimetableController
             return response()->json(['message' => 'id_classe et id_annee sont requis.'], 422);
         }
 
-        $this->authorizeClasseForTimetable((int) $id_classe);
+        $classeGrille = $this->authorizeClasseForTimetable((int) $id_classe);
 
         $slots = $request->input('slots', []);
-        \App\Support\MatiereClasse::verifierGrille((int) $id_classe, (int) $id_annee, (array) $slots);
+        if ($erreur = $this->verifierCoursGrille($classeGrille, (int) $id_annee, (array) $slots)) {
+            return response()->json(['message' => $erreur], 422);
+        }
         $hourRows = [];
 
         foreach ($slots as $jour => $heuresData) {
@@ -155,6 +172,9 @@ class TimetableController extends WebTimetableController
                 $id = $data['id'] ?? null;
                 $id_matiere = $data['id_matiere'] ?? null;
                 $id_enseignant = $data['id_enseignant'] ?? null;
+                // Cohorte : « M{id} » désigne un module ; la matière reste vide.
+                $id_module = \App\Support\Modulaire\Cours::module($id_matiere);
+                $colonnesCours = $id_module ? ['id_matiere' => null, 'id_module' => $id_module] : ['id_matiere' => $id_matiere, 'id_module' => null];
                 $heure_debut = GrilleEmploiDuTemps::normaliserHeure($data['heure_debut'] ?? null);
                 $heure_fin = GrilleEmploiDuTemps::normaliserHeure($data['heure_fin'] ?? null);
 
@@ -174,18 +194,16 @@ class TimetableController extends WebTimetableController
                     if (empty($id_matiere)) {
                         $course->delete();
                     } else {
-                        $course->update([
-                            'id_matiere' => $id_matiere,
+                        $course->update($colonnesCours + [
                             'id_enseignant' => $id_enseignant ?: null,
                             'heure_debut' => $heure_debut,
                             'heure_fin' => $heure_fin,
                         ]);
                     }
                 } elseif (!empty($id_matiere)) {
-                    EmploiDuTemps::create([
+                    EmploiDuTemps::create($colonnesCours + [
                         'id_classe' => $id_classe,
                         'id_annee_scolaire' => $id_annee,
-                        'id_matiere' => $id_matiere,
                         'id_enseignant' => $id_enseignant ?: null,
                         'jour' => $jour,
                         'heure_debut' => $heure_debut,
@@ -220,7 +238,7 @@ class TimetableController extends WebTimetableController
         $selectedAnnee = AnneeScolaire::findOrFail($id_annee);
         $ecole = $idEcole ? Ecole::withoutGlobalScopes()->find($idEcole) : null;
 
-        $courses = EmploiDuTemps::with(['matiere', 'enseignant'])
+        $courses = EmploiDuTemps::with(['matiere', 'module', 'enseignant'])
             ->where('id_classe', $id_classe)
             ->where('id_annee_scolaire', $id_annee)
             ->when($user->droit === 'enseignant', fn ($query) => $query->where('id_enseignant', $user->id_enseignant))

@@ -285,7 +285,7 @@
                     <h5 class="fw-bold mb-3">Derniers émargements</h5>
                     @forelse($recentEmargements as $emargement)
                         <div class="border-bottom py-2">
-                            <div class="fw-bold">{{ $emargement->matiere->nom_matiere ?? 'Matière' }}</div>
+                            <div class="fw-bold">{{ $emargement->libelle_cours ?: 'Matière' }}</div>
                             <div class="small text-muted">
                                 {{ $emargement->classe->nom_classe ?? 'Classe' }} -
                                 {{ optional($emargement->date_emargement)->format('d/m/Y') }}

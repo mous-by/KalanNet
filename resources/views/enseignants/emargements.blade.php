@@ -165,7 +165,7 @@
                             </td>
                             <td class="fw-bold">{{ $emargement->enseignant->nom_prenom_enseignant ?? 'N/A' }}</td>
                             <td>{{ $emargement->classe->nom_classe ?? 'N/A' }}</td>
-                            <td>{{ $emargement->matiere->nom_matiere ?? 'N/A' }}</td>
+                            <td>{{ $emargement->libelle_cours ?: 'N/A' }}</td>
                             <td>
                                 <span class="fw-semibold">{{ $emargement->lecon->titre ?? 'Leçon '.$emargement->id_lecon }}</span>
                                 @if($emargement->chapitre)

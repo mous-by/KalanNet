@@ -3,7 +3,7 @@
     $isTeacher = $authUser->droit === 'enseignant';
     $selectedTeacher = old('id_enseignant', $emargement->id_enseignant ?? $authUser->id_enseignant);
     $selectedClass = old('id_classe', $emargement->id_classe ?? null);
-    $selectedMatiere = old('id_matiere', $emargement->id_matiere ?? null);
+    $selectedMatiere = old('id_matiere', !empty($emargement?->id_module) ? \App\Support\Modulaire\Cours::cle((int) $emargement->id_module) : ($emargement->id_matiere ?? null));
     $selectedLecon = old('id_lecon', $emargement->id_lecon ?? null);
     $selectedAnnee = old('id_anneeScolaire', $emargement->id_anneeScolaire ?? $currentAcademicYearId);
     $isCreate = empty($emargement);
@@ -68,7 +68,7 @@
                             </select>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Matière <span class="text-danger">*</span></label>
+                            <label class="form-label">{{ !empty($emargementFormData['hasModules']) ? 'Matière ou module' : 'Matière' }} <span class="text-danger">*</span></label>
                             <select name="id_matiere" class="form-select js-matiere-select" required>
                                 <option value="">Sélectionnez une matière</option>
                             </select>
@@ -79,7 +79,7 @@
                                    value="{{ old('nombre_heure', $emargement->nombre_heure ?? '') }}" required>
                             <small class="text-muted">À renseigner selon les heures réellement dispensées : <strong>0,5 = 30 min</strong>, 0,6667 = 40 min, 0,75 = 45 min, 1,5 = 1 h 30. Le plafond hebdomadaire VCT reste contrôlé.</small>
                         </div>
-                        <div class="col-12">
+                        <div class="col-12 js-lecon-wrapper">
                             <label class="form-label">Leçon <span class="text-danger">*</span></label>
                             <select name="id_lecon" class="form-select js-lecon-select" required>
                                 <option value="">Sélectionnez une leçon</option>
@@ -90,12 +90,12 @@
                             </div>
                         </div>
                         <div class="col-12 js-new-lecon-wrapper d-none">
-                            <label class="form-label">Leçon effectuée</label>
+                            <label class="form-label js-new-lecon-label">Leçon effectuée</label>
                             <input type="text" name="new_lecon_titre" class="form-control js-new-lecon-input" value="{{ old('new_lecon_titre') }}" placeholder="Ex: Les équations du premier degré">
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-6 js-trimestre-wrapper">
                             <label class="form-label">Trimestre <span class="text-danger">*</span></label>
-                            <select name="id_trimestre" class="form-select" required>
+                            <select name="id_trimestre" class="form-select js-trimestre-select" required>
                                 <option value="">Sélectionner</option>
                                 @foreach($trimestres as $trimestre)
                                     <option value="{{ $trimestre->id_trimestre }}" @selected(old('id_trimestre', $emargement->id_trimestre ?? null) == $trimestre->id_trimestre)>
@@ -153,6 +153,12 @@
                 const fallbackBox = form.querySelector('.js-lecon-fallback');
                 const newLeconWrapper = form.querySelector('.js-new-lecon-wrapper');
                 const newLeconInput = form.querySelector('.js-new-lecon-input');
+                const leconWrapper = form.querySelector('.js-lecon-wrapper');
+                const newLeconLabel = form.querySelector('.js-new-lecon-label');
+                const trimestreWrapper = form.querySelector('.js-trimestre-wrapper');
+                const trimestreSelect = form.querySelector('.js-trimestre-select');
+                // Module d'une cohorte (valeur « M{id} ») : ni leçon du programme officiel ni trimestre, on note le contenu de la séance.
+                const estModule = () => /^M\d+$/.test(matiereSelect.value);
                 const contractRadios = Array.from(form.querySelectorAll('.js-contract-filter'));
                 const allTeacherOptions = Array.from(teacherSelect.querySelectorAll('option[data-contrat]')).map((option) => option.cloneNode(true));
                 const selected = {
@@ -203,6 +209,21 @@
                 }
 
                 function loadLecons() {
+                    const module = estModule();
+                    leconWrapper.classList.toggle('d-none', module);
+                    trimestreWrapper.classList.toggle('d-none', module);
+                    trimestreSelect.required = !module;
+                    newLeconLabel.textContent = module ? 'Contenu de la séance' : 'Leçon effectuée';
+                    newLeconInput.placeholder = module ? 'Ex : Montage du circuit frigorifique, travaux pratiques' : 'Ex: Les équations du premier degré';
+                    if (module) {
+                        setOptions(leconSelect, [], 'Sélectionnez une leçon', '');
+                        leconSelect.required = false;
+                        newLeconWrapper.classList.remove('d-none');
+                        newLeconInput.required = true;
+                        progressionText.textContent = '';
+                        selected.lecon = '';
+                        return;
+                    }
                     const key = `${classSelect.value}_${matiereSelect.value}`;
                     const lecons = formData.leconsByClasseMatiere?.[key] || [];
                     const progress = formData.progressByClasseMatiere?.[key] || null;
@@ -232,6 +253,9 @@
                 }
 
                 function toggleNewLecon() {
+                    if (estModule()) {
+                        return;
+                    }
                     const saisie = leconSelect.options.length <= 1 || leconSelect.value === NOUVELLE_LECON;
                     newLeconWrapper.classList.toggle('d-none', !saisie);
                     newLeconInput.required = saisie;

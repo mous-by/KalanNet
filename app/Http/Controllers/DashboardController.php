@@ -230,7 +230,7 @@ class DashboardController extends Controller
             ->where('etat_dossier', 0)
             ->count();
 
-        $emargements = Emargement::with(['classe', 'matiere'])
+        $emargements = Emargement::with(['classe', 'matiere', 'module'])
             ->where('id_enseignant', $teacherId);
 
         $presences = Presence::with(['classe'])

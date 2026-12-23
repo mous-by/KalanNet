@@ -79,7 +79,7 @@
         $debutBloc = null;
         foreach ($lignesGrille as $i => $heureFusion) {
             $coursFusion = $placement[$jourFusion][$heureFusion] ?? null;
-            $cleCours = $coursFusion ? $coursFusion->id_matiere.'|'.($coursFusion->id_enseignant ?? '') : null;
+            $cleCours = $coursFusion ? $coursFusion->cours_cle.'|'.($coursFusion->id_enseignant ?? '') : null;
             $suiteDirecte = $i > 0 && (int) ($recesses[$lignesGrille[$i - 1]] ?? 0) === 0;
             if ($cleCours !== null && $cleCours === $precedent && $suiteDirecte) {
                 $fusion[$jourFusion][$debutBloc]++;
@@ -98,8 +98,8 @@
         ['#ede9fe', '#6d28d9'], ['#ffedd5', '#c2410c'], ['#ccfbf1', '#0f766e'], ['#fee2e2', '#b91c1c'],
         ['#e0e7ff', '#4338ca'], ['#f1f5f9', '#334155'], ['#ecfccb', '#4d7c0f'], ['#fae8ff', '#a21caf'],
     ];
-    $ordreMatieres = collect($placement)->flatten(1)->filter()->pluck('id_matiere')->unique()->sort()->values()->flip();
-    $couleur = fn ($cours) => $palette[((int) ($ordreMatieres[$cours->id_matiere] ?? 0)) % count($palette)];
+    $ordreMatieres = collect($placement)->flatten(1)->filter()->pluck('cours_cle')->unique()->sort()->values()->flip();
+    $couleur = fn ($cours) => $palette[((int) ($ordreMatieres[$cours->cours_cle] ?? 0)) % count($palette)];
 
     // Signataire saisi par l'école (fenêtre d'impression), sinon le Directeur ou le Proviseur selon la classe.
     $signataireParDefaut = \App\Support\PresentationBulletin::signataire($ecole ?? (object) [], $ordre);
@@ -306,7 +306,7 @@
                             @continue($etendue === 0)
                             <td class="case {{ $etendue > 1 ? 'fusion' : '' }}" @if($etendue > 1) rowspan="{{ $etendue }}" @endif>
                                 @if($cours)
-                                    @php $nomMatiere = \App\Support\ArabePdf::texte($cours->matiere->nom_matiere ?? 'Matière'); @endphp
+                                    @php $nomMatiere = \App\Support\ArabePdf::texte($cours->libelle_cours ?: 'Matière'); @endphp
                                     @if($m['cellules'] === 'couleurs')
                                         @php [$fond, $trait] = $couleur($cours); @endphp
                                         <div class="cours" style="background: {{ $fond }}; border-left-color: {{ $trait }};">

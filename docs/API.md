@@ -365,6 +365,8 @@ Sauvegarde en masse de toute la grille en une fois :
 ```
 Un créneau existant (`id` fourni) sans `id_matiere` est supprimé ; un nouveau créneau (`id` absent) avec `id_matiere` est créé.
 
+**Cohorte modulaire** : partout ci-dessus, `id_matiere` vaut `"M{id_module}"` (un module de la filière de la cohorte) ; une matière est refusée (`422`). Pour une cohorte, `lignes_classe` liste ses modules sous la même forme (`id_matiere` `"M12"`, `matiere.nom_matiere` = libellé du module, `id_enseignants`/`enseignant` = formateur) ; un enseignant n'y voit que ses modules, et ses cohortes figurent dans `classes`. Les cours d'un module ont `id_module` et une relation `matiere` au libellé du module.
+
 ### `DELETE /timetable/{id}` (auth)
 
 ### `GET /timetable/download-pdf?id_classe=5&id_annee=2` (auth, flux binaire)
@@ -419,6 +421,8 @@ Query : `id_enseignant`, `id_classe`, `id_matiere`, `valide`, `date_debut`, `dat
 ```
 `id_enseignant` est forcé à l'enseignant connecté si `droit === 'enseignant'`. Créé avec `valide = 0`, notifie les validateurs.
 
+**Cohorte modulaire** : `id_matiere` vaut `"M{id_module}"` (un module de la filière de la cohorte dont l'enseignant est le formateur) ; `id_lecon` et `id_trimestre` sont ignorés, et `new_lecon_titre` (ou `chapitre`) porte le contenu de la séance, obligatoire. Une matière est refusée (`422`) pour une cohorte. Les modules proposés sont dans `formData.matieresByTeacherClasse["{id_enseignant}_{id_classe}"]` (entrées `module: true`). Dans la liste, un émargement de module a `id_module` et sa relation `matiere` vaut `{ "id_matiere": "M12", "nom_matiere": "Module 3 – …" }`.
+
 ### `PUT /emargements/{id}` (auth)
 
 Mêmes champs. Refuse (`422`) si déjà validé.
@@ -448,6 +452,7 @@ Query : `id_enseignant`, `id_classe`, `valide`, `date_debut`, `date_fin`. Répon
   "lecons": [{ "titre": "Chapitre 1", "nombre_heure": 2, "progression": 50 }]
 }
 ```
+**Cohorte modulaire** : `id_module` est obligatoire (un module dont l'enseignant est le formateur) et `id_trimestre` est ignoré. `GET /presences` donne `formData.cohortes` (ids des cohortes) et `formData.modulesByTeacherClasse["{id_enseignant}_{id_classe}"]` (`[{ "id": 12, "label": "Module 3 – …" }]`).
 
 ### `PUT /presences/{id}` (auth) — mêmes champs, refuse si déjà validée.
 

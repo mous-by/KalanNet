@@ -46,7 +46,8 @@ class TimetableController extends Controller
 
         $classes = Classe::query()
             ->when($isTeacher, function ($query) use ($user) {
-                $query->whereIn('id_classe', LigneClasse::where('id_enseignants', $user->id_enseignant)->pluck('id_classe'));
+                $query->whereIn('id_classe', LigneClasse::where('id_enseignants', $user->id_enseignant)->pluck('id_classe')
+                    ->merge(\App\Models\AffectationModule::where('id_enseignant', $user->id_enseignant)->pluck('id_classe')));
             })
             ->when($user->droit !== 'SupAdmin', fn ($query) => $query->where('idEcole', $idEcole))
             ->orderBy('nom_classe')
@@ -88,7 +89,10 @@ class TimetableController extends Controller
         $matieresForGrid = $matieres;
         $teacherSuggestionMap = [];
 
-        if ($selectedClasse) {
+        if ($selectedClasse && $selectedClasse->estModulaire()) {
+            // Cohorte modulaire : les modules de la filière (valeur « M{id} »), formateur proposé.
+            [$matieresForGrid, $teacherSuggestionMap] = $this->coursDeLaCohorte($selectedClasse, $isTeacher ? (int) $user->id_enseignant : null);
+        } elseif ($selectedClasse) {
             $lignesClasse = LigneClasse::with(['matiere', 'enseignant'])
                 ->where('id_classe', $selectedClasse->id_classe)
                 ->when($isTeacher, fn ($query) => $query->where('id_enseignants', $user->id_enseignant))
@@ -112,7 +116,7 @@ class TimetableController extends Controller
         }
 
         if ($id_classe && $id_annee) {
-            $timetable = EmploiDuTemps::with(['matiere', 'enseignant'])
+            $timetable = EmploiDuTemps::with(['matiere', 'module', 'enseignant'])
                 ->where('id_classe', $id_classe)
                 ->where('id_annee_scolaire', $id_annee)
                 ->when($isTeacher, fn ($query) => $query->where('id_enseignant', $user->id_enseignant))
@@ -123,7 +127,7 @@ class TimetableController extends Controller
         // Also fetch all courses for inline list edit
         $coursesList = collect();
         if ($id_classe && $id_annee) {
-            $coursesList = EmploiDuTemps::with(['matiere', 'enseignant'])
+            $coursesList = EmploiDuTemps::with(['matiere', 'module', 'enseignant'])
                 ->where('id_classe', $id_classe)
                 ->where('id_annee_scolaire', $id_annee)
                 ->when($isTeacher, fn ($query) => $query->where('id_enseignant', $user->id_enseignant))
@@ -132,7 +136,7 @@ class TimetableController extends Controller
 
         // Un cours déjà placé garde sa matière dans la liste (même retirée depuis de la classe),
         // sinon l'enregistrement de la grille l'effacerait.
-        if ($selectedClasse) {
+        if ($selectedClasse && !$selectedClasse->estModulaire()) {
             $matieresForGrid = $matieresForGrid->merge($coursesList->pluck('matiere')->filter())->unique('id_matiere')->values();
         }
 
@@ -164,8 +168,8 @@ class TimetableController extends Controller
             'heure_fin' => 'required|date_format:H:i|after:heure_debut',
         ]);
 
-        $this->authorizeClasseForTimetable((int) $data['id_classe']);
-        \App\Support\MatiereClasse::verifier((int) $data['id_classe'], $data['id_matiere']);
+        $classe = $this->authorizeClasseForTimetable((int) $data['id_classe']);
+        $data = $this->coursValide($classe, $data);
 
         $course = EmploiDuTemps::create($data);
 
@@ -173,7 +177,7 @@ class TimetableController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Cours ajouté à l\'emploi du temps.',
-                'course' => $course->load(['matiere', 'enseignant'])
+                'course' => $course->load(['matiere', 'module', 'enseignant'])
             ]);
         }
 
@@ -196,15 +200,14 @@ class TimetableController extends Controller
         ]);
 
         $course = $this->authorizeCourseForTimetable((int) $id);
-        $this->authorizeClasseForTimetable((int) $data['id_classe']);
-        \App\Support\MatiereClasse::verifier((int) $data['id_classe'], $data['id_matiere']);
-        $course->update($data);
+        $classe = $this->authorizeClasseForTimetable((int) $data['id_classe']);
+        $course->update($this->coursValide($classe, $data));
 
         if ($request->ajax()) {
             return response()->json([
                 'success' => true,
                 'message' => 'Cours mis à jour.',
-                'course' => $course->load(['matiere', 'enseignant'])
+                'course' => $course->load(['matiere', 'module', 'enseignant'])
             ]);
         }
 
@@ -239,10 +242,12 @@ class TimetableController extends Controller
             return back()->with('error', 'Sélectionnez d\'abord une classe et une année scolaire.');
         }
 
-        $this->authorizeClasseForTimetable((int) $id_classe);
+        $classeGrille = $this->authorizeClasseForTimetable((int) $id_classe);
 
         $slots = $request->input('slots', []);
-        \App\Support\MatiereClasse::verifierGrille((int) $id_classe, (int) $id_annee, (array) $slots);
+        if ($erreur = $this->verifierCoursGrille($classeGrille, (int) $id_annee, (array) $slots)) {
+            return back()->with('error', $erreur);
+        }
 
         $hourRows = [];
 
@@ -251,6 +256,9 @@ class TimetableController extends Controller
                 $id = $data['id'] ?? null;
                 $id_matiere = $data['id_matiere'] ?? null;
                 $id_enseignant = $data['id_enseignant'] ?? null;
+                // Cohorte : « M{id} » désigne un module ; la matière reste vide.
+                $id_module = \App\Support\Modulaire\Cours::module($id_matiere);
+                $colonnesCours = $id_module ? ['id_matiere' => null, 'id_module' => $id_module] : ['id_matiere' => $id_matiere, 'id_module' => null];
                 $heure_debut = GrilleEmploiDuTemps::normaliserHeure($data['heure_debut'] ?? null);
                 $heure_fin = GrilleEmploiDuTemps::normaliserHeure($data['heure_fin'] ?? null);
 
@@ -275,8 +283,7 @@ class TimetableController extends Controller
                         $course->delete();
                     } else {
                         // Update existing slot
-                        $course->update([
-                            'id_matiere' => $id_matiere,
+                        $course->update($colonnesCours + [
                             'id_enseignant' => $id_enseignant ?: null,
                             'heure_debut' => $heure_debut,
                             'heure_fin' => $heure_fin,
@@ -285,10 +292,9 @@ class TimetableController extends Controller
                 } else {
                     if (!empty($id_matiere)) {
                         // Create new slot
-                        EmploiDuTemps::create([
+                        EmploiDuTemps::create($colonnesCours + [
                             'id_classe' => $id_classe,
                             'id_annee_scolaire' => $id_annee,
-                            'id_matiere' => $id_matiere,
                             'id_enseignant' => $id_enseignant ?: null,
                             'jour' => $jour,
                             'heure_debut' => $heure_debut,
@@ -346,7 +352,7 @@ class TimetableController extends Controller
         $selectedAnnee = AnneeScolaire::findOrFail($id_annee);
         $ecole = $idEcole ? Ecole::withoutGlobalScopes()->find($idEcole) : null;
 
-        $courses = EmploiDuTemps::with(['matiere', 'enseignant'])
+        $courses = EmploiDuTemps::with(['matiere', 'module', 'enseignant'])
             ->where('id_classe', $id_classe)
             ->where('id_annee_scolaire', $id_annee)
             ->when($user->droit === 'enseignant', fn ($query) => $query->where('id_enseignant', $user->id_enseignant))
@@ -396,6 +402,65 @@ class TimetableController extends Controller
         $idEcole = session('idEcole') ?: $user->idEcole;
 
         return Classe::where('idEcole', $idEcole)->findOrFail($idClasse);
+    }
+
+    /**
+     * Cours d'une cohorte modulaire pour la grille : ses modules sous la forme des matières de la grille
+     * (id « M{id} »), et le formateur de chaque module comme enseignant proposé. Un enseignant ne voit que ses modules.
+     *
+     * @return array{0: \Illuminate\Support\Collection, 1: array<string, string>}
+     */
+    protected function coursDeLaCohorte(Classe $classe, ?int $idEnseignant): array
+    {
+        $formateurs = \App\Models\AffectationModule::where('id_classe', $classe->id_classe)->pluck('id_enseignant', 'id_module');
+        $modules = \App\Models\ModuleFormation::withoutGlobalScopes()->where('id_filiere', $classe->id_filiere)->where('actif', true)
+            ->orderBy('annee_formation')->orderBy('numero')->get()
+            ->when($idEnseignant, fn ($m) => $m->filter(fn ($module) => (int) ($formateurs[$module->id_module] ?? 0) === $idEnseignant));
+        $cours = $modules->map(fn ($m) => \App\Support\Modulaire\Cours::commeMatiere((int) $m->id_module, \App\Support\Modulaire\Cours::libelle($m)))->values();
+        $suggestions = $modules->filter(fn ($m) => isset($formateurs[$m->id_module]))
+            ->mapWithKeys(fn ($m) => [\App\Support\Modulaire\Cours::cle((int) $m->id_module) => (string) $formateurs[$m->id_module]])->all();
+
+        return [$cours, $suggestions];
+    }
+
+    /**
+     * Grille complète : chaque case porte une matière de la classe, ou, pour une cohorte, un de ses modules (« M{id} »).
+     * Renvoie le message d'erreur d'une case non admise (cohorte), ou null ; une matière non admise lève une ValidationException.
+     */
+    protected function verifierCoursGrille(Classe $classe, int $idAnnee, array $slots): ?string
+    {
+        if (!$classe->estModulaire()) {
+            \App\Support\MatiereClasse::verifierGrille((int) $classe->id_classe, $idAnnee, $slots);
+
+            return null;
+        }
+        $permis = array_flip(\App\Models\ModuleFormation::withoutGlobalScopes()->where('id_filiere', $classe->id_filiere)->pluck('id_module')->map(fn ($id) => (int) $id)->all());
+        foreach ($slots as $heures) {
+            foreach ((array) $heures as $case) {
+                $valeur = $case['id_matiere'] ?? null;
+                if (!empty($valeur) && !isset($permis[(int) \App\Support\Modulaire\Cours::module($valeur)])) {
+                    return 'Un module choisi n\'appartient pas à cette cohorte.';
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** Matière de la classe, ou module de la cohorte (« M{id} ») : colonnes id_matiere / id_module à enregistrer. */
+    protected function coursValide(Classe $classe, array $data): array
+    {
+        if ($idModule = \App\Support\Modulaire\Cours::module($data['id_matiere'])) {
+            \App\Support\Modulaire\Cours::verifier($classe, $idModule, null);
+
+            return ['id_matiere' => null, 'id_module' => $idModule] + $data;
+        }
+        if ($classe->estModulaire()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['id_matiere' => 'Cohorte modulaire : choisissez un module.']);
+        }
+        \App\Support\MatiereClasse::verifier((int) $classe->id_classe, $data['id_matiere']);
+
+        return ['id_module' => null] + $data;
     }
 
     protected function authorizeCourseForTimetable(int $id): EmploiDuTemps

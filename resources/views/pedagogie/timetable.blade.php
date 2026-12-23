@@ -365,7 +365,7 @@
                                                         // Case du cours, calculée une fois pour toute la grille : chaque cours a la sienne.
                                                         $course = ($placement ?? [])[$jour][$heure] ?? null;
                                                         $courseId = $course ? $course->id : '';
-                                                        $matiereId = $course ? $course->id_matiere : '';
+                                                        $matiereId = $course ? $course->cours_cle : '';
                                                         $enseignantId = $course ? $course->id_enseignant : '';
                                                         $heureDebutVal = $course ? substr($course->heure_debut, 0, 5) : $heureDebutLigne;
                                                         $heureFinVal = $course ? substr($course->heure_fin, 0, 5) : $heureFinLigne;
@@ -374,7 +374,7 @@
                                                     {{-- Clean view mode (dynamic empty-cell styling) --}}
                                                     <div class="timetable-view-block py-2">
                                                         @if($course)
-                                                            <div class="fw-bold text-primary mb-1" style="font-size: 13px;">{{ $course->matiere->nom_matiere ?? 'Matière' }}</div>
+                                                            <div class="fw-bold text-primary mb-1" style="font-size: 13px;">{{ $course->libelle_cours ?: 'Matière' }}</div>
                                                             <div class="text-muted small mb-1" style="font-size: 11px;">{{ $course->enseignant->nom_prenom_enseignant ?? 'Pas d\'enseignant' }}</div>
                                                         @else
                                                             <div class="d-flex align-items-center justify-content-center" style="height: 30px;">
@@ -398,7 +398,7 @@
                                                             <select name="slots[{{ $jour }}][{{ $heure }}][id_matiere]" class="form-select quick-select-matiere border-primary-subtle fw-semibold" style="font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 6px; border: 2px solid var(--theme-accent) !important;" onchange="onMatiereChange(this)">
                                                                 <option value="" class="fw-bold">+ Cours (Libre)</option>
                                                                 @foreach($matieresForGrid as $matiere)
-                                                                    <option value="{{ $matiere->id_matiere }}" data-preferred-teacher="{{ $teacherSuggestionMap[(string) $matiere->id_matiere] ?? '' }}" @selected($matiereId == $matiere->id_matiere)>
+                                                                    <option value="{{ $matiere->id_matiere }}" data-preferred-teacher="{{ $teacherSuggestionMap[(string) $matiere->id_matiere] ?? '' }}" @selected((string) $matiereId === (string) $matiere->id_matiere)>
                                                                         {{ $matiere->nom_matiere }}
                                                                     </option>
                                                                 @endforeach

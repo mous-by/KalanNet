@@ -97,7 +97,7 @@ export interface Filiere {
 export interface LigneClasse {
   id_ligneclasse: number;
   id_classe: number;
-  id_matiere: number;
+  id_matiere: number; // Emploi du temps d'une cohorte modulaire : « M{id} » (module), une chaîne à l'exécution
   id_enseignants: number | null;
   coefficient: number;
   matiere?: Matiere;

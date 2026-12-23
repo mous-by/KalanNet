@@ -20,7 +20,7 @@ class EmargementController extends WebEmargementController
         $this->authorizePermission('emargement_faire');
 
         $query = $this->scopeForUser(
-            Emargement::with(['enseignant', 'classe', 'matiere', 'trimestre', 'anneeScolaire', 'lecon']),
+            Emargement::with(['enseignant', 'classe', 'matiere', 'module', 'trimestre', 'anneeScolaire', 'lecon']),
             $user,
             $idEcole
         );
@@ -42,6 +42,8 @@ class EmargementController extends WebEmargementController
         ];
 
         $emargements = $query->orderByDesc('date_emargement')->paginate(20)->withQueryString();
+        // Module d'une cohorte : présenté comme une matière, pour que l'application l'affiche (même une ancienne version).
+        $emargements->getCollection()->each(fn ($e) => \App\Support\Modulaire\Cours::presenterCommeMatiere($e));
 
         return response()->json([
             'emargements' => $emargements,
