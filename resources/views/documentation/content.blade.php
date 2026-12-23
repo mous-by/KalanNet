@@ -1,6 +1,10 @@
 @php
     // Module Évaluations communes : masqué tant que le SupAdmin n'a pas accordé la permission.
     $docEvalCommunes = \App\Http\Controllers\EvaluationCommuneController::autorise(auth()->user());
+    // Formation modulaire (ETP) : seulement pour les écoles que le SupAdmin y a ouvertes, et pour le SupAdmin.
+    $docModulaire = auth()->user()?->droit === 'SupAdmin' || \App\Support\Modulaire\Acces::ecoleCourante() !== null;
+    $numModulaire = $docEvalCommunes ? 13 : 12;
+    $numCatalogue = $numModulaire + ($docModulaire ? 1 : 0);
 @endphp
 <div class="documentation-content" style="max-width: 900px; margin: 0 auto; line-height: 1.85;">
 
@@ -42,6 +46,7 @@
             <li><a href="#doc-10">Abonnement de l'école</a></li>
             <li><a href="#doc-12">Espaces DAE et DCAP</a></li>
             @if($docEvalCommunes)<li><a href="#doc-13">Évaluations communes</a></li>@endif
+            @if($docModulaire)<li><a href="#doc-14">Formation modulaire (ETP)</a></li>@endif
             <li><a href="#doc-11">Catalogue rapide : « où trouver quoi »</a></li>
         </ol>
     </div>
@@ -404,6 +409,13 @@
     enfants : dossier scolaire, montant à payer et échéances, bulletins publiés, reçus de paiement à télécharger,
     et les annonces qui le concernent. Si un parent rencontre une difficulté, vous pouvez vérifier sa situation
     directement depuis <strong>Dossiers élèves</strong> ou <strong>Parents d'élèves</strong>.</p>
+    @if($docModulaire)
+    <p>Pour un enfant en <strong>formation modulaire</strong>, il n'y a pas de bulletin : le parent voit le bloc
+    <strong>« Formation modulaire »</strong> avec les modules évalués, la note retenue de chacun, le résultat
+    (<em>Validé</em> ou <em>Session</em>), la moyenne et la mention, et peut télécharger le relevé de notes et le
+    relevé de compétences. Il ne voit que les sessions <strong>arrêtées</strong> : une session en cours de saisie
+    reste cachée. À chaque arrêt, il reçoit un avis dans l'application avec le résultat de son enfant.</p>
+    @endif
 
     <h4 id="doc-10" class="fw-bold text-uppercase mt-5 mb-3 border-bottom pb-2">10. Abonnement de l'école</h4>
     <p>Menu : <strong>Abonnements</strong>. Cet écran affiche la formule d'abonnement en cours et permet de
@@ -487,7 +499,67 @@
 
     @endif
 
-    <h4 id="doc-11" class="fw-bold text-uppercase mt-5 mb-3 border-bottom pb-2">{{ $docEvalCommunes ? 13 : 12 }}. Catalogue rapide : « où trouver quoi »</h4>
+    @if($docModulaire)
+    <h4 id="doc-14" class="fw-bold text-uppercase mt-5 mb-3 border-bottom pb-2">{{ $numModulaire }}. Formation modulaire (ETP)</h4>
+    <p>Dans l'enseignement technique et professionnel organisé en <strong>modules</strong>, chaque apprenant est
+    évalué module par module, sur 100, et non par matière et par trimestre. Le SupAdmin ouvre une école au
+    modulaire ; un nouveau menu <strong>Formation modulaire</strong> apparaît alors.</p>
+
+    <h5 class="fw-bold mt-4">Un menu allégé</h5>
+    <p>Une école <strong>entièrement modulaire</strong> (aucune classe classique) ne voit plus les écrans de
+    l'évaluation classique : Notes &amp; Évaluations, Générer Bulletins, Appel de Présence, Résultats nationaux,
+    Programmes officiels, Évaluations communes, et, dans la Configuration, Types de notes, Classes officielles et
+    Statuts des contrôles. Le menu de l'application mobile suit la même règle. Une école qui garde des classes
+    classiques garde tous ses menus.</p>
+
+    <h5 class="fw-bold mt-4">1. Paramétrer (Configuration → Formation modulaire)</h5>
+    <ol>
+        <li><strong>Cycles</strong> (par exemple BT, CAP) avec leur durée et leur durée maximale.</li>
+        <li><strong>Filières</strong> rattachées à un cycle, et leurs <strong>modules</strong> : numéro, intitulé,
+        rubrique (compétences particulières ×3, générales et transversales ×1,5), année de formation et seuil de
+        validation (60 par défaut). Les modules se saisissent un par un, s'importent d'un fichier Excel ou se
+        chargent d'un référentiel prêt à l'emploi.</li>
+        <li><strong>Cohortes</strong> : une classe modulaire par filière et par promotion (et par groupe si besoin).
+        Les apprenants s'y inscrivent comme dans une classe ordinaire.</li>
+        <li><strong>Frais de correction</strong> : dans le public, 475 F CFA par copie corrigée par défaut ; dans le
+        privé, aucun frais par défaut (les enseignants sont payés selon leur contrat). Le réglage est modifiable :
+        par copie, forfait par module, ou aucun, avec le montant de votre choix.</li>
+    </ol>
+
+    <h5 class="fw-bold mt-4">2. Désigner les formateurs</h5>
+    <p>Depuis une cohorte, le bouton <strong>Formateurs des modules</strong> associe un enseignant à chaque module.
+    Il devient le correcteur par défaut : lui seul (avec la direction) saisit les notes de ce module. Chaque
+    enseignant retrouve ses modules dans <strong>Mes modules</strong>, en haut de l'écran Formation modulaire.</p>
+
+    <h5 class="fw-bold mt-4">3. Saisir les notes et arrêter la session</h5>
+    <ul>
+        <li>Ouvrez la cohorte, puis le module. Saisissez les notes sur 100 ; cochez <strong>Absent</strong> pour un
+        apprenant absent (il aura 0).</li>
+        <li>Quand la saisie est finie, cliquez sur <strong>Arrêter la session</strong> : les apprenants sans note
+        sont notés absents, les frais de correction sont comptés et les parents sont avisés.</li>
+        <li>Les apprenants sous le seuil repassent le module : <strong>Ouvrir la session 2 (rattrapage)</strong>, puis 3, etc., ouvre un rattrapage
+        pour eux seuls, autant de fois que nécessaire. La note retenue est celle de la dernière session.</li>
+        <li>Après l'arrêt, une note ne se modifie qu'avec la permission prévue et un <strong>motif</strong> :
+        chaque changement est tracé.</li>
+    </ul>
+
+    <h5 class="fw-bold mt-4">4. Documents</h5>
+    <p>Depuis la cohorte : liste des apprenants, résultat d'un module, relevés de notes et de compétences (un par
+    apprenant ou toute la cohorte), tableau des résultats des modules (PDF ou Excel) et liste des apprenants sans
+    et avec dette. Les relevés portent un code QR qui permet de vérifier leur authenticité. La moyenne est
+    pondérée par les coefficients ; la mention vient du relevé de compétences (sans l'enseignement général).</p>
+
+    <h5 class="fw-bold mt-4">5. Payer les frais de correction</h5>
+    <p>Menu <strong>Formation modulaire → Frais de correction</strong> : choisissez le mois. Pour chaque enseignant,
+    l'écran détaille les sessions corrigées (copies, tarif, montant), ce qui est dû, déjà payé et restant. Le bouton
+    <strong>Payer</strong> enregistre le paiement à part du salaire et le décaisse de la caisse active. L'état
+    s'imprime en PDF avec les signatures du comptable et du directeur. Un enseignant ne voit que ses propres
+    frais.</p>
+    <div class="doc-note">Le tarif est retenu le jour de l'arrêt : changer le tarif ne modifie pas les sessions
+    déjà arrêtées. Une note ajoutée après l'arrêt compte une copie de plus, au tarif retenu.</div>
+    @endif
+
+    <h4 id="doc-11" class="fw-bold text-uppercase mt-5 mb-3 border-bottom pb-2">{{ $numCatalogue }}. Catalogue rapide : « où trouver quoi »</h4>
     <p>Un tableau pour retrouver rapidement où se trouve une action, sans avoir à relire tout le guide.</p>
 
     <table class="doc-catalogue">
@@ -522,6 +594,14 @@
             <tr><td>Télécharger le sujet d'une évaluation commune</td><td>Évaluations communes</td></tr>
             <tr><td>Créer une évaluation commune (DAE, DCAP)</td><td>Évaluations communes -> Nouvelle évaluation</td></tr>
             <tr><td>Publier à ses écoles une évaluation de l'académie (DCAP)</td><td>Évaluations communes -> Suivi -> Publier à mes écoles</td></tr>
+            @endif
+            @if($docModulaire)
+            <tr><td>Créer les filières, modules et cohortes modulaires</td><td>Configuration -> Formation modulaire</td></tr>
+            <tr><td>Désigner le formateur de chaque module</td><td>Formation modulaire -> cohorte -> Formateurs des modules</td></tr>
+            <tr><td>Saisir les notes d'un module et arrêter la session</td><td>Formation modulaire -> cohorte -> module</td></tr>
+            <tr><td>Imprimer les relevés de notes ou de compétences</td><td>Formation modulaire -> cohorte -> Documents</td></tr>
+            <tr><td>Régler le tarif des frais de correction</td><td>Configuration -> Formation modulaire -> Frais de correction</td></tr>
+            <tr><td>Payer les frais de correction</td><td>Formation modulaire -> Frais de correction</td></tr>
             @endif
             <tr><td>Publier une annonce à l'académie ou au CAP</td><td>Tableau de bord DAE / DCAP -> Publier une annonce</td></tr>
             <tr><td>Renouveler l'abonnement de l'école</td><td>Abonnements</td></tr>

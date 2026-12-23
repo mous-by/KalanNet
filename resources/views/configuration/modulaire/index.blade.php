@@ -74,7 +74,7 @@
 
             {{-- Frais de correction --}}
             @php $reglageFrais = \App\Support\Modulaire\FraisCorrection::reglage($ecole); @endphp
-            <div class="card theme-card shadow-sm">
+            <div class="card theme-card shadow-sm" id="frais-correction">
                 <div class="card-header theme-header d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <h5 class="mb-0 fw-bold"><i class="bi bi-cash-coin me-2"></i>Frais de correction</h5>
                     <a href="{{ route('modulaire.frais') }}" class="btn btn-sm btn-light">État des frais</a>

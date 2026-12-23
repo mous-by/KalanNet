@@ -96,10 +96,18 @@
         'generer_bulletins',
         'générer_bulletins',
     ]);
+    // École entièrement modulaire : ni notes par matière, ni bulletins, ni appels d'épreuve, ni examens DEF/BAC.
+    $modulaireSeul = \App\Support\Modulaire\Acces::ecoleToutModulaire($user);
+    if ($modulaireSeul) {
+        $showOfficialPrograms = false;
+        $canViewEvaluations = false;
+        $canViewNationalResults = false;
+        $canGenerateBulletins = false;
+    }
     $canOpenEvaluationsMenu = $canViewEvaluations
         || $canViewNationalResults
         || $canGenerateBulletins
-        || $user->userHasAnyPermission(['controle_apercu', 'controle_creation', 'controle_création']);
+        || (!$modulaireSeul && $user->userHasAnyPermission(['controle_apercu', 'controle_creation', 'controle_création']));
 @endphp
 
 <!--start sidebar -->
@@ -297,7 +305,7 @@
                 <div class="menu-title">{{ __('messages.menu.tests_evaluations') }}</div>
             </a>
             <ul>
-                @if($user->userHasAnyPermission(['controle_apercu', 'controle_creation', 'controle_création']))
+                @if(!$modulaireSeul && $user->userHasAnyPermission(['controle_apercu', 'controle_creation', 'controle_création']))
                 <li><a href="{{ route('appels-epreuves.index') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.presence_call') }}</a></li>
                 @endif
                 @if($canViewEvaluations)
@@ -355,7 +363,7 @@
         @endif
 
         {{-- Évaluations communes reçues de l'académie / du CAP : Admin et Gestionnaire. --}}
-        @if(in_array($user->droit, ['Admin', 'Gestionnaire'], true) && \App\Http\Controllers\EvaluationCommuneController::autorise($user))
+        @if(!$modulaireSeul && in_array($user->droit, ['Admin', 'Gestionnaire'], true) && \App\Http\Controllers\EvaluationCommuneController::autorise($user))
             <li>
                 <a href="{{ route('evaluations-communes.index') }}">
                     <div class="parent-icon"><i class="bi bi-journal-check"></i></div>

@@ -28,6 +28,27 @@ class Acces
         return $ecole && $ecole->formation_modulaire ? $ecole : null;
     }
 
+    /**
+     * École entièrement modulaire : ouverte au modulaire et sans aucune classe classique. Le menu y cache ce qui ne
+     * sert qu'à l'évaluation classique (notes par matière, bulletins, appels d'épreuve, types de notes...).
+     * Une école qui garde des classes classiques garde tous ses menus. Jamais pour le SupAdmin.
+     */
+    public static function ecoleToutModulaire(?User $user = null): bool
+    {
+        $user ??= auth()->user();
+        if (!$user || $user->droit === 'SupAdmin' || !($ecole = self::ecoleCourante($user))) {
+            return false;
+        }
+        $cle = 'modulaire_seul_'.$ecole->idEcole;
+        if (!request()->attributes->has($cle)) {
+            request()->attributes->set($cle, !\App\Models\Classe::withoutGlobalScopes()->where('idEcole', $ecole->idEcole)
+                ->where(fn ($q) => $q->whereNull('mode_evaluation')->orWhere('mode_evaluation', '!=', \App\Models\Classe::MODE_MODULAIRE))
+                ->exists());
+        }
+
+        return (bool) request()->attributes->get($cle);
+    }
+
     public static function peutVoir(?User $user = null): bool
     {
         $user ??= auth()->user();

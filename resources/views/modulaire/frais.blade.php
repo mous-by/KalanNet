@@ -25,6 +25,9 @@
                 Réglage de l'école : <strong>{{ $modes[$reglage['mode']] }}</strong>@if($reglage['mode'] !== 'aucun') à <strong>{{ $f($reglage['montant']) }} F CFA</strong>@endif
                 @if($reglage['par_defaut'])(valeur par défaut)@endif.
                 Les frais sont comptés à l'arrêt de chaque session (copies présentes, sans les absents), au tarif de ce jour-là, et payés à part du salaire.
+                @if(\App\Support\Modulaire\Acces::peutParametrer())
+                    <a href="{{ route('configuration.modulaire') }}#frais-correction" class="ms-1"><i class="bi bi-pencil-square me-1"></i>Modifier le tarif</a>
+                @endif
             </p>
 
             @if($etat['sans_correcteur']->isNotEmpty())

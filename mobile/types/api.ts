@@ -11,6 +11,8 @@ export interface Ecole {
   nom: string;
   type: string;
   statut?: string | null;
+  // École entièrement modulaire (ETP) : pas de notes par matière, bulletins ni appels d'épreuve.
+  modulaire_seul?: boolean;
   logo: string | null;
   devise?: Devise;
 }

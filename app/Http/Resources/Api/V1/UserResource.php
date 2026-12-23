@@ -31,6 +31,8 @@ class UserResource extends JsonResource
                 'nom' => $this->ecole->nomEcole,
                 'type' => $this->ecole->typeEcole,
                 'statut' => $this->ecole->statut,
+                // École entièrement modulaire : l'application cache les écrans de l'évaluation classique.
+                'modulaire_seul' => \App\Support\Modulaire\Acces::ecoleToutModulaire($this->resource),
                 'logo' => $this->ecole->logoEcole,
                 // Symbole/decimales de la devise du pays de l'ecole (FCFA par
                 // defaut si le pays n'est pas resolu) — evite de coder "FCFA"

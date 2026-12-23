@@ -31,6 +31,10 @@
                          && \App\Support\ExamenNational::estMali($connectedUser->ecole));
     $showStatus    = $connectedUser->droit === 'SupAdmin' || $connectedUser->userHasPermission('status_controles_apercu');
     $showModulaire = \App\Support\Modulaire\Acces::peutVoir($connectedUser);
+    // École entièrement modulaire : pas de types de notes, de classes officielles ni de statuts d'appel d'épreuve.
+    if (\App\Support\Modulaire\Acces::ecoleToutModulaire($connectedUser)) {
+        $showNotes = $showClasses = $showStatus = false;
+    }
     $showPerms     = $connectedUser->droit === 'SupAdmin' || $connectedUser->userHasAnyPermission(['permissions_apercu', 'permission_voir']);
 @endphp
 

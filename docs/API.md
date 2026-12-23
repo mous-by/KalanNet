@@ -156,8 +156,10 @@ Révoque uniquement le token utilisé pour cet appel (les autres sessions/appare
 Renvoie le profil courant + statut d'abonnement — à appeler au démarrage de l'app pour restaurer une session existante à partir d'un token stocké localement :
 
 ```json
-{ "user": { "id": 12, "nom_prenom": "...", "email": "...", "telephone": "...", "fonction": "...", "genre": "...", "droit": "Admin", "statut": 1, "theme_preference": "...", "locale_preference": "...", "ecole": { "id": 3, "nom": "...", "type": "...", "logo": "..." } }, "subscription_blocked": false }
+{ "user": { "id": 12, "nom_prenom": "...", "email": "...", "telephone": "...", "fonction": "...", "genre": "...", "droit": "Admin", "statut": 1, "theme_preference": "...", "locale_preference": "...", "ecole": { "id": 3, "nom": "...", "type": "...", "statut": "...", "modulaire_seul": false, "logo": "..." } }, "subscription_blocked": false }
 ```
+
+`ecole.modulaire_seul` vaut `true` pour une école entièrement modulaire (ouverte à la formation modulaire, sans classe classique) : l'application y cache les écrans de l'évaluation classique (notes par matière, bulletins, appels d'épreuve, résultats nationaux, évaluations communes, types de notes, classes officielles, statuts des contrôles). Toujours `false` pour le SupAdmin.
 
 ---
 
@@ -168,6 +170,23 @@ Renvoie le profil courant + statut d'abonnement — à appeler au démarrage de 
 Contenu variable selon `droit` de l'utilisateur (`SupAdmin`, `enseignant`, `parent`, ou `Admin`/`Gestionnaire`/`DAE`/`DCAP` par défaut) — chiffres clés, listes récentes, alertes. Structure interne à explorer via un appel réel selon le rôle testé (pas de schéma unique documenté ici, contenu riche et propre à chaque rôle).
 
 `ecole_id` en query pour `SupAdmin`/`DAE`/`DCAP` afin de cibler une école précise.
+
+Pour un `parent`, la clé `modulaire` liste les enfants inscrits dans une cohorte modulaire (formation modulaire de l'ETP), d'après les **sessions arrêtées seulement** :
+
+```json
+{ "modulaire": [ { "id_eleve": 41, "nom": "Awa TRAORÉ", "classe": "BT MIA 2025", "modules_prevus": 37, "evalues": 4, "valides": 3, "en_session": 1,
+  "moyenne": 68.5, "mention": "Assez bien",
+  "modules": [ { "numero": 8, "intitule": "...", "annee": 1, "note": 72, "observation": "valide", "libelle": "Validé", "sessions": 1 } ],
+  "releve_notes": "/parent/modulaire/41/releve/notes", "releve_competences": "/parent/modulaire/41/releve/competences" } ] }
+```
+
+`observation` : `valide`, `session` (à repasser) ou `non_evalue`. Notes sur 100. Les chemins des relevés sont relatifs à l'API.
+
+### `GET /parent/modulaire/{eleve}/releve/{type}` (auth, parent)
+
+Relevé PDF (`type` = `notes` ou `competences`) d'un enfant du parent connecté, en formation modulaire, d'après les sessions arrêtées. `404` si l'élève n'est pas son enfant, n'est pas en formation modulaire ou n'a encore aucun module évalué. Flux binaire (voir « Téléchargements de fichiers »).
+
+À l'arrêt d'une session, chaque parent ayant un compte reçoit une notification de type `modulaire` (`data.event` = `MODULE_RESULT`, avec `id_eleve`, `id_module`, `session`).
 
 ---
 
