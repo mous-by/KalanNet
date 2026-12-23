@@ -563,6 +563,11 @@
     apprenant ou toute la cohorte), tableau des résultats des modules (PDF ou Excel) et liste des apprenants sans
     et avec dette. Les relevés portent un code QR qui permet de vérifier leur authenticité. La moyenne est
     pondérée par les coefficients ; la mention vient du relevé de compétences (sans l'enseignement général).</p>
+    <div class="doc-note">Le <strong>BT passe par le CAP</strong> en fin de 2e année : dans une cohorte de BT, le bloc
+    <strong>« Palier CAP – modules des années 1 à 2 »</strong> donne les mêmes documents (relevés, résultats, listes sans
+    et avec dette) limités aux modules des deux premières années. Le CAP reste aussi un cycle à part entière pour les
+    apprenants inscrits directement en CAP. Le palier se règle dans Configuration → Formation modulaire → Cycles
+    (code et année du palier).</div>
 
     <h5 class="fw-bold mt-4">5. Payer les frais de correction</h5>
     <p>Menu <strong>Formation modulaire → Frais de correction</strong> : choisissez le mois. Pour chaque enseignant,

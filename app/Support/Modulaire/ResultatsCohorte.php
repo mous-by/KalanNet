@@ -25,10 +25,12 @@ class ResultatsCohorte
     private array $notes = [];
 
     /** $arreteesSeulement : ce que voient les parents, sans les sessions en cours de saisie. */
-    public function __construct(public Classe $classe, public bool $arreteesSeulement = false)
+    /** $jusquAnnee : palier (CAP du BT) — seulement les modules des années 1 à N. */
+    public function __construct(public Classe $classe, public bool $arreteesSeulement = false, public ?int $jusquAnnee = null)
     {
         $this->modules = ModuleFormation::withoutGlobalScopes()
             ->where('id_filiere', $classe->id_filiere)->where('actif', true)
+            ->when($jusquAnnee, fn ($q) => $q->whereNotNull('annee_formation')->where('annee_formation', '<=', $jusquAnnee))
             ->orderBy('numero')->get()->keyBy('id_module');
 
         $this->sessions = SessionModule::withoutGlobalScopes()

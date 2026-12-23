@@ -22,7 +22,8 @@ class FormationModulaireController extends Controller
 {
     /** Cycles proposés à une école qui n'en a pas encore (règles du DE de l'IFP de Ségou, modifiables ensuite). */
     public const CYCLES_PAR_DEFAUT = [
-        ['code' => 'BT', 'nom' => 'Brevet de technicien', 'duree_annees' => 4, 'duree_max_annees' => 6],
+        // Le BT passe par le CAP en fin de 2e année (palier) ; le CAP reste aussi un cycle à part entière.
+        ['code' => 'BT', 'nom' => 'Brevet de technicien', 'duree_annees' => 4, 'duree_max_annees' => 6, 'palier_code' => 'CAP', 'palier_annee' => 2],
         ['code' => 'CAP', 'nom' => 'Certificat d\'aptitude professionnelle', 'duree_annees' => 2, 'duree_max_annees' => 4],
     ];
 
@@ -55,10 +56,14 @@ class FormationModulaireController extends Controller
     {
         $ecole = $this->autoriser(true);
         foreach (self::CYCLES_PAR_DEFAUT as $cycle) {
-            CycleFormation::withoutGlobalScopes()->firstOrCreate(
+            $existant = CycleFormation::withoutGlobalScopes()->firstOrCreate(
                 ['id_ecole' => $ecole->idEcole, 'code' => $cycle['code']],
                 $cycle + ['actif' => true],
             );
+            // Un BT déjà créé sans palier reçoit le palier CAP.
+            if (!empty($cycle['palier_code']) && !$existant->palier_code) {
+                $existant->update(['palier_code' => $cycle['palier_code'], 'palier_annee' => $cycle['palier_annee']]);
+            }
         }
 
         return back()->with('success', 'Cycles BT et CAP créés. Vous pouvez modifier leurs durées.');
@@ -101,11 +106,18 @@ class FormationModulaireController extends Controller
             'nom' => 'required|string|max:120',
             'duree_annees' => 'required|integer|min:1|max:10',
             'duree_max_annees' => 'required|integer|min:1|max:15|gte:duree_annees',
+            'palier_code' => 'nullable|string|max:12|required_with:palier_annee',
+            'palier_annee' => 'nullable|integer|min:1|lt:duree_annees|required_with:palier_code',
         ], [
+            'palier_annee.lt' => 'Le palier doit se situer avant la fin du cycle.',
+            'palier_code.required_with' => 'Indiquez le code du palier (CAP).',
+            'palier_annee.required_with' => 'Indiquez l\'année du palier.',
             'code.unique' => 'Ce code de cycle existe déjà.',
             'duree_max_annees.gte' => 'La durée maximale ne peut pas être inférieure à la durée normale.',
         ]);
         $data['code'] = mb_strtoupper(trim($data['code']));
+        $data['palier_code'] = filled($data['palier_code'] ?? null) ? mb_strtoupper(trim($data['palier_code'])) : null;
+        $data['palier_annee'] = $data['palier_code'] ? (int) $data['palier_annee'] : null;
 
         return $data;
     }

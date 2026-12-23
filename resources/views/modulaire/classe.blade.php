@@ -35,8 +35,22 @@
                     <a href="{{ $doc('dettes', ['sans']) }}?format=xlsx">sans dette</a> ·
                     <a href="{{ $doc('dettes', ['avec']) }}?format=xlsx">avec dette</a>
                 </div>
+                @if($cycle?->aUnPalier())
+                    {{-- Le BT passe par le CAP : mêmes documents, sur les modules des années 1 à N. --}}
+                    @php $palier = fn ($route, $params = []) => $doc($route, $params).'?palier=1'; @endphp
+                    <div class="border-top pt-2 mb-3">
+                        <div class="small fw-bold mb-2">{{ $cycle->libellePalier() }}</div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ $palier('releves', ['notes']) }}"><i class="bi bi-file-earmark-text me-1"></i>Relevés de notes {{ $cycle->palier_code }}</a>
+                            <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ $palier('releves', ['competences']) }}"><i class="bi bi-award me-1"></i>Relevés de compétences {{ $cycle->palier_code }}</a>
+                            <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ $palier('resultats') }}"><i class="bi bi-table me-1"></i>Résultats {{ $cycle->palier_code }}</a>
+                            <a class="btn btn-sm btn-outline-success" target="_blank" href="{{ $palier('dettes', ['sans']) }}"><i class="bi bi-check2-all me-1"></i>Sans dette {{ $cycle->palier_code }}</a>
+                            <a class="btn btn-sm btn-outline-warning" target="_blank" href="{{ $palier('dettes', ['avec']) }}"><i class="bi bi-exclamation-diamond me-1"></i>Avec dette {{ $cycle->palier_code }}</a>
+                        </div>
+                    </div>
+                @endif
                 @if($apprenants->isNotEmpty())
-                    <form class="row g-2 align-items-end" onsubmit="event.preventDefault(); const e = this.eleve.value; if (e) window.open(this.dataset.base.replace('__T__', this.type.value).replace('__E__', e), '_blank');"
+                    <form class="row g-2 align-items-end" onsubmit="event.preventDefault(); const e = this.eleve.value; if (e) window.open(this.dataset.base.replace('__T__', this.type.value).replace('__E__', e) + (this.palier && this.palier.checked ? '?palier=1' : ''), '_blank');"
                           data-base="{{ route('modulaire.documents.releve', [$classe->id_classe, '__T__', '__E__']) }}">
                         <div class="col-sm-6">
                             <label class="form-label small mb-1">Relevé individuel</label>
@@ -54,6 +68,9 @@
                             </select>
                         </div>
                         <div class="col-sm-2"><button class="btn btn-sm btn-primary w-100">Ouvrir</button></div>
+                        @if($cycle?->aUnPalier())
+                            <div class="col-12"><div class="form-check small"><input class="form-check-input" type="checkbox" name="palier" id="releve-palier"><label class="form-check-label" for="releve-palier">Relevé du palier {{ $cycle->palier_code }} (modules des années 1 à {{ $cycle->palier_annee }})</label></div></div>
+                        @endif
                     </form>
                 @endif
             </div>

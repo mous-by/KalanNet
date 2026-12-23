@@ -24,13 +24,16 @@ class DocumentsModulaires
     public ?Filiere $filiere;
     public ?CycleFormation $cycle;
     public ?Ecole $ecole;
+    /** Documents du palier (CAP du BT) : modules des années 1 à palier_annee. */
+    public bool $palier = false;
 
-    public function __construct(public Classe $classe, bool $arreteesSeulement = false)
+    public function __construct(public Classe $classe, bool $arreteesSeulement = false, bool $palier = false)
     {
-        $this->resultats = new ResultatsCohorte($classe, $arreteesSeulement);
-        $this->apprenants = ResultatsCohorte::apprenants($classe);
         $this->filiere = Filiere::withoutGlobalScopes()->find($classe->id_filiere);
         $this->cycle = CycleFormation::withoutGlobalScopes()->find($classe->id_cycle);
+        $this->palier = $palier && $this->cycle?->aUnPalier();
+        $this->resultats = new ResultatsCohorte($classe, $arreteesSeulement, $this->palier ? $this->cycle->palier_annee : null);
+        $this->apprenants = ResultatsCohorte::apprenants($classe);
         $this->ecole = Ecole::withoutGlobalScopes()->find($classe->idEcole);
     }
 
@@ -47,6 +50,7 @@ class DocumentsModulaires
             'logo' => LogoEcole::dataUri($this->ecole),
             'classe' => $this->classe->nom_classe,
             'cycle' => $this->cycle ? $this->cycle->code.' – '.$this->cycle->nom : null,
+            'palier' => $this->palier ? $this->cycle->libellePalier() : null,
             'filiere' => $this->filiere ? $this->filiere->code.' – '.$this->filiere->nom_filiere : null,
             'promotion' => $this->classe->promotion,
             'groupe' => $this->classe->groupe,
@@ -141,7 +145,8 @@ class DocumentsModulaires
     /** Code du document et lien public de vérification (le QR code ne s'affiche que sur le site en ligne). */
     public function verification(string $type, int $id): array
     {
-        $code = $type.'-'.$this->classe->id_classe.'-'.$id;
+        // « P » : document du palier (CAP du BT), vérifié sur les mêmes modules.
+        $code = $type.($this->palier ? 'P' : '').'-'.$this->classe->id_classe.'-'.$id;
         $lien = route('modulaire.verifier', ['code' => $code, 'cle' => self::cle($code)]);
 
         return ['code' => $code, 'lien' => $lien, 'qr' => self::enLigne() ? self::qr($lien) : null];

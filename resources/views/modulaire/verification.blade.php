@@ -28,6 +28,7 @@
             <tr><td class="l">Document n°</td><td><strong>{{ $code }}</strong></td></tr>
             <tr><td class="l">Établissement</td><td>{{ $entete['ecole'] }}</td></tr>
             <tr><td class="l">Classe</td><td>{{ $entete['classe'] }}@if($entete['filiere']) — {{ $entete['filiere'] }}@endif</td></tr>
+            @if(!empty($entete['palier']))<tr><td class="l">Palier</td><td>{{ $entete['palier'] }}</td></tr>@endif
             @isset($releve)
                 <tr><td class="l">Document</td><td>{{ $releve['competences'] ? 'Relevé de compétences' : 'Relevé de notes' }}</td></tr>
                 <tr><td class="l">Apprenant</td><td><strong>{{ mb_strtoupper($releve['apprenant']->nom_eleve) }} {{ $releve['apprenant']->prenom_eleve }}</strong></td></tr>

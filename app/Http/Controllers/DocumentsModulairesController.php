@@ -82,7 +82,7 @@ class DocumentsModulairesController extends Controller
         if ($request->query('format') === 'xlsx') {
             $entetes = ['N°', 'Nom', 'Prénom', 'Matricule', ...$t['modules']->map(fn ($m) => 'M'.$m->numero)->all(), 'Validés', 'Moy. générale', 'Moy. compétences', 'Mention'];
 
-            return ExcelTableau::telecharger('Résultats des modules', $this->contexte($doc), $entetes,
+            return ExcelTableau::telecharger('Résultats des modules'.$this->suffixe($doc), $this->contexte($doc), $entetes,
                 $t['lignes']->values()->map(fn ($l, $i) => [$i + 1, $l['apprenant']->nom_eleve, $l['apprenant']->prenom_eleve, $l['apprenant']->matricule,
                     ...$t['modules']->map(fn ($m) => $l['notes'][$m->id_module]['retenue'])->all(),
                     $l['valides'].'/'.$t['modules']->count(), $l['moyenne'], $l['moyenne_competences'], $l['mention']]),
@@ -90,7 +90,7 @@ class DocumentsModulairesController extends Controller
         }
 
         // Au-delà de 22 modules, le tableau passe en A3 paysage pour rester lisible.
-        return $this->pdf('resultats', $doc, ['titre' => 'Résultats des modules', 'tableau' => $t], $this->fichier($doc, 'resultats'),
+        return $this->pdf('resultats', $doc, ['titre' => 'Résultats des modules'.$this->suffixe($doc), 'tableau' => $t], $this->fichier($doc, 'resultats'),
             $t['modules']->count() > 22 ? 'a3' : 'a4', 'landscape');
     }
 
@@ -103,6 +103,7 @@ class DocumentsModulairesController extends Controller
         $titre = $avec
             ? 'Apprenants n\'ayant pas validé tous les modules'
             : ($d['complet'] ? 'Apprenants ayant validé tous les modules' : 'Apprenants ayant validé tous les modules évalués');
+        $titre .= $this->suffixe($doc);
         $lignes = $avec ? $d['avec'] : $d['sans'];
 
         if ($request->query('format') === 'xlsx') {
@@ -126,13 +127,13 @@ class DocumentsModulairesController extends Controller
      */
     public function verifier(string $code, string $cle)
     {
-        abort_unless(preg_match('/^(RN|RC|LS|LA)-(\d{1,10})-(\d{1,10})$/', $code, $m) && hash_equals(DocumentsModulaires::cle($code), $cle), 404);
-        $classe = Classe::withoutGlobalScopes()->where('mode_evaluation', Classe::MODE_MODULAIRE)->find((int) $m[2]) ?? abort(404);
-        $doc = new DocumentsModulaires($classe);
+        abort_unless(preg_match('/^(RN|RC|LS|LA)(P?)-(\d{1,10})-(\d{1,10})$/', $code, $m) && hash_equals(DocumentsModulaires::cle($code), $cle), 404);
+        $classe = Classe::withoutGlobalScopes()->where('mode_evaluation', Classe::MODE_MODULAIRE)->find((int) $m[3]) ?? abort(404);
+        $doc = new DocumentsModulaires($classe, false, $m[2] === 'P');
         $donnees = ['type' => $m[1], 'entete' => $doc->entete(), 'code' => $code];
 
         if (in_array($m[1], ['RN', 'RC'], true)) {
-            $apprenant = $doc->apprenants->firstWhere('id_eleve', (int) $m[3]) ?? abort(404);
+            $apprenant = $doc->apprenants->firstWhere('id_eleve', (int) $m[4]) ?? abort(404);
             $donnees['releve'] = $doc->releve($apprenant, $m[1] === 'RC');
         } else {
             $d = $doc->dettes();
@@ -150,7 +151,17 @@ class DocumentsModulairesController extends Controller
         abort_unless(Acces::ecoleCourante(), 404);
         abort_unless(Acces::peutVoirNotes(), 403, 'Permission insuffisante.');
 
-        return new DocumentsModulaires(Classe::where('mode_evaluation', Classe::MODE_MODULAIRE)->findOrFail($id));
+        $doc = new DocumentsModulaires(Classe::where('mode_evaluation', Classe::MODE_MODULAIRE)->findOrFail($id), false, request()->boolean('palier'));
+        // Palier demandé pour un cycle qui n'en a pas (CAP seul, par exemple) : rien à montrer.
+        abort_if(request()->boolean('palier') && !$doc->palier, 404);
+
+        return $doc;
+    }
+
+    /** « – CAP » au titre d'un document du palier. */
+    protected function suffixe(DocumentsModulaires $doc): string
+    {
+        return $doc->palier ? ' – '.$doc->cycle->palier_code : '';
     }
 
     protected function pdf(string $vue, DocumentsModulaires $doc, array $donnees, string $fichier, string $format = 'a4', string $orientation = 'portrait')
@@ -164,11 +175,11 @@ class DocumentsModulairesController extends Controller
     {
         $e = $doc->entete();
 
-        return array_values(array_filter([$e['ecole'], 'Classe : '.$e['classe'], $e['filiere'] ? 'Filière : '.$e['filiere'] : null, 'Édité le '.$e['date']]));
+        return array_values(array_filter([$e['ecole'], 'Classe : '.$e['classe'], $e['filiere'] ? 'Filière : '.$e['filiere'] : null, $e['palier'], 'Édité le '.$e['date']]));
     }
 
     protected function fichier(DocumentsModulaires $doc, string $nom, string $extension = 'pdf'): string
     {
-        return Str::slug($doc->classe->nom_classe).'-'.$nom.'.'.$extension;
+        return Str::slug($doc->classe->nom_classe).'-'.$nom.($doc->palier ? '-'.Str::slug($doc->cycle->palier_code) : '').'.'.$extension;
     }
 }

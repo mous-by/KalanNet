@@ -50,7 +50,7 @@
                                     @foreach($cycles as $cycle)
                                         <tr>
                                             <td class="fw-bold">{{ $cycle->code }}</td>
-                                            <td>{{ $cycle->nom }}</td>
+                                            <td>{{ $cycle->nom }}@if($cycle->aUnPalier())<div class="small text-muted">Palier {{ $cycle->palier_code }} en fin de {{ $cycle->palier_annee }}e année</div>@endif</td>
                                             <td class="text-center">{{ $cycle->duree_annees }} ans</td>
                                             <td class="text-center">{{ $cycle->duree_max_annees }} ans</td>
                                             <td class="text-center">{{ $cycle->filieres_count }}</td>
@@ -247,6 +247,9 @@
                             <div class="col-8"><label class="form-label">Nom *</label><input name="nom" class="form-control" maxlength="120" required value="{{ $cycle?->nom }}" placeholder="Brevet de technicien"></div>
                             <div class="col-6"><label class="form-label">Durée (années) *</label><input type="number" name="duree_annees" class="form-control" min="1" max="10" required value="{{ $cycle?->duree_annees ?? 2 }}"></div>
                             <div class="col-6"><label class="form-label">Durée maximale *</label><input type="number" name="duree_max_annees" class="form-control" min="1" max="15" required value="{{ $cycle?->duree_max_annees ?? 4 }}"><div class="form-text">Rattrapage compris.</div></div>
+                            <div class="col-6"><label class="form-label">Palier (code)</label><input name="palier_code" class="form-control" maxlength="12" value="{{ $cycle?->palier_code }}" placeholder="CAP"></div>
+                            <div class="col-6"><label class="form-label">Palier en fin d'année</label><input type="number" name="palier_annee" class="form-control" min="1" max="9" value="{{ $cycle?->palier_annee }}" placeholder="2"></div>
+                            <div class="col-12 form-text mt-0">Facultatif. Le BT passe par le CAP en fin de 2e année : les documents du palier (relevés, résultats, listes avec et sans dette) portent sur les modules des années 1 à 2.</div>
                         </div>
                         <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('configuration.annuler') }}</button><button class="btn btn-primary">Enregistrer</button></div>
                     </form>

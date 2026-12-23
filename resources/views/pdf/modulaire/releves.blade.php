@@ -1,11 +1,11 @@
 @php $n = fn ($x) => \App\Support\Modulaire\DocumentsModulaires::note($x); @endphp
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="UTF-8"><title>{{ $competences ? 'Relevé de compétences' : 'Relevé de notes' }}</title>@include('pdf.modulaire._style')</head>
+<html lang="fr"><head><meta charset="UTF-8"><title>{{ $competences ? 'Relevé de compétences' : 'Relevé de notes' }}@if($doc->palier) – {{ $doc->cycle->palier_code }}@endif</title>@include('pdf.modulaire._style')</head>
 <body>
 @foreach($releves as $r)
     <div @class(['saut' => !$loop->last])>
         @include('pdf.modulaire._entete')
-        <div class="titre">{{ $competences ? 'Relevé de compétences' : 'Relevé de notes' }}</div>
+        <div class="titre">{{ $competences ? 'Relevé de compétences' : 'Relevé de notes' }}@if($doc->palier) – {{ $doc->cycle->palier_code }}@endif</div>
         @include('pdf.modulaire._contexte')
         <table class="contexte">
             <tr>
