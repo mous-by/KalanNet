@@ -188,22 +188,22 @@
         .form-divider span { font-size: .75rem; font-weight: 600; color: #94a3b8; white-space: nowrap; }
 
         /* Form */
-        .form-label { font-size: .84rem; font-weight: 700; color: #334155; margin-bottom: 7px; }
+        .form-label { font-size: .92rem; font-weight: 700; color: #334155; margin-bottom: 7px; }
         .input-group { flex-wrap: nowrap; }
         .input-group-text {
-            width: 44px; justify-content: center;
+            width: 48px; justify-content: center;
             color: var(--theme-accent); background: #f1f5f9;
             border-color: #dfe5ee; border-radius: 8px 0 0 8px;
         }
         .form-control {
-            min-height: 46px; border-color: #dfe5ee;
+            min-height: 50px; border-color: #dfe5ee;
             border-radius: 0 8px 8px 0; color: #0f172a;
-            font-weight: 500; min-width: 0; background: #fff;
+            font-size: 1rem; font-weight: 500; min-width: 0; background: #fff;
         }
-        .form-control::placeholder { font-size: .87rem; }
+        .form-control::placeholder { font-size: .95rem; }
         .form-control:focus { border-color: var(--theme-accent); box-shadow: 0 0 0 .2rem var(--theme-ring); }
         .password-toggle {
-            width: 44px; border-color: #dfe5ee; border-left: 0;
+            width: 48px; border-color: #dfe5ee; border-left: 0;
             border-radius: 0 8px 8px 0; color: var(--theme-accent); background: #fff;
         }
         .password-toggle:hover, .password-toggle:focus {
@@ -214,9 +214,9 @@
         .input-group:focus-within .password-toggle  { border-color: var(--theme-accent); }
 
         .login-button {
-            min-height: 48px; border-radius: 8px; border: 0;
+            min-height: 50px; border-radius: 8px; border: 0;
             background: linear-gradient(135deg, var(--theme-accent) 0%, var(--theme-dark) 100%);
-            color: #fff; font-weight: 800; font-size: .95rem;
+            color: #fff; font-weight: 800; font-size: 1.02rem;
             box-shadow: 0 8px 24px var(--theme-ring);
             transition: opacity .2s, transform .1s, box-shadow .2s;
         }
@@ -269,6 +269,7 @@
             .brand-logo svg { width: 56px; height: 50px; }
             .brand-title { font-size: 1.5rem; }
             .brand-subtitle { font-size: .7rem; }
+            .form-control::placeholder { font-size: .85rem; }
 
             .theme-row { gap: 7px; margin-bottom: 14px; }
             .theme-dot { width: 26px; height: 26px; }
@@ -338,20 +339,20 @@
                 padding-bottom: calc(clamp(64px, 11vh, 96px) + 14px);
             }
             .module-wave { height: clamp(64px, 11vh, 96px); }
-            .login-card { max-width: 440px; padding: 16px 26px 14px; }
-            .brand-area { margin-bottom: 8px; display: flex; align-items: center; justify-content: center; gap: 12px; text-align: start; }
+            .login-card { max-width: 440px; padding: 26px 28px 22px; }
+            .brand-area { margin-bottom: 12px; display: flex; align-items: center; justify-content: center; gap: 12px; text-align: start; }
             .brand-logo, .brand-logo svg { width: 50px; height: 45px; margin: 0; }
             .brand-title { font-size: 1.5rem; }
             .brand-subtitle { margin-top: 4px; font-size: .68rem; }
-            .login-language-row { margin-bottom: 8px; }
+            .login-language-row { margin-bottom: 12px; }
             .login-language-row .kalannet-language-btn { min-height: 32px; }
-            .theme-row { margin-bottom: 8px; gap: 7px; }
-            .form-divider { margin-bottom: 8px; }
-            .form-label { margin-bottom: 4px; }
-            .form-control { min-height: 42px; }
-            .login-card .mb-3 { margin-bottom: 10px !important; }
-            .login-button { min-height: 44px; }
-            .login-footer { margin-top: 8px; }
+            .theme-row { margin-bottom: 12px; gap: 7px; }
+            .form-divider { margin-bottom: 12px; }
+            .form-label { margin-bottom: 6px; }
+            .form-control { min-height: 50px; }
+            .login-card .mb-3 { margin-bottom: 16px !important; }
+            .login-button { min-height: 50px; }
+            .login-footer { margin-top: 12px; }
         }
     </style>
 </head>
