@@ -1144,7 +1144,8 @@ class ConfigurationController extends Controller
             : ['nom_prenom_enseignant', 'telephone_enseignant', 'email_enseignant', 'id_ecole', 'id_enseignant'];
         $requete = $parent
             ? $this->parentsScope(ParentModel::query(), $authUser, session('idEcole'))
-            : $this->enseignantsScope(Enseignant::query(), $authUser, session('idEcole'))->where('is_deleted', 0);
+            // is_deleted vide (fiches anciennes) = fiche active : seule la valeur 1 écarte un enseignant.
+            : $this->enseignantsScope(Enseignant::query(), $authUser, session('idEcole'))->where(fn ($r) => $r->where('is_deleted', 0)->orWhereNull('is_deleted'));
 
         $resultats = $requete
             ->when($authUser->droit === 'SupAdmin' && !empty($data['idEcole']), fn ($r) => $r->where($colEcole, $data['idEcole']))

@@ -260,7 +260,8 @@
             schoolSelect?.addEventListener('change', syncManagedOrders);
             droitSelect?.addEventListener('change', syncManagedOrders);
             // Recherche à la frappe : la liste ne contient que les 20 fiches trouvées.
-            const urlRecherche = @json(route('configuration.utilisateurs.recherche-personnes'));
+            // Adresse relative : la recherche part toujours vers le site affiché (localhost ou 127.0.0.1), avec la session.
+            const urlRecherche = @json(route('configuration.utilisateurs.recherche-personnes', [], false));
             document.querySelectorAll('.js-recherche-personne').forEach(function (champ) {
                 const select = document.getElementById(champ.dataset.cible);
                 const premiere = select.options[0].cloneNode(true);
@@ -274,8 +275,11 @@
                         const numero = ++derniere;
                         const params = new URLSearchParams({ type: champ.dataset.type, q: q });
                         if (schoolSelect && schoolSelect.value) params.set('idEcole', schoolSelect.value);
-                        fetch(urlRecherche + '?' + params, { headers: { 'Accept': 'application/json' } })
-                            .then(function (r) { return r.ok ? r.json() : []; })
+                        fetch(urlRecherche + '?' + params, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+                            .then(function (r) {
+                                if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) throw new Error();
+                                return r.json();
+                            })
                             .then(function (liste) {
                                 if (numero !== derniere) return; // une frappe plus récente est partie
                                 select.replaceChildren(premiere.cloneNode(true));
@@ -287,6 +291,11 @@
                                     select.add(o);
                                 });
                                 if (liste.length === 1) { select.selectedIndex = 1; select.dispatchEvent(new Event('change')); }
+                            })
+                            .catch(function () {
+                                if (numero !== derniere) return;
+                                select.replaceChildren(premiere.cloneNode(true));
+                                select.options[0].textContent = 'Recherche impossible : rechargez la page (session expirée ?)';
                             });
                     }, 300);
                 });

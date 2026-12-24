@@ -33,7 +33,7 @@ class CarriereEnseignant
         'vacataire' => 'Vacataire',
     ];
 
-    public const CATEGORIES = ['A', 'B', 'C', 'D'];
+    public const CATEGORIES = ['A', 'B1', 'B2', 'B', 'C', 'D'];
 
     public const NIVEAUX = ['BAC', 'BAC+2', 'BAC+3', 'BAC+4', 'BAC+5', 'BAC+6 et plus'];
 

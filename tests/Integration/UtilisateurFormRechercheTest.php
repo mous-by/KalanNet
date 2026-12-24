@@ -42,4 +42,15 @@ class UtilisateurFormRechercheTest extends IntegrationTestCase
         $this->assertContainsOnly('int', array_map('intval', $ecoles));
         $this->assertTrue($ecoles === [] || array_map('intval', $ecoles) === [(int) $admin->idEcole]);
     }
+    public function test_fiche_ancienne_sans_indicateur_de_suppression_est_trouvee(): void
+    {
+        $this->actingAs($this->compte('SupAdmin'));
+        $ecole = (int) DB::table('enseignants')->whereNotNull('id_ecole')->value('id_ecole');
+        $actif = DB::table('enseignants')->insertGetId(['nom_prenom_enseignant' => 'Zzfiche Ancienne Test', 'telephone_enseignant' => '', 'matricule' => 'ANC-T1', 'id_ecole' => $ecole, 'is_deleted' => null]);
+        $supprime = DB::table('enseignants')->insertGetId(['nom_prenom_enseignant' => 'Zzfiche Supprimee Test', 'telephone_enseignant' => '', 'matricule' => 'ANC-T2', 'id_ecole' => $ecole, 'is_deleted' => 1]);
+
+        $ids = array_map('intval', array_column($this->getJson('/configuration/utilisateurs/recherche-personnes?type=enseignant&q=Zzfiche&idEcole='.$ecole)->assertOk()->json(), 'id'));
+        $this->assertContains($actif, $ids);
+        $this->assertNotContains($supprime, $ids);
+    }
 }
