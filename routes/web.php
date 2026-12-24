@@ -376,6 +376,8 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/annonces/{id}', [AnnouncementController::class, 'destroy'])->name('annonces.destroy');
     Route::get('/pedagogie/timetable', [TimetableController::class, 'index'])->name('pedagogie.timetable');
     Route::get('/pedagogie/timetable/download-pdf', [TimetableController::class, 'downloadPDF'])->name('pedagogie.timetable.download_pdf');
+    Route::get('/pedagogie/timetable/filiere', [TimetableController::class, 'filiere'])->name('pedagogie.timetable.filiere');
+    Route::get('/pedagogie/timetable/individuels', [TimetableController::class, 'individuels'])->name('pedagogie.timetable.individuels');
     Route::get('/pedagogie/timetable/enseignant/{id}', [TimetableController::class, 'individuel'])->whereNumber('id')->name('pedagogie.timetable.individuel');
     Route::post('/pedagogie/timetable/filter', [TimetableController::class, 'index'])->name('pedagogie.timetable.filter');
     Route::post('/pedagogie/timetable', [TimetableController::class, 'store'])->name('pedagogie.timetable.store');

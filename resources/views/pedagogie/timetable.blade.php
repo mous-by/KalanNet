@@ -68,7 +68,7 @@
     </div>
 
     {{-- Emploi du temps individuel : tous les cours d'un enseignant, toutes classes, et son nombre d'heures. --}}
-    @php $anneeIndividuel = session('timetable_id_annee') ?: \App\Models\AnneeScolaire::enCours()?->id_anneeScolaire; @endphp
+    @php $anneeIndividuel = session('timetable_id_annee') ?: \App\Support\AnneeAffichee::id(); @endphp
     @if($anneeIndividuel && ($isTeacher ? auth()->user()->id_enseignant : $enseignants->isNotEmpty()))
         <div class="card theme-card shadow-sm mb-3">
             <div class="card-body py-2">
@@ -87,6 +87,37 @@
                         <div class="col-md-3"><button class="btn btn-outline-primary btn-sm w-100"><i class="bi bi-person-badge me-1"></i>Afficher le PDF</button></div>
                     </form>
                 @endif
+            </div>
+        </div>
+    @endif
+
+    {{-- Impressions groupées : calculées à partir des grilles des classes, rien à saisir en plus. --}}
+    @if(!$isTeacher && $anneeIndividuel)
+        <div class="card theme-card shadow-sm mb-3">
+            <div class="card-body py-2">
+                <div class="small fw-semibold mb-2"><i class="bi bi-printer me-1"></i>Impressions groupées <span class="text-muted fw-normal">— à partir des emplois du temps déjà saisis</span></div>
+                <form class="row g-2 align-items-end" method="GET" target="_blank" data-impression-groupee>
+                    <input type="hidden" name="annee" value="{{ $anneeIndividuel }}">
+                    <input type="hidden" name="affichage" value="1">
+                    @if($filieresEdt->isNotEmpty())
+                        <div class="col-md-4">
+                            <label class="form-label small mb-1">Filière (emploi du temps annuel)</label>
+                            <select name="filiere" class="form-select form-select-sm" data-sans-recherche>
+                                <option value="toutes">Toutes les filières</option>
+                                @foreach($filieresEdt as $f)<option value="{{ $f->id_filiere }}">{{ $f->nom_filiere }}</option>@endforeach
+                            </select>
+                        </div>
+                    @endif
+                    <div class="col-md-2"><label class="form-label small mb-1">Période du</label><input type="date" name="du" class="form-control form-control-sm"></div>
+                    <div class="col-md-2"><label class="form-label small mb-1">au</label><input type="date" name="au" class="form-control form-control-sm"></div>
+                    <div class="col-md-4"><label class="form-label small mb-1">Signataire</label><input type="text" name="signataire" maxlength="80" value="Le Directeur des Études" class="form-control form-control-sm"></div>
+                    <div class="col-12 d-flex gap-2 justify-content-end">
+                        @if($filieresEdt->isNotEmpty())
+                            <button class="btn btn-outline-primary btn-sm" formaction="{{ route('pedagogie.timetable.filiere') }}"><i class="bi bi-grid-3x3 me-1"></i>EDT annuel de la filière</button>
+                        @endif
+                        <button class="btn btn-outline-primary btn-sm" formaction="{{ route('pedagogie.timetable.individuels') }}"><i class="bi bi-people me-1"></i>Tous les EDT individuels</button>
+                    </div>
+                </form>
             </div>
         </div>
     @endif

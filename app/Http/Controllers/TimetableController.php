@@ -11,6 +11,7 @@ use App\Models\AnneeScolaire;
 use App\Models\Ecole;
 use App\Models\LigneClasse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Barryvdh\DomPDF\Facade\Pdf;
 
@@ -152,7 +153,12 @@ class TimetableController extends Controller
         $lignesGrille = array_keys($disposition['lignes']);
         $placement = $disposition['placement'];
 
-        return view('pedagogie.timetable', compact('classes', 'annees', 'timetable', 'coursesList', 'matieres', 'matieresForGrid', 'enseignants', 'selectedClasse', 'selectedAnnee', 'ecole', 'recesses', 'storedHourRows', 'lignesGrille', 'placement', 'lignesClasse', 'teacherSuggestionMap', 'canEditTimetable', 'isTeacher'));
+        // Impressions groupées (formation modulaire) : filières qui ont des cohortes.
+        $filieresEdt = !$isTeacher && $idEcole ? \App\Models\Filiere::where('id_ecole', $idEcole)
+            ->whereIn('id_filiere', Classe::where('idEcole', $idEcole)->where('mode_evaluation', Classe::MODE_MODULAIRE)->whereNotNull('id_filiere')->pluck('id_filiere'))
+            ->orderBy('nom_filiere')->get(['id_filiere', 'nom_filiere', 'code']) : collect();
+
+        return view('pedagogie.timetable', compact('filieresEdt', 'classes', 'annees', 'timetable', 'coursesList', 'matieres', 'matieresForGrid', 'enseignants', 'selectedClasse', 'selectedAnnee', 'ecole', 'recesses', 'storedHourRows', 'lignesGrille', 'placement', 'lignesClasse', 'teacherSuggestionMap', 'canEditTimetable', 'isTeacher'));
     }
 
     public function store(Request $request)
@@ -354,23 +360,8 @@ class TimetableController extends Controller
         $selectedAnnee = AnneeScolaire::findOrFail($id_annee);
         $ecole = $idEcole ? Ecole::withoutGlobalScopes()->find($idEcole) : null;
 
-        $courses = EmploiDuTemps::with(['matiere', 'module', 'enseignant'])
-            ->where('id_classe', $id_classe)
-            ->where('id_annee_scolaire', $id_annee)
-            ->when($user->droit === 'enseignant', fn ($query) => $query->where('id_enseignant', $user->id_enseignant))
-            ->orderBy('heure_debut')
-            ->get();
-
-        $timetable = $courses->groupBy('jour');
-
-        $disposition = GrilleEmploiDuTemps::disposer((int) $id_classe, (int) $id_annee, $courses);
-        $recesses = $disposition['recreations'];
-        $placement = $disposition['placement'];
-
-        $jours = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
-        $heures = $disposition['horaires'];
-
-        $pdf = Pdf::loadView('pdf.timetable', compact('selectedClasse', 'selectedAnnee', 'ecole', 'timetable', 'recesses', 'jours', 'heures', 'placement') + ['modele' => \App\Support\ModelesEdt::normaliser($request->query('modele')), 'couleur' => $request->boolean('couleur'), 'signataireChoisi' => mb_substr(trim((string) $request->query('signataire', '')), 0, 80) ?: null, 'periode' => $this->periode($request, $selectedClasse)]);
+        $pdf = Pdf::loadView('pdf.timetable', $this->donneesPdfCohorte($selectedClasse, $selectedAnnee, $ecole, $request,
+            $user->droit === 'enseignant' ? (int) $user->id_enseignant : null));
         $pdf->setPaper('a4', 'landscape');
         
         $fichier = 'Emploi_du_temps_' . str_replace(' ', '_', $selectedClasse->nom_classe) . '.pdf';
@@ -401,6 +392,104 @@ class TimetableController extends Controller
             'periode' => self::libellePeriode($request->query('du'), $request->query('au')),
         ])->setPaper('a4', 'landscape');
         $fichier = 'EDT_individuel_'.\Illuminate\Support\Str::slug($enseignant->nom_prenom_enseignant).'.pdf';
+
+        return $request->boolean('affichage') ? $pdf->stream($fichier) : $pdf->download($fichier);
+    }
+
+    /** Données de la page PDF d'une classe ou cohorte (grille, récréations, modèle, période, signataire). */
+    protected function donneesPdfCohorte(Classe $selectedClasse, AnneeScolaire $selectedAnnee, ?Ecole $ecole, Request $request, ?int $seulEnseignant = null, ?Collection $courses = null): array
+    {
+        $courses ??= EmploiDuTemps::with(['matiere', 'module', 'enseignant'])
+            ->where('id_classe', $selectedClasse->id_classe)
+            ->where('id_annee_scolaire', $selectedAnnee->id_anneeScolaire)
+            ->when($seulEnseignant, fn ($query) => $query->where('id_enseignant', $seulEnseignant))
+            ->orderBy('heure_debut')
+            ->get();
+        $disposition = GrilleEmploiDuTemps::disposer((int) $selectedClasse->id_classe, (int) $selectedAnnee->id_anneeScolaire, $courses);
+
+        return [
+            'selectedClasse' => $selectedClasse, 'selectedAnnee' => $selectedAnnee, 'ecole' => $ecole,
+            'timetable' => $courses->groupBy('jour'), 'recesses' => $disposition['recreations'],
+            'jours' => ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'],
+            'heures' => $disposition['horaires'], 'placement' => $disposition['placement'],
+            'modele' => \App\Support\ModelesEdt::normaliser($request->query('modele')), 'couleur' => $request->boolean('couleur'),
+            'signataireChoisi' => mb_substr(trim((string) $request->query('signataire', '')), 0, 80) ?: null,
+            'periode' => $this->periode($request, $selectedClasse),
+        ];
+    }
+
+    /**
+     * Emploi du temps annuel d'une filière (ou de toutes) : les cohortes en formation l'année choisie, une page
+     * chacune, en un seul PDF. Rien à saisir : ce sont les grilles des cohortes.
+     */
+    public function filiere(Request $request)
+    {
+        $user = Auth::user();
+        abort_unless(in_array($user->droit, ['SupAdmin', 'Admin', 'Gestionnaire'], true), 403, 'Permission insuffisante.');
+        $idEcole = (int) (session('idEcole') ?: $user->idEcole);
+        abort_unless($idEcole, 404);
+        $annee = AnneeScolaire::query()->findOrFail((int) ($request->query('annee') ?: session('timetable_id_annee') ?: \App\Support\AnneeAffichee::id($idEcole)));
+        $idFiliere = $request->query('filiere') === 'toutes' ? null : (int) $request->query('filiere');
+        $filiere = $idFiliere ? \App\Models\Filiere::where('id_ecole', $idEcole)->findOrFail($idFiliere) : null;
+        $ecole = Ecole::withoutGlobalScopes()->find($idEcole);
+
+        $cohortes = \App\Support\ClassesAnnee::pourListe(Classe::with('filiere')->where('idEcole', $idEcole)
+            ->where('mode_evaluation', Classe::MODE_MODULAIRE)
+            ->when($filiere, fn ($q) => $q->where('id_filiere', $filiere->id_filiere))
+            ->orderBy('nom_classe')->get(), null, $annee);
+        $cours = EmploiDuTemps::with(['matiere', 'module', 'enseignant'])
+            ->whereIn('id_classe', $cohortes->pluck('id_classe'))->where('id_annee_scolaire', $annee->id_anneeScolaire)
+            ->orderBy('heure_debut')->get()->groupBy('id_classe');
+        $cohortes = $cohortes->filter(fn ($c) => $cours->has($c->id_classe))
+            ->sortBy(fn ($c) => [$c->filiere?->nom_filiere ?? '', -(int) $c->promotion, $c->nom_classe])->values();
+        if ($cohortes->isEmpty()) {
+            return back()->with('error', "Aucune cohorte de cette filière n'a d'emploi du temps pour l'année ".$annee->annee.'.');
+        }
+
+        @set_time_limit(180);
+        $style = '';
+        $pages = [];
+        foreach ($cohortes as $cohorte) {
+            $html = view('pdf.timetable', $this->donneesPdfCohorte($cohorte, $annee, $ecole, $request, null, $cours->get($cohorte->id_classe)))->render();
+            if ($style === '' && preg_match('#<style>(.*?)</style>#s', $html, $m)) {
+                $style = $m[1];
+            }
+            $pages[] = preg_match('#<body[^>]*>(.*)</body>#s', $html, $m) ? $m[1] : '';
+        }
+        $titre = 'Emploi du temps annuel '.($filiere?->nom_filiere ?? 'toutes filières').' '.$annee->annee;
+        $pdf = Pdf::loadView('pdf.timetable_lot', ['titre' => $titre, 'style' => $style, 'pages' => $pages])->setPaper('a4', 'landscape');
+        $fichier = \Illuminate\Support\Str::slug($titre, '_').'.pdf';
+
+        return $request->boolean('affichage') ? $pdf->stream($fichier) : $pdf->download($fichier);
+    }
+
+    /**
+     * Emplois du temps individuels de tous les enseignants qui ont des cours l'année choisie, en un seul PDF :
+     * un récapitulatif des heures, puis une page par enseignant (calculée à partir des grilles des classes).
+     */
+    public function individuels(Request $request)
+    {
+        $user = Auth::user();
+        abort_unless(in_array($user->droit, ['SupAdmin', 'Admin', 'Gestionnaire'], true), 403, 'Permission insuffisante.');
+        $idEcole = (int) (session('idEcole') ?: $user->idEcole);
+        abort_unless($idEcole, 404);
+        $annee = AnneeScolaire::query()->findOrFail((int) ($request->query('annee') ?: session('timetable_id_annee') ?: \App\Support\AnneeAffichee::id($idEcole)));
+        $ecole = Ecole::withoutGlobalScopes()->find($idEcole);
+        $ids = EmploiDuTemps::query()->where('id_annee_scolaire', $annee->id_anneeScolaire)->whereNotNull('id_enseignant')
+            ->whereHas('classe', fn ($q) => $q->where('idEcole', $idEcole))->distinct()->pluck('id_enseignant');
+        $enseignants = Enseignant::query()->where('id_ecole', $idEcole)->whereIn('id_enseignant', $ids)->orderBy('nom_prenom_enseignant')->get();
+        if ($enseignants->isEmpty()) {
+            return back()->with('error', "Aucun enseignant n'a de cours dans les emplois du temps de l'année ".$annee->annee.'.');
+        }
+
+        @set_time_limit(180);
+        $edts = $enseignants->map(fn ($e) => new \App\Support\EmploiDuTempsIndividuel($e, (int) $annee->id_anneeScolaire));
+        $pdf = Pdf::loadView('pdf.timetable_individuels', [
+            'edts' => $edts, 'annee' => $annee, 'ecole' => $ecole,
+            'signataire' => mb_substr(trim((string) $request->query('signataire', '')), 0, 80) ?: 'Le Directeur des Études',
+            'periode' => self::libellePeriode($request->query('du'), $request->query('au')),
+        ])->setPaper('a4', 'landscape');
+        $fichier = 'EDT_individuels_'.\Illuminate\Support\Str::slug($annee->annee, '_').'.pdf';
 
         return $request->boolean('affichage') ? $pdf->stream($fichier) : $pdf->download($fichier);
     }
