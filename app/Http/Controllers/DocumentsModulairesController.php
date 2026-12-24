@@ -130,6 +130,8 @@ class DocumentsModulairesController extends Controller
      */
     public function maquette(Request $request, int $id)
     {
+        // Données personnelles (naissance, parents) et suivi des envois : réservé à la direction.
+        abort_unless(Acces::peutParametrer(), 403, 'Permission insuffisante.');
         $data = $request->validate([
             'reserve' => 'nullable|array', 'reserve.*' => 'integer',
             'session' => 'nullable|date', 'centre' => 'nullable|string|max:120',

@@ -124,7 +124,9 @@
                                 $suiviAttestations = $maquette?->suivi() ?? collect();
                                 $etatsAttestation = ['attente' => ['En attente', 'secondary'], 'a_remettre' => ['Reçue, à remettre', 'primary'], 'gardee' => ['Gardée', 'warning'], 'remise' => ['Remise', 'success']];
                             @endphp
-                            <form method="GET" action="{{ $doc('maquette') }}" class="border rounded-3 p-3 mt-3">
+                            @if($parametrer)
+                            <form method="POST" action="{{ $doc('maquette') }}" class="border rounded-3 p-3 mt-3">
+                                @csrf
                                 <div class="fw-bold mb-1"><i class="bi bi-file-earmark-excel text-success me-1"></i>Maquette pour les attestations</div>
                                 <p class="small text-muted mb-2">Fichier Excel au format demandé pour l'édition des attestations : les apprenants qui ont validé tous leurs modules de compétence.</p>
                                 <div class="row g-2 mb-2">
@@ -147,6 +149,7 @@
                                 @endif
                                 <button class="btn btn-sm btn-outline-success"><i class="bi bi-download me-1"></i>Télécharger la maquette</button>
                             </form>
+                            @endif
 
                             @if($suiviAttestations->isNotEmpty())
                                 <div class="border rounded-3 p-3 mt-3">

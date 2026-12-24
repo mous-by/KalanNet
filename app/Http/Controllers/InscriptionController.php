@@ -248,7 +248,7 @@ class InscriptionController extends Controller
                 if ($ficheEtp) {
                     $etp = [];
                     foreach (\App\Services\Inscriptions\ModeleInscriptionGroupe::COLONNES_ETP as $colonne => [$champ]) {
-                        $etp[$champ] = mb_substr(trim((string) $worksheet->getCell($colonne.$row)->getFormattedValue()), 0, ['def_numero_place' => 30, 'etablissement_origine' => 190, 'cap_origine' => 190, 'mere_nom_prenom' => 190][$champ] ?? 120) ?: null;
+                        $etp[$champ] = mb_substr(\App\Support\Excel\TexteSansFormule::lire($worksheet->getCell($colonne.$row)), 0, ['def_numero_place' => 30, 'etablissement_origine' => 190, 'cap_origine' => 190, 'mere_nom_prenom' => 190][$champ] ?? 120) ?: null;
                     }
                     $etp['reoriente'] = in_array(Str::lower(Str::ascii((string) $etp['reoriente'])), ['oui', 'o', 'yes', '1', 'x'], true);
                     if (array_filter($etp)) {

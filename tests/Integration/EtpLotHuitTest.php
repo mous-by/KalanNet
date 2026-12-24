@@ -119,7 +119,7 @@ class EtpLotHuitTest extends IntegrationTestCase
         $this->get("/modulaire/classes/{$this->classe->id_classe}")->assertOk()->assertSee('Maquette pour les attestations')->assertSee('encore des modules à valider');
 
         // Par défaut : les apprenants sans dette seulement, 17 colonnes.
-        $lignes = $lire($this->get($url.'?session=2026-06-01&centre=IFP TEST')->assertOk());
+        $lignes = $lire($this->post($url, ['session' => '2026-06-01', 'centre' => 'IFP TEST'])->assertOk());
         $this->assertSame(\App\Support\Modulaire\MaquetteAttestations::COLONNES, $lignes[0]);
         $this->assertSame(['AWA', 'COUMBA'], [$lignes[1][2], $lignes[2][2]]);
         $this->assertCount(3, $lignes);
@@ -129,7 +129,7 @@ class EtpLotHuitTest extends IntegrationTestCase
         $this->assertSame('2005-03-14', \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($lignes[1][9])->format('Y-m-d'));
 
         // Bakary envoyé avec un module à valider : rien ne le distingue dans le fichier (17 colonnes).
-        $lignes = $lire($this->get($url.'?reserve[]='.$this->eleves['Bakary']));
+        $lignes = $lire($this->post($url, ['reserve' => [$this->eleves['Bakary']]]));
         $this->assertCount(4, $lignes);
         $this->assertCount(17, $lignes[0]);
         $this->assertNotNull(collect($lignes)->firstWhere(2, 'BAKARY'));

@@ -225,7 +225,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/releves/{type}/{eleve}', 'releve')->whereIn('type', ['notes', 'competences'])->whereNumber('eleve')->name('releve');
         Route::get('/resultats', 'resultats')->name('resultats');
         Route::get('/dettes/{sorte}', 'dettes')->whereIn('sorte', ['sans', 'avec'])->name('dettes');
-        Route::get('/maquette', 'maquette')->name('maquette');
+        Route::post('/maquette', 'maquette')->name('maquette');
         Route::post('/attestations/recues', 'attestationsRecues')->name('attestations.recues');
         Route::post('/attestations/{eleve}/remettre', 'remettreAttestation')->whereNumber('eleve')->name('attestations.remettre');
     });

@@ -42,7 +42,9 @@ class HeuresSupplementairesController extends Controller
     private function contexte(Request $request): array
     {
         $user = Auth::user();
-        abort_unless($user && ($user->droit === 'SupAdmin' || $user->userHasPermission('enseignants_apercu')), 403, 'Permission insuffisante.');
+        // Direction seulement : un formateur ou un parent ne voit pas les volumes horaires et statuts de tous.
+        abort_unless($user && in_array($user->droit, ['SupAdmin', 'Admin', 'Gestionnaire'], true)
+            && ($user->droit === 'SupAdmin' || $user->userHasPermission('enseignants_apercu')), 403, 'Permission insuffisante.');
         $ecole = Acces::ecoleCourante($user);
         abort_unless($ecole, 404);
         $request->validate([

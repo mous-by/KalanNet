@@ -87,7 +87,7 @@ class ExcelModules
             $n = $ligne->getRowIndex();
             $v = [];
             foreach (self::COLONNES as $col => [$cle]) {
-                $v[$cle] = trim((string) $feuille->getCell("{$col}{$n}")->getFormattedValue());
+                $v[$cle] = \App\Support\Excel\TexteSansFormule::lire($feuille->getCell("{$col}{$n}"));
             }
             if (implode('', $v) === '') {
                 continue;

@@ -26,6 +26,9 @@ class AppServiceProvider extends ServiceProvider
     {
         Paginator::useBootstrapFive();
 
+        // Exports Excel : un texte commençant par « = » n'est jamais une formule (injection de formules).
+        \PhpOffice\PhpSpreadsheet\Cell\Cell::setValueBinder(new \App\Support\Excel\TexteSansFormule);
+
         // Vérifications de schéma gardées en cache (SchemaExiste) : oubliées après chaque migration.
         Event::listen(MigrationsEnded::class, fn () => SchemaExiste::oublier());
 
