@@ -46,7 +46,7 @@ class ImportHistoriqueModulaire
     private const STATUTS = [
         'FONCTIONNAIRE DES COLLECTIVITES' => 'fonctionnaire_collectivites', 'FONCTIONNAIRE COLLECTIVITES' => 'fonctionnaire_collectivites',
         'FONCT DES COLLECTIVITES' => 'fonctionnaire_collectivites', "FONCTIONNAIRE DE L'ETAT" => 'fonctionnaire_etat',
-        'CONTRACTUEL COLLECTIVITES' => 'contractuel', 'CONTRACTUEL' => 'contractuel', 'CONVENTIONNAIRE' => 'conventionnaire', 'VACATAIRE' => 'vacataire',
+        'CONTRACTUEL COLLECTIVITES' => 'contractuel_collectivites', 'CONTRACTUEL DES COLLECTIVITES' => 'contractuel_collectivites', 'CONTRACTUEL' => 'contractuel', 'CONVENTIONNAIRE' => 'conventionnaire', 'VACATAIRE' => 'vacataire',
     ];
 
     private const PAYS = ['MALI' => 'Mali', 'RCI' => "Côte d'Ivoire"];
@@ -211,7 +211,7 @@ class ImportHistoriqueModulaire
                 'date_naissance_enseignant' => $this->dateNaissance($r['DATE DE NAISSANCE'] ?? null),
                 'lieu_naissance_enseignant' => mb_substr($this->espaces($r['LIEU DE NAISSANCE'] ?? ''), 0, 100) ?: null,
                 'diplome_enseignant' => mb_substr($this->espaces($r['DIPLÔME'] ?? ''), 0, 100) ?: null,
-                'type_contrat_enseignant' => in_array($statut, ['fonctionnaire_etat', 'fonctionnaire_collectivites'], true) ? 'FONCTIONNAIRE' : ($statut === 'contractuel' ? 'CDI' : null),
+                'type_contrat_enseignant' => in_array($statut, ['fonctionnaire_etat', 'fonctionnaire_collectivites'], true) ? 'FONCTIONNAIRE' : (in_array($statut, ['contractuel', 'contractuel_collectivites'], true) ? 'CDI' : null),
                 'matricule' => mb_substr($matricule, 0, 100),
                 'specialite' => mb_substr($this->espaces($r['SPECIALITE'] ?? ''), 0, 255) ?: null,
                 'pere_nom_prenom' => mb_substr(trim($this->espaces($r['PRENOM PERE'] ?? '').' '.$this->espaces($r['NOM PERE'] ?? '')), 0, 255) ?: null,

@@ -28,7 +28,16 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  */
 class RapportEtp
 {
-    public const TYPES = ['rentree' => 'Rapport de rentrée', 'fin' => "Rapport de fin d'année"];
+    public const TYPES = ['rentree' => 'Rapport de rentrée', 'fin' => "Rapport de fin d'année", 'succinct' => 'Rapport succinct ETP'];
+
+    /** Statuts du modèle de l'académie (rapport succinct ETP), dans l'ordre des colonnes. */
+    public const STATUTS_SUCCINCT = [
+        'fonctionnaire_etat' => "Fonctionnaires de l'Etat",
+        'fonctionnaire_collectivites' => 'Fonctionnaires des CT',
+        'contractuel' => "Contractuels de l'Etat",
+        'contractuel_collectivites' => 'Contractuels des CT',
+        'vacataire' => 'Vacataires',
+    ];
 
     private Collection $cohortes;
     private Collection $eleves;
@@ -62,7 +71,7 @@ class RapportEtp
             ->orderBy('e.nom_eleve')->orderBy('e.prenom_eleve')
             ->get(array_merge(['e.id_eleve', 'e.id_classe', 'e.nom_eleve', 'e.prenom_eleve', 'e.genre_eleve', 'e.matricule', 'e.date_naissance'],
                 $etp ? ['x.reoriente', 'x.etablissement_origine', 'x.cap_origine', 'x.def_numero_place', 'x.exclusion_motif', 'x.exclusion_annee'] : []));
-        $this->enseignants = Enseignant::withoutGlobalScopes()->where('id_ecole', $ecole->idEcole)->where('is_deleted', 0)
+        $this->enseignants = Enseignant::withoutGlobalScopes()->where('id_ecole', $ecole->idEcole)->where(fn ($q) => $q->where('is_deleted', 0)->orWhereNull('is_deleted'))
             ->orderBy('nom_prenom_enseignant')->get()
             ->each(fn ($e) => $e->setAttribute('carriere', CarriereEnseignant::lire($e->id_enseignant)));
     }
@@ -79,7 +88,7 @@ class RapportEtp
 
         return match (true) {
             $statut === 'vacataire', !$statut && $e->type_contrat_enseignant === 'VCT' => 'vacataires',
-            in_array($statut, ['contractuel', 'conventionnaire'], true), !$statut && in_array($e->type_contrat_enseignant, ['CDI', 'CDD'], true) => 'contractuels',
+            in_array($statut, ['contractuel', 'contractuel_collectivites', 'conventionnaire'], true), !$statut && in_array($e->type_contrat_enseignant, ['CDI', 'CDD'], true) => 'contractuels',
             default => 'permanents',
         };
     }
@@ -264,7 +273,7 @@ class RapportEtp
 
     private function ficheProfesseurs(): void
     {
-        $statuts = ['fonctionnaire_etat' => 'F. État', 'fonctionnaire_collectivites' => 'F. C.', 'contractuel' => 'Cont.', 'conventionnaire' => 'Conv.', 'vacataire' => 'Vac.'];
+        $statuts = ['fonctionnaire_etat' => 'F. État', 'fonctionnaire_collectivites' => 'F. C.', 'contractuel' => 'Cont. État', 'contractuel_collectivites' => 'Cont. C.', 'conventionnaire' => 'Conv.', 'vacataire' => 'Vac.'];
         $this->tableau('Tableau : fiche de renseignements actualisés des professeurs',
             [['N°', 'Prénom et nom', 'N° Mle', 'Sexe', 'Statut', 'Corps', 'Diplôme', 'Niveau', 'Catégorie', 'Classe', 'Échelon', 'Grade', 'Spécialité', 'Volume normal (h/sem.)', 'Prise de service']],
             $this->enseignants->values()->map(fn ($e, $i) => [
@@ -343,5 +352,159 @@ class RapportEtp
             $entetes, $this->eleves->filter(fn ($x) => !empty($x->reoriente))->values()->map($ligne));
         $this->tableau('Annexe 3 : liste des élèves orientés physiquement absents', $entetes, [],
             'À compléter par l\'établissement : les élèves orientés qui ne se sont pas présentés ne sont pas inscrits.');
+    }
+    /* ---------------- Rapport succinct (modèle de l'académie, enseignement technique et professionnel) ---------------- */
+
+    /** Colonne du modèle pour un enseignant : statut de sa carrière, sinon déduit du type de contrat. */
+    public static function statutSuccinct(Enseignant $e): string
+    {
+        $statut = $e->carriere->statut_agent ?? null;
+
+        return match (true) {
+            $statut !== null && isset(self::STATUTS_SUCCINCT[$statut]) => $statut,
+            $statut === 'conventionnaire' => 'contractuel',
+            $statut === null && $e->type_contrat_enseignant === 'VCT' => 'vacataire',
+            $statut === null && in_array($e->type_contrat_enseignant, ['CDI', 'CDD'], true) => 'contractuel',
+            default => 'fonctionnaire_etat',
+        };
+    }
+
+    /**
+     * Les trois tableaux du modèle : personnel enseignant par statut et par sexe, CAP (1re et 2e année) et BT (1re à
+     * 4e année) par filière, effectifs et redoublants. Les totaux restent des formules : l'établissement peut corriger
+     * un chiffre, les totaux suivent. La formation modulaire ne fait pas redoubler : redoublants à 0.
+     */
+    public function succinct(): Spreadsheet
+    {
+        $classeur = new Spreadsheet;
+        $classeur->getProperties()->setTitle('Rapport succinct ETP '.$this->annee->annee)->setCreator('KalanNet');
+        $nom = mb_strtoupper((string) ($this->ecole->nomProfessionnel ?: $this->ecole->nomEcole));
+
+        // Tableau 1 : personnel enseignant.
+        $f = $classeur->getActiveSheet()->setTitle('Tab ESP PUBLIC');
+        $f->setCellValue('A2', 'Répartition du personnel enseignant par statut et par sexe — '.$this->annee->annee);
+        $f->mergeCells('A2:J2');
+        $f->setCellValue('A4', 'ETABLIS.');
+        $f->mergeCells('A4:A5');
+        $col = 2;
+        foreach ([...self::STATUTS_SUCCINCT, 'total' => 'TOTAL'] as $cle => $libelle) {
+            $this->groupe($f, $col, 4, $libelle, ['H', 'F', 'T']);
+            $col += 3;
+        }
+        $f->setCellValue('A6', $nom);
+        $col = 2;
+        foreach (array_keys(self::STATUTS_SUCCINCT) as $cle) {
+            $e = $this->enseignants->filter(fn ($x) => self::statutSuccinct($x) === $cle);
+            $femmes = $e->filter(fn ($x) => self::fille($x->genre_enseignant))->count();
+            [$h, $fe, $t] = array_map(fn ($c) => Coordinate::stringFromColumnIndex($c).'6', [$col, $col + 1, $col + 2]);
+            $f->setCellValue($h, $e->count() - $femmes);
+            $f->setCellValue($fe, $femmes);
+            $this->formule($f, $t, "={$h}+{$fe}");
+            $col += 3;
+        }
+        foreach ([0, 1, 2] as $k) {
+            $cellules = array_map(fn ($i) => Coordinate::stringFromColumnIndex(2 + 3 * $i + $k).'6', range(0, count(self::STATUTS_SUCCINCT) - 1));
+            $this->formule($f, Coordinate::stringFromColumnIndex($col + $k).'6', '='.implode('+', $cellules));
+        }
+        $this->cadre($f, 'A4:'.Coordinate::stringFromColumnIndex($col + 2).'6', 'A4:'.Coordinate::stringFromColumnIndex($col + 2).'5');
+        $f->getColumnDimension('A')->setWidth(28);
+
+        $this->niveauxSuccinct($classeur->createSheet(), 'CAP-Tab 2 ESP', 'II-CAP ESP', 'CAP', 2, $nom, 3);
+        $this->niveauxSuccinct($classeur->createSheet(), 'BT-Tab 3 ESP', 'I-BT ESP', 'BT', 4, $nom, 4);
+        $classeur->setActiveSheetIndex(0);
+
+        return $classeur;
+    }
+
+    /** Tableau CAP ou BT : une ligne par filière, effectif total et redoublants (G, F, T) par année, puis le total. */
+    private function niveauxSuccinct(Worksheet $f, string $onglet, string $titre, string $cycle, int $annees, string $nom, int $haut): void
+    {
+        $f->setTitle($onglet);
+        $f->setCellValue('A'.($haut - 2), $titre);
+        $f->getStyle('A'.($haut - 2))->getFont()->setBold(true);
+        $f->setCellValue("A{$haut}", 'ETABLIS.');
+        $f->setCellValue("B{$haut}", 'FILIERES');
+        $f->mergeCells("A{$haut}:A".($haut + 2));
+        $f->mergeCells("B{$haut}:B".($haut + 2));
+        $col = 3;
+        foreach ([...array_map(fn ($n) => $n === 1 ? '1ereA' : $n.'emeA', range(1, $annees)), 'TOTAL'] as $libelle) {
+            $f->setCellValue(Coordinate::stringFromColumnIndex($col).$haut, $libelle);
+            $f->mergeCells(Coordinate::stringFromColumnIndex($col).$haut.':'.Coordinate::stringFromColumnIndex($col + 5).$haut);
+            $this->groupe($f, $col, $haut + 1, 'eff total', ['G', 'F', 'T']);
+            $this->groupe($f, $col + 3, $haut + 1, 'redoubts', ['G', 'F', 'T']);
+            $col += 6;
+        }
+        $derniere = $col - 1;
+
+        // Filières ouvertes cette année (au moins un apprenant), dans l'ordre alphabétique.
+        $filieres = $this->cohortes->where('rapport_cycle', $cycle)->filter(fn ($c) => $c->rapport_niveau <= $annees && $this->elevesDe($c)->isNotEmpty())
+            ->groupBy('rapport_filiere')->sortBy(fn ($g, $nom) => \Illuminate\Support\Str::ascii(mb_strtolower((string) $nom)));
+        $l = $haut + 3;
+        $premiere = $l;
+        foreach ($filieres as $filiere => $groupe) {
+            $f->setCellValue("B{$l}", $filiere ?: 'Filière non renseignée');
+            for ($n = 1; $n <= $annees; $n++) {
+                $e = $groupe->where('rapport_niveau', $n)->flatMap(fn ($c) => $this->elevesDe($c));
+                [$g, $fi] = $this->gft($e);
+                $c0 = 3 + 6 * ($n - 1);
+                $f->setCellValue(Coordinate::stringFromColumnIndex($c0).$l, $g);
+                $f->setCellValue(Coordinate::stringFromColumnIndex($c0 + 1).$l, $fi);
+                $f->setCellValue(Coordinate::stringFromColumnIndex($c0 + 3).$l, 0);
+                $f->setCellValue(Coordinate::stringFromColumnIndex($c0 + 4).$l, 0);
+                foreach ([0, 3] as $d) {
+                    $a = Coordinate::stringFromColumnIndex($c0 + $d).$l;
+                    $b = Coordinate::stringFromColumnIndex($c0 + $d + 1).$l;
+                    $this->formule($f, Coordinate::stringFromColumnIndex($c0 + $d + 2).$l, "={$a}+{$b}");
+                }
+            }
+            // Total de la ligne : somme des années, colonne par colonne.
+            for ($k = 0; $k < 6; $k++) {
+                $cellules = array_map(fn ($n) => Coordinate::stringFromColumnIndex(3 + 6 * ($n - 1) + $k).$l, range(1, $annees));
+                $this->formule($f, Coordinate::stringFromColumnIndex(3 + 6 * $annees + $k).$l, '='.implode('+', $cellules));
+            }
+            $l++;
+        }
+        if ($l === $premiere) {
+            $f->setCellValue("B{$l}", 'Aucune classe '.$cycle);
+            $l++;
+        }
+        $f->setCellValue("B{$l}", 'Total');
+        for ($c = 3; $c <= $derniere; $c++) {
+            $lettre = Coordinate::stringFromColumnIndex($c);
+            $this->formule($f, $lettre.$l, "=SUM({$lettre}{$premiere}:{$lettre}".($l - 1).')');
+        }
+        $f->setCellValue("A{$premiere}", $nom);
+        $f->mergeCells("A{$premiere}:A{$l}");
+        $f->getStyle("A{$premiere}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER)->setWrapText(true);
+        $f->getStyle("B{$l}:".Coordinate::stringFromColumnIndex($derniere).$l)->getFont()->setBold(true);
+        $this->cadre($f, "A{$haut}:".Coordinate::stringFromColumnIndex($derniere).$l, "A{$haut}:".Coordinate::stringFromColumnIndex($derniere).($haut + 2));
+        $f->getColumnDimension('A')->setWidth(22);
+        $f->getColumnDimension('B')->setWidth(34);
+    }
+
+    /** Libellé fusionné sur plusieurs colonnes, avec ses sous-colonnes sur la ligne suivante. */
+    private function groupe(Worksheet $f, int $col, int $ligne, string $libelle, array $sous): void
+    {
+        $f->setCellValue(Coordinate::stringFromColumnIndex($col).$ligne, $libelle);
+        $f->mergeCells(Coordinate::stringFromColumnIndex($col).$ligne.':'.Coordinate::stringFromColumnIndex($col + count($sous) - 1).$ligne);
+        foreach ($sous as $i => $s) {
+            $f->setCellValue(Coordinate::stringFromColumnIndex($col + $i).($ligne + 1), $s);
+        }
+    }
+
+    /** Formule écrite telle quelle (le classeur l'écrit sinon comme du texte, voir TexteSansFormule). */
+    private function formule(Worksheet $f, string $cellule, string $formule): void
+    {
+        $f->setCellValueExplicit($cellule, $formule, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_FORMULA);
+    }
+
+    private function cadre(Worksheet $f, string $plage, string $entete): void
+    {
+        $f->getStyle($plage)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+        $f->getStyle($plage)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $style = $f->getStyle($entete);
+        $style->getFont()->setBold(true);
+        $style->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E7ECF3');
+        $style->getAlignment()->setVertical(Alignment::VERTICAL_CENTER)->setWrapText(true);
     }
 }

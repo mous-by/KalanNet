@@ -17,6 +17,8 @@
                     <ul class="dropdown-menu dropdown-menu-end">
                         <li><a class="dropdown-item" href="{{ route('modulaire.rapport', 'rentree') }}">Rapport de rentrée</a></li>
                         <li><a class="dropdown-item" href="{{ route('modulaire.rapport', 'fin') }}">Rapport de fin d'année</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="{{ route('modulaire.rapport', 'succinct') }}">Rapport succinct (modèle ETP de l'académie)</a></li>
                     </ul>
                 </div>
             @endif

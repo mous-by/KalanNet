@@ -28,7 +28,8 @@ class CarriereEnseignant
     public const STATUTS = [
         'fonctionnaire_etat' => "Fonctionnaire de l'État",
         'fonctionnaire_collectivites' => 'Fonctionnaire des collectivités',
-        'contractuel' => 'Contractuel',
+        'contractuel' => "Contractuel de l'État",
+        'contractuel_collectivites' => 'Contractuel des collectivités',
         'conventionnaire' => 'Conventionnaire',
         'vacataire' => 'Vacataire',
     ];

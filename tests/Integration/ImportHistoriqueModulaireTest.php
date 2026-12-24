@@ -148,6 +148,40 @@ class ImportHistoriqueModulaireTest extends IntegrationTestCase
         $this->assertFalse(DB::table('anneescolaire')->where('id_ecole', $this->ecole)->where('annee', '2015-2016')->exists());
     }
 
+    public function test_rapport_succinct_au_modele_etp(): void
+    {
+        $this->assertSame(0, $this->lancer());
+        $ecole = \App\Models\Ecole::withoutGlobalScopes()->find($this->ecole);
+        $annee = \App\Models\AnneeScolaire::enCours($this->ecole);
+        $chemin = tempnam(sys_get_temp_dir(), 'succinct').'.xlsx';
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx((new \App\Support\Modulaire\RapportEtp($ecole, $annee, 'succinct'))->succinct()))->save($chemin);
+        $x = \PhpOffice\PhpSpreadsheet\IOFactory::load($chemin);
+        @unlink($chemin);
+
+        $this->assertSame(['Tab ESP PUBLIC', 'CAP-Tab 2 ESP', 'BT-Tab 3 ESP'], $x->getSheetNames());
+        // Le formateur fonctionnaire des collectivités : colonne « Fonctionnaires des CT », H ; total en formule.
+        $prof = $x->getSheet(0);
+        $this->assertSame("Fonctionnaires des CT", $prof->getCell('E4')->getValue());
+        $this->assertSame(1, (int) $prof->getCell('E6')->getCalculatedValue());
+        $this->assertSame(1, (int) $prof->getCell('S6')->getCalculatedValue());
+        $this->assertTrue($prof->getCell('S6')->isFormula());
+
+        // BT : la filière AA (promotion 2024, deux filles), redoublants à 0.
+        $bt = $x->getSheet(2);
+        $debut = (int) substr((string) $annee->annee, 0, 4);
+        $niveau = $debut - 2024 + 1;
+        $this->assertSame('Agroalimentaire', $bt->getCell('B7')->getValue());
+        $colF = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(3 + 6 * ($niveau - 1) + 1);
+        $this->assertSame(2, (int) $bt->getCell($colF.'7')->getCalculatedValue());
+        // L'apprenant sans filière ni promotion (inscrit cette année, 1re année) : ligne « Filière à préciser ».
+        $this->assertSame('Filière à préciser', $bt->getCell('B8')->getValue());
+        $this->assertSame(1, (int) $bt->getCell('E8')->getCalculatedValue());
+        $this->assertSame('Total', $bt->getCell('B9')->getValue());
+        $this->assertSame(3, (int) $bt->getCell('AC9')->getCalculatedValue());
+        $this->assertSame(0, (int) $bt->getCell('AF9')->getCalculatedValue());
+        $this->assertSame('Aucune classe CAP', $x->getSheet(1)->getCell('B6')->getValue());
+    }
+
     public function test_refus_si_l_ecole_n_est_pas_vide(): void
     {
         $this->assertSame(0, $this->lancer());

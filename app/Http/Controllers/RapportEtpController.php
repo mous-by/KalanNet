@@ -20,7 +20,8 @@ class RapportEtpController extends Controller
         abort_unless(Acces::peutVoir(), 403, 'Permission insuffisante.');
         $annee = AnneeScolaire::find($request->integer('annee')) ?? AnneeScolaire::enCours((int) $ecole->idEcole) ?? abort(404);
         $ecole = Ecole::withoutGlobalScopes()->with('academieRef')->find($ecole->idEcole);
-        $classeur = (new RapportEtp($ecole, $annee, $type))->classeur();
+        $rapport = new RapportEtp($ecole, $annee, $type);
+        $classeur = $type === 'succinct' ? $rapport->succinct() : $rapport->classeur();
         $fichier = Str::slug(RapportEtp::TYPES[$type].' '.$annee->annee).'.xlsx';
 
         return response()->streamDownload(fn () => (new Xlsx($classeur))->save('php://output'), $fichier,

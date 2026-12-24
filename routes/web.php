@@ -203,7 +203,7 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/modulaire/anciens/{id}', 'destroy')->whereNumber('id')->name('modulaire.anciens.destroy');
     });
     Route::post('/modulaire/classes/{id}/transmettre', [\App\Http\Controllers\TransmissionsModulairesController::class, 'transmettre'])->whereNumber('id')->name('modulaire.transmettre');
-    Route::get('/modulaire/rapport/{type}', [\App\Http\Controllers\RapportEtpController::class, 'telecharger'])->whereIn('type', ['rentree', 'fin'])->name('modulaire.rapport');
+    Route::get('/modulaire/rapport/{type}', [\App\Http\Controllers\RapportEtpController::class, 'telecharger'])->whereIn('type', ['rentree', 'fin', 'succinct'])->name('modulaire.rapport');
     Route::get('/territoire/listes-modulaires', [\App\Http\Controllers\TransmissionsModulairesController::class, 'territoire'])->name('territoire.listes-modulaires');
     Route::get('/territoire/listes-modulaires/{id}/pdf', [\App\Http\Controllers\TransmissionsModulairesController::class, 'pdf'])->whereNumber('id')->name('territoire.listes-modulaires.pdf');
     // Formation modulaire côté parents : relevé de l'enfant (sessions arrêtées seulement)
