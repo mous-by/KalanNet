@@ -77,6 +77,12 @@ class NotesModulairesController extends Controller
             'formateurs' => AffectationModule::where('id_classe', $classe->id_classe)->with('enseignant:id_enseignant,nom_prenom_enseignant')->get()
                 ->mapWithKeys(fn ($a) => [$a->id_module => $a->enseignant?->nom_prenom_enseignant]),
             'nbEvalues' => $lignes->where('evalue', true)->count(),
+            'transmissions' => DB::table('transmissions_modulaires')->where('id_classe', $classe->id_classe)->orderByDesc('created_at')->limit(4)->get(['titre', 'created_at']),
+            // Changement de groupe ou de promotion : les autres cohortes de la même filière.
+            'autresCohortes' => Acces::peutParametrer()
+                ? Classe::where('mode_evaluation', Classe::MODE_MODULAIRE)->where('id_filiere', $classe->id_filiere)
+                    ->where('id_classe', '!=', $classe->id_classe)->orderByDesc('promotion')->orderBy('nom_classe')->get(['id_classe', 'nom_classe'])
+                : collect(),
         ]);
     }
 
@@ -302,6 +308,29 @@ class NotesModulairesController extends Controller
     }
 
     /* ---------------- Outils ---------------- */
+
+    /**
+     * Changement de groupe ou de promotion d'un apprenant, dans la même filière. Ses notes restent attachées aux
+     * sessions de son ancienne cohorte : la nouvelle les reprend (un module validé reste acquis).
+     */
+    public function changerCohorte(Request $request, int $id)
+    {
+        $this->autoriser();
+        abort_unless(Acces::peutParametrer(), 403, 'Permission insuffisante.');
+        $classe = $this->cohorte($id);
+        $data = $request->validate(['id_eleve' => 'required|integer', 'id_cible' => 'required|integer'], [], ['id_cible' => 'nouvelle cohorte']);
+
+        $apprenant = ResultatsCohorte::apprenants($classe)->firstWhere('id_eleve', (int) $data['id_eleve'])
+            ?? throw \Illuminate\Validation\ValidationException::withMessages(['id_eleve' => 'Cet apprenant n\'est pas dans la cohorte.']);
+        $cible = Classe::where('mode_evaluation', Classe::MODE_MODULAIRE)->where('id_filiere', $classe->id_filiere)
+            ->where('id_classe', '!=', $classe->id_classe)->find((int) $data['id_cible'])
+            ?? throw \Illuminate\Validation\ValidationException::withMessages(['id_cible' => 'Choisissez une autre cohorte de la même filière.']);
+
+        DB::table('eleve')->where('id_eleve', $apprenant->id_eleve)->where('id_ecole', $classe->idEcole)->update(['id_classe' => $cible->id_classe]);
+
+        return redirect()->route('modulaire.classe', $cible->id_classe)
+            ->with('success', "{$apprenant->nom_eleve} {$apprenant->prenom_eleve} passe dans la cohorte {$cible->nom_classe} ; ses modules validés restent acquis.");
+    }
 
     protected function autoriser(): void
     {

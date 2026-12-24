@@ -62,6 +62,28 @@
                             <div class="form-text">Compte la scolarité au lycée dans les rapports du secondaire.</div>
                         </div>
                     @endif
+                    @php
+                        $classeEtp = \App\Models\Classe::find($eleve->id_classe);
+                        $etp = $eleve->id_eleve ? \Illuminate\Support\Facades\DB::table('eleves_etp')->where('id_eleve', $eleve->id_eleve)->first() : null;
+                    @endphp
+                    @if($classeEtp?->estModulaire() || $etp)
+                        <div class="col-12"><div class="fw-bold small text-uppercase text-muted mt-2">Formation modulaire (ETP)</div></div>
+                        <div class="col-md-4"><label class="form-label small fw-bold text-uppercase" for="etp_def_lieu">Lieu du DEF</label>
+                            <input type="text" name="etp[def_lieu]" id="etp_def_lieu" class="form-control" maxlength="120" value="{{ old('etp.def_lieu', $etp?->def_lieu) }}"></div>
+                        <div class="col-md-4"><label class="form-label small fw-bold text-uppercase" for="etp_def_numero">N° de place au DEF</label>
+                            <input type="text" name="etp[def_numero_place]" id="etp_def_numero" class="form-control" maxlength="30" value="{{ old('etp.def_numero_place', $etp?->def_numero_place) }}"></div>
+                        <div class="col-md-4"><label class="form-label small fw-bold text-uppercase" for="etp_cap">CAP d'origine</label>
+                            <input type="text" name="etp[cap_origine]" id="etp_cap" class="form-control" maxlength="190" value="{{ old('etp.cap_origine', $etp?->cap_origine) }}" placeholder="Pour un BT après un CAP"></div>
+                        <div class="col-md-4"><div class="form-check mt-4"><input type="hidden" name="etp[reoriente]" value="0">
+                            <input class="form-check-input" type="checkbox" name="etp[reoriente]" value="1" id="etp_reoriente" @checked(old('etp.reoriente', $etp?->reoriente))>
+                            <label class="form-check-label" for="etp_reoriente">Réorienté ou transféré</label></div></div>
+                        <div class="col-md-8"><label class="form-label small fw-bold text-uppercase" for="etp_origine">Établissement d'origine</label>
+                            <input type="text" name="etp[etablissement_origine]" id="etp_origine" class="form-control" maxlength="190" value="{{ old('etp.etablissement_origine', $etp?->etablissement_origine) }}"></div>
+                        <div class="col-md-8"><label class="form-label small fw-bold text-uppercase" for="etp_exclusion">Exclusion : motif</label>
+                            <input type="text" name="etp[exclusion_motif]" id="etp_exclusion" class="form-control" maxlength="255" value="{{ old('etp.exclusion_motif', $etp?->exclusion_motif) }}"></div>
+                        <div class="col-md-4"><label class="form-label small fw-bold text-uppercase" for="etp_exclusion_annee">Année de l'exclusion</label>
+                            <input type="number" name="etp[exclusion_annee]" id="etp_exclusion_annee" class="form-control" min="1980" max="{{ date('Y') + 1 }}" value="{{ old('etp.exclusion_annee', $etp?->exclusion_annee) }}"></div>
+                    @endif
                     <div class="col-md-4">
                         <label class="form-label small fw-bold text-uppercase">{{ __('eleves.label_adresse') }}</label>
                         <input type="text" name="adresse_eleve" class="form-control" value="{{ old('adresse_eleve', $eleve->adresse_eleve) }}">

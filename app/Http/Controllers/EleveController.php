@@ -193,9 +193,32 @@ class EleveController extends Controller
             'date_inscription' => 'nullable|date',
             'id_matiere_lv2' => ['nullable', 'integer', Rule::exists('matiere', 'id_matiere')->where('est_lv2', true)],
             ...\App\Support\PhotoEleve::regles(false),
+            // Formation modulaire (ETP) : champs de la fiche prévus au cahier des charges.
+            'etp' => 'nullable|array',
+            'etp.def_lieu' => 'nullable|string|max:120',
+            'etp.def_numero_place' => 'nullable|string|max:30',
+            'etp.reoriente' => 'nullable|boolean',
+            'etp.etablissement_origine' => 'nullable|string|max:190',
+            'etp.cap_origine' => 'nullable|string|max:190',
+            'etp.exclusion_motif' => 'nullable|string|max:255',
+            'etp.exclusion_annee' => 'nullable|integer|between:1980,'.(date('Y') + 1),
         ], \App\Support\CasSocial::messages());
 
         $classe = Classe::where('idEcole', session('idEcole'))->findOrFail($data['id_classe']);
+        if ($request->has('etp')) {
+            $etp = $data['etp'] ?? [];
+            DB::table('eleves_etp')->updateOrInsert(['id_eleve' => $eleve->id_eleve], [
+                'id_ecole' => $eleve->id_ecole,
+                'def_lieu' => $etp['def_lieu'] ?? null,
+                'def_numero_place' => $etp['def_numero_place'] ?? null,
+                'reoriente' => !empty($etp['reoriente']),
+                'etablissement_origine' => $etp['etablissement_origine'] ?? null,
+                'cap_origine' => $etp['cap_origine'] ?? null,
+                'exclusion_motif' => $etp['exclusion_motif'] ?? null,
+                'exclusion_annee' => $etp['exclusion_annee'] ?? null,
+                'updated_at' => now(),
+            ]);
+        }
 
         // La LV2 ne concerne que le secondaire (champ masqué sinon).
         if (!\App\Support\Lv2::classeConcernee($classe)) {

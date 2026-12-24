@@ -655,6 +655,13 @@ class EvaluationController extends Controller
         ]);
 
         $classe = Classe::find((int) $data['id_classe']);
+        // Classe de l'école active seulement (portée de l'école) ; une cohorte modulaire se note par module.
+        if (!$classe) {
+            throw ValidationException::withMessages(['id_classe' => 'Classe introuvable.']);
+        }
+        if ($classe->estModulaire()) {
+            throw ValidationException::withMessages(['id_classe' => 'Cohorte modulaire : saisissez les notes dans Formation modulaire, module par module.']);
+        }
         $this->ensureTeacherCanEvaluate((int) $data['id_classe'], (int) $data['id_matiere']);
         if (Ordres::surDix($classe?->ordreEnseignement)) {
             if (empty($data['mois'])) {

@@ -147,6 +147,12 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/enseignants/salaires/paiement', [TeacherSalaryController::class, 'storePayment'])->name('enseignants.salaires.pay');
     Route::get('/enseignants/{id}', [EnseignantController::class, 'show'])->name('enseignants.show');
     Route::get('/enseignants/{id}/edit', [EnseignantController::class, 'edit'])->name('enseignants.edit');
+    Route::controller(\App\Http\Controllers\EnseignantExperienceController::class)->group(function () {
+        Route::post('/enseignants/{id}/experiences', 'ajouter')->whereNumber('id')->name('enseignants.experiences.store');
+        Route::delete('/enseignants/{id}/experiences/{experience}', 'retirer')->whereNumber(['id', 'experience'])->name('enseignants.experiences.destroy');
+        Route::get('/enseignants/{id}/fiche-actualisation', 'fiche')->whereNumber('id')->name('enseignants.fiche-actualisation');
+        Route::post('/enseignants/{id}/actualiser', 'actualiser')->whereNumber('id')->name('enseignants.actualiser');
+    });
     Route::put('/enseignants/{id}', [EnseignantController::class, 'update'])->name('enseignants.update');
     Route::patch('/enseignants/{id}/archive', [EnseignantController::class, 'archive'])->name('enseignants.archive');
     Route::patch('/enseignants/{id}/reactivate', [EnseignantController::class, 'reactivate'])->name('enseignants.reactivate');
@@ -185,7 +191,18 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/{id}/modules/{module}/notes', 'enregistrer')->whereNumber(['id', 'module'])->name('notes');
         Route::post('/{id}/modules/{module}/arreter', 'arreter')->whereNumber(['id', 'module'])->name('arreter');
         Route::post('/{id}/modules/{module}/session-suivante', 'sessionSuivante')->whereNumber(['id', 'module'])->name('session-suivante');
+        Route::post('/{id}/changer-cohorte', 'changerCohorte')->whereNumber('id')->name('changer-cohorte');
     });
+    // Formation modulaire, lot 8 : anciens apprenants (insertion) et listes finales transmises à l'Académie.
+    Route::controller(\App\Http\Controllers\AnciensApprenantsController::class)->group(function () {
+        Route::get('/modulaire/anciens', 'index')->name('modulaire.anciens');
+        Route::post('/modulaire/classes/{id}/anciens', 'inscrire')->whereNumber('id')->name('modulaire.anciens.inscrire');
+        Route::put('/modulaire/anciens/{id}', 'update')->whereNumber('id')->name('modulaire.anciens.update');
+        Route::delete('/modulaire/anciens/{id}', 'destroy')->whereNumber('id')->name('modulaire.anciens.destroy');
+    });
+    Route::post('/modulaire/classes/{id}/transmettre', [\App\Http\Controllers\TransmissionsModulairesController::class, 'transmettre'])->whereNumber('id')->name('modulaire.transmettre');
+    Route::get('/territoire/listes-modulaires', [\App\Http\Controllers\TransmissionsModulairesController::class, 'territoire'])->name('territoire.listes-modulaires');
+    Route::get('/territoire/listes-modulaires/{id}/pdf', [\App\Http\Controllers\TransmissionsModulairesController::class, 'pdf'])->whereNumber('id')->name('territoire.listes-modulaires.pdf');
     // Formation modulaire côté parents : relevé de l'enfant (sessions arrêtées seulement)
     Route::get('/parent/modulaire/{eleve}/releve/{type}', [\App\Http\Controllers\ParentModulaireController::class, 'releve'])
         ->whereNumber('eleve')->whereIn('type', ['notes', 'competences'])->name('parent.modulaire.releve');

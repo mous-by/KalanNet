@@ -10,6 +10,7 @@
             @if(\App\Support\Modulaire\Acces::peutGererFrais() || auth()->user()->id_enseignant)
                 <a href="{{ route('modulaire.frais') }}" class="btn btn-sm btn-light"><i class="bi bi-cash-coin me-1"></i>Frais de correction</a>
             @endif
+            <a href="{{ route('modulaire.anciens') }}" class="btn btn-sm btn-light"><i class="bi bi-briefcase me-1"></i>Anciens apprenants</a>
             @if(\App\Support\Modulaire\Acces::peutParametrer())
                 <a href="{{ route('configuration.modulaire') }}#cohortes" class="btn btn-sm btn-light"><i class="bi bi-gear me-1"></i>Cycles, filières, modules et classes</a>
             @endif

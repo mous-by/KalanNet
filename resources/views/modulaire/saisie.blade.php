@@ -103,7 +103,7 @@
                                     <td class="text-center">{{ $fmt($r['session2']) }}@if($r['sessions'] > 2)<sup class="text-muted" title="{{ $r['sessions'] }} sessions passées">({{ $r['sessions'] }}e)</sup>@endif</td>
                                     <td class="text-center">
                                         @if(!$convoque)
-                                            <span class="text-muted small">Validé avant</span>
+                                            <span class="text-muted small">{{ $r['acquis'] ? 'Acquis (cohorte précédente)' : 'Validé avant' }}</span>
                                         @elseif($peutEcrire)
                                             <div class="d-flex align-items-center gap-2 justify-content-center">
                                                 <input type="number" name="notes[{{ $a->id_eleve }}]" class="form-control form-control-sm text-center js-note" style="max-width:5.5rem"

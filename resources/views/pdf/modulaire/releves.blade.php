@@ -23,7 +23,7 @@
                         <td class="c">{{ str_replace('.', ',', (string) $l['module']->coefficient()) }}</td>
                         <td class="c">{{ $n($l['session1']) }}</td>
                         <td class="c">{{ $n($l['session2']) }}</td>
-                        <td class="c {{ $l['observation'] }}">{{ mb_strtoupper($libelles[$l['observation']]) }}</td>
+                        <td class="c {{ $l['observation'] }}">{{ mb_strtoupper($libelles[$l['observation']]) }}@if(!empty($l['acquis']))<br><small>acquis antérieur</small>@endif</td>
                     </tr>
                 @empty
                     <tr><td colspan="6" class="c">Aucun module évalué pour l'instant.</td></tr>

@@ -48,6 +48,29 @@ class WhatsApp
      */
     public function envoyerAbsence(string $numero, array $d): bool
     {
+        return $this->envoyer($numero, self::texteAbsence($d), (string) config('services.whatsapp.meta.template', 'absence_eleve'),
+            [$d['eleve'], $d['statut'], $d['appel'], $d['date'], $d['ecole']]);
+    }
+
+    /** Formation modulaire : résultat d'un module à l'arrêt d'une session (« Validé », « Session » = reprise). */
+    public static function texteResultatModule(array $d): string
+    {
+        return "*{$d['ecole']}*\nBonjour, résultat de *{$d['eleve']}* au module {$d['module']} (session {$d['session']}) : *{$d['resultat']}*.\n"
+            .'Pour toute question, contactez l’école.';
+    }
+
+    /**
+     * @param  array{eleve: string, module: string, session: int|string, resultat: string, ecole: string}  $d
+     */
+    public function envoyerResultatModule(string $numero, array $d): bool
+    {
+        return $this->envoyer($numero, self::texteResultatModule($d), (string) config('services.whatsapp.meta.template_module', 'resultat_module'),
+            [$d['eleve'], $d['module'], $d['session'], $d['resultat'], $d['ecole']]);
+    }
+
+    /** Meta : modèle approuvé et ses paramètres ; UltraMsg : le texte. */
+    private function envoyer(string $numero, string $texte, string $modele, array $parametres): bool
+    {
         if (!$this->actif()) {
             return false;
         }
@@ -60,12 +83,11 @@ class WhatsApp
                         'to' => $numero,
                         'type' => 'template',
                         'template' => [
-                            'name' => config('services.whatsapp.meta.template', 'absence_eleve'),
+                            'name' => $modele,
                             'language' => ['code' => config('services.whatsapp.meta.langue', 'fr')],
                             'components' => [[
                                 'type' => 'body',
-                                'parameters' => array_map(fn ($v) => ['type' => 'text', 'text' => (string) $v],
-                                    [$d['eleve'], $d['statut'], $d['appel'], $d['date'], $d['ecole']]),
+                                'parameters' => array_map(fn ($v) => ['type' => 'text', 'text' => (string) $v], $parametres),
                             ]],
                         ],
                     ]),
@@ -73,7 +95,7 @@ class WhatsApp
                     ->post('https://api.ultramsg.com/'.config('services.whatsapp.ultramsg.instance').'/messages/chat', [
                         'token' => config('services.whatsapp.ultramsg.token'),
                         'to' => '+'.$numero,
-                        'body' => self::texteAbsence($d),
+                        'body' => $texte,
                     ]),
             };
 

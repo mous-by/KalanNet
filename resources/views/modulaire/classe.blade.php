@@ -28,6 +28,25 @@
                     <a class="btn btn-sm btn-outline-success" target="_blank" href="{{ $doc('dettes', ['sans']) }}"><i class="bi bi-check2-all me-1"></i>Sans dette</a>
                     <a class="btn btn-sm btn-outline-warning" target="_blank" href="{{ $doc('dettes', ['avec']) }}"><i class="bi bi-exclamation-diamond me-1"></i>Avec dette</a>
                 </div>
+                @if(\App\Support\Modulaire\Acces::peutParametrer())
+                    {{-- Envoi numérique à l'Académie (le papier signé fait foi) ; diplômés vers les anciens apprenants. --}}
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        @foreach(['sans' => 'Transmettre « sans dette » à l\'Académie', 'avec' => 'Transmettre « avec dette » à l\'Académie'] as $sorte => $libelle)
+                            <form method="POST" action="{{ route('modulaire.transmettre', $classe->id_classe) }}" onsubmit="return confirm('Transmettre cette liste à l\'Académie ?');">
+                                @csrf <input type="hidden" name="sorte" value="{{ $sorte }}">
+                                <button class="btn btn-sm btn-outline-primary"><i class="bi bi-send me-1"></i>{{ $libelle }}</button>
+                            </form>
+                        @endforeach
+                        <form method="POST" action="{{ route('modulaire.anciens.inscrire', $classe->id_classe) }}" onsubmit="return confirm('Ajouter les diplômés de la cohorte aux anciens apprenants ?');">
+                            @csrf <button class="btn btn-sm btn-outline-success"><i class="bi bi-briefcase me-1"></i>Ajouter les diplômés aux anciens</button>
+                        </form>
+                    </div>
+                    @if($transmissions->isNotEmpty())
+                        <div class="small text-muted mb-3">Dernières transmissions :
+                            @foreach($transmissions as $t){{ $t->titre }} ({{ \Illuminate\Support\Carbon::parse($t->created_at)->format('d/m/Y') }})@if(!$loop->last) · @endif @endforeach
+                        </div>
+                    @endif
+                @endif
                 <div class="d-flex flex-wrap gap-2 small mb-3">
                     <span class="text-muted">Excel :</span>
                     <a href="{{ $doc('liste') }}?format=xlsx">liste</a> ·
@@ -46,6 +65,14 @@
                             <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ $palier('resultats') }}"><i class="bi bi-table me-1"></i>Résultats {{ $cycle->palier_code }}</a>
                             <a class="btn btn-sm btn-outline-success" target="_blank" href="{{ $palier('dettes', ['sans']) }}"><i class="bi bi-check2-all me-1"></i>Sans dette {{ $cycle->palier_code }}</a>
                             <a class="btn btn-sm btn-outline-warning" target="_blank" href="{{ $palier('dettes', ['avec']) }}"><i class="bi bi-exclamation-diamond me-1"></i>Avec dette {{ $cycle->palier_code }}</a>
+                            @if(\App\Support\Modulaire\Acces::peutParametrer())
+                                @foreach(['sans', 'avec'] as $sorte)
+                                    <form method="POST" action="{{ route('modulaire.transmettre', $classe->id_classe) }}" onsubmit="return confirm('Transmettre cette liste à l\'Académie ?');">
+                                        @csrf <input type="hidden" name="sorte" value="{{ $sorte }}"><input type="hidden" name="palier" value="1">
+                                        <button class="btn btn-sm btn-outline-primary"><i class="bi bi-send me-1"></i>Transmettre « {{ $sorte }} dette » {{ $cycle->palier_code }}</button>
+                                    </form>
+                                @endforeach
+                            @endif
                         </div>
                     </div>
                 @endif
@@ -74,6 +101,32 @@
                     </form>
                 @endif
             </div>
+
+            @if($autresCohortes->isNotEmpty() && $apprenants->isNotEmpty())
+                <details class="border rounded-3 p-3 mb-4">
+                    <summary class="fw-bold"><i class="bi bi-arrow-left-right me-1"></i>Changer un apprenant de groupe ou de promotion</summary>
+                    <form method="POST" action="{{ route('modulaire.changer-cohorte', $classe->id_classe) }}" class="row g-2 align-items-end mt-2"
+                          onsubmit="return confirm('Changer cet apprenant de cohorte ?');">
+                        @csrf
+                        <div class="col-sm-5">
+                            <label class="form-label small mb-1">Apprenant</label>
+                            <select name="id_eleve" class="form-select form-select-sm" required>
+                                <option value="">Choisir</option>
+                                @foreach($apprenants as $a)<option value="{{ $a->id_eleve }}">{{ mb_strtoupper($a->nom_eleve) }} {{ $a->prenom_eleve }}</option>@endforeach
+                            </select>
+                        </div>
+                        <div class="col-sm-5">
+                            <label class="form-label small mb-1">Nouvelle cohorte (même filière)</label>
+                            <select name="id_cible" class="form-select form-select-sm" required>
+                                <option value="">Choisir</option>
+                                @foreach($autresCohortes as $c)<option value="{{ $c->id_classe }}">{{ $c->nom_classe }}</option>@endforeach
+                            </select>
+                        </div>
+                        <div class="col-sm-2"><button class="btn btn-sm btn-primary w-100">Changer</button></div>
+                        <div class="col-12 form-text">Les modules déjà validés restent acquis ; les autres notes sont reprises dans la nouvelle cohorte.</div>
+                    </form>
+                </details>
+            @endif
 
             @if($lignes->isEmpty())
                 <p class="text-muted text-center py-4 mb-0">La filière n'a pas encore de modules.</p>

@@ -590,6 +590,32 @@
     </ul>
     <div class="doc-note">Seul le formateur désigné d'un module (voir l'étape 2) peut émarger ou noter sa présence
     sur ce module : désignez les formateurs avant le début des cours.</div>
+
+    <h5 class="fw-bold mt-4">7. Changer un apprenant de groupe ou de promotion</h5>
+    <p>Dans la cohorte, <strong>« Changer un apprenant de groupe ou de promotion »</strong> le place dans une autre
+    cohorte de la même filière. Ses modules validés restent acquis (« acquis antérieur » sur le relevé) et il n'est pas
+    convoqué pour eux ; ses autres notes sont reprises dans la nouvelle cohorte.</p>
+
+    <h5 class="fw-bold mt-4">8. Listes finales, diplômés et insertion</h5>
+    <ul>
+        <li><strong>Transmettre à l'Académie</strong> : depuis la cohorte, les listes « sans dette » et « avec dette »
+        (et celles du palier CAP) partent sous forme numérique ; l'Académie les retrouve dans son menu
+        « Listes de la formation modulaire ». Le papier signé reste le document officiel. L'établissement doit être
+        rattaché à son académie.</li>
+        <li><strong>Ajouter les diplômés aux anciens</strong> : quand tout le référentiel est évalué, les apprenants sans
+        dette rejoignent <strong>Formation modulaire → Anciens apprenants</strong>. On y note l'employeur, le poste, la
+        date d'embauche et le téléphone, pour suivre l'insertion (export Excel).</li>
+        <li><strong>WhatsApp</strong> : si l'école a activé WhatsApp pour les parents, le parent à informer reçoit aussi
+        le résultat du module à l'arrêt de la session (avec l'annonce d'une reprise en cas d'échec).</li>
+    </ul>
+
+    <h5 class="fw-bold mt-4">9. Fiche élève et fiche enseignant</h5>
+    <p>La fiche d'un apprenant en formation modulaire a une partie <strong>« Formation modulaire (ETP) »</strong> : lieu et
+    numéro de place au DEF, réorientation ou transfert et établissement d'origine, CAP d'origine, exclusion (motif,
+    année). La fiche d'un enseignant a un onglet <strong>Expérience</strong> (employeurs et postes) et une
+    <strong>fiche d'actualisation</strong> à imprimer, faire vérifier et signer ; « Fiche reçue » note la date.</p>
+    <div class="doc-note">École mixte : une cohorte modulaire n'apparaît ni dans Notes &amp; Évaluations ni dans Générer
+    Bulletins ; ses relevés remplacent le bulletin.</div>
     @endif
 
     <h4 id="doc-11" class="fw-bold text-uppercase mt-5 mb-3 border-bottom pb-2">{{ $numCatalogue }}. Catalogue rapide : « où trouver quoi »</h4>

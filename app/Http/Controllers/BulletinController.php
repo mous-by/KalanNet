@@ -541,6 +541,12 @@ class BulletinController extends Controller
         if ($user->droit !== 'SupAdmin' && (int) $classe->idEcole !== (int) (session('idEcole') ?: $user->idEcole)) {
             abort(403);
         }
+        // École mixte : une cohorte modulaire n'a pas de bulletin, ses relevés sont dans la formation modulaire.
+        if ($classe->estModulaire()) {
+            throw new \Illuminate\Http\Exceptions\HttpResponseException(request()->expectsJson()
+                ? response()->json(['message' => 'Cohorte modulaire : pas de bulletin, voyez les relevés de la formation modulaire.', 'code' => 'cohorte_modulaire'], 422)
+                : redirect()->route('modulaire.classe', $classe->id_classe)->with('success', 'Cohorte modulaire : les relevés de notes et de compétences remplacent le bulletin.'));
+        }
     }
 
     protected function authorizeBulletinGeneration(): void

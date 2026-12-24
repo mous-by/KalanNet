@@ -62,17 +62,19 @@ class DocumentsModulaires
     public function modulesEvalues(bool $competencesSeulement = false): Collection
     {
         return $this->resultats->modules
-            ->filter(fn ($m) => $this->resultats->evalue($m->id_module) && (!$competencesSeulement || !$m->enseignement_general))
+            ->filter(fn ($m) => ($this->resultats->evalue($m->id_module) || $this->resultats->aDesAcquis($m->id_module)) && (!$competencesSeulement || !$m->enseignement_general))
             ->values();
     }
 
     /** Relevé d'un apprenant : modules évalués, Session 1, Session 2, observation, moyenne, mention. */
     public function releve(object $apprenant, bool $competences): array
     {
-        $lignes = $this->modulesEvalues($competences)->map(function ($m) use ($apprenant) {
+        $lignes = $this->modulesEvalues($competences)
+            ->filter(fn ($m) => $this->resultats->evaluePour($apprenant->id_eleve, $m->id_module))
+            ->values()->map(function ($m) use ($apprenant) {
             $r = $this->resultats->resultat($apprenant->id_eleve, $m->id_module);
 
-            return ['module' => $m, 'session1' => $r['session1'], 'session2' => $r['session2'], 'retenue' => $r['retenue'], 'observation' => $r['observation']];
+            return ['module' => $m, 'session1' => $r['session1'], 'session2' => $r['session2'], 'retenue' => $r['retenue'], 'observation' => $r['observation'], 'acquis' => $r['acquis']];
         });
         $moyenne = $this->resultats->moyenne($apprenant->id_eleve, $competences);
         $moyenneCompetences = $competences ? $moyenne : $this->resultats->moyenne($apprenant->id_eleve, true);
@@ -125,7 +127,8 @@ class DocumentsModulaires
         $t = $this->tableau();
         $evalues = $t['modules']->count();
         $lignes = $t['lignes']->map(function ($l) use ($t) {
-            $l['a_reprendre'] = $t['modules']->filter(fn ($m) => $l['notes'][$m->id_module]['observation'] !== CalculModulaire::VALIDE)
+            // Un module que la cohorte n'a pas encore évalué n'est une dette pour personne.
+            $l['a_reprendre'] = $t['modules']->filter(fn ($m) => $l['notes'][$m->id_module]['observation'] === CalculModulaire::SESSION)
                 ->pluck('numero')->values()->all();
 
             return $l;

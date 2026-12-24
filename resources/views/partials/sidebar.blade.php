@@ -173,6 +173,12 @@
                     <div class="menu-title">Cahiers de bord</div>
                 </a>
             </li>
+            <li>
+                <a href="{{ route('territoire.listes-modulaires') }}">
+                    <div class="parent-icon"><i class="bi bi-mortarboard"></i></div>
+                    <div class="menu-title">Listes de la formation modulaire</div>
+                </a>
+            </li>
             @endif
             @if($user->droit === 'DCAP')
             <li>

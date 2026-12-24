@@ -24,6 +24,14 @@ class ResultatsCohorte
     /** @var array<int, array<int, array<int, array{note: ?float, absent: bool}>>> id_module => id_eleve => numéro => note */
     private array $notes = [];
 
+    /**
+     * Acquis d'une autre cohorte (changement de groupe ou de promotion) : notes des sessions arrêtées ailleurs,
+     * dans l'ordre où elles ont eu lieu. id_module => id_eleve => [1 => note, 2 => …]
+     *
+     * @var array<int, array<int, array<int, array{note: ?float, absent: bool}>>>
+     */
+    private array $acquis = [];
+
     /** $arreteesSeulement : ce que voient les parents, sans les sessions en cours de saisie. */
     /** $jusquAnnee : palier (CAP du BT) — seulement les modules des années 1 à N. */
     public function __construct(public Classe $classe, public bool $arreteesSeulement = false, public ?int $jusquAnnee = null)
@@ -51,6 +59,54 @@ class ResultatsCohorte
                     ];
                 });
         }
+
+        $this->chargerAcquis();
+    }
+
+    /** Notes des apprenants de la cohorte obtenues dans une autre cohorte de l'école (mêmes modules de la filière). */
+    private function chargerAcquis(): void
+    {
+        $ids = self::apprenants($this->classe)->pluck('id_eleve')->all();
+        if ($ids === [] || $this->modules->isEmpty()) {
+            return;
+        }
+        \Illuminate\Support\Facades\DB::table('notes_modules as n')
+            ->join('sessions_modules as s', 's.id_session_module', '=', 'n.id_session_module')
+            ->whereIn('n.id_eleve', $ids)
+            ->where('s.id_classe', '!=', $this->classe->id_classe)
+            ->where('s.id_ecole', $this->classe->idEcole)
+            ->whereNotNull('s.arretee_le')
+            ->whereIn('s.id_module', $this->modules->keys()->all())
+            ->orderBy('s.arretee_le')->orderBy('s.numero')
+            ->get(['s.id_module', 'n.id_eleve', 'n.note', 'n.absent'])
+            ->each(function ($n) {
+                $this->acquis[(int) $n->id_module][(int) $n->id_eleve][] = ['note' => $n->note === null ? null : (float) $n->note, 'absent' => (bool) $n->absent];
+            });
+        foreach ($this->acquis as &$parEleve) {
+            foreach ($parEleve as &$notes) {
+                $notes = array_combine(range(1, count($notes)), $notes);
+            }
+        }
+    }
+
+    /** Module validé dans une cohorte précédente : il le reste (règle du DE). */
+    public function acquisValide(int $idEleve, int $idModule): bool
+    {
+        $notes = $this->acquis[$idModule][$idEleve] ?? [];
+
+        return $notes !== [] && (CalculModulaire::noteRetenue($notes) ?? 0.0) >= (float) ($this->modules->get($idModule)->seuil ?? 60);
+    }
+
+    /** Évalué pour cet apprenant : dans la cohorte, ou dans une cohorte précédente. */
+    public function evaluePour(int $idEleve, int $idModule): bool
+    {
+        return $this->evalue($idModule) || !empty($this->acquis[$idModule][$idEleve]);
+    }
+
+    /** Un apprenant de la cohorte a-t-il un acquis d'une autre cohorte sur ce module ? */
+    public function aDesAcquis(int $idModule): bool
+    {
+        return !empty($this->acquis[$idModule]);
     }
 
     /** Apprenants actifs de la cohorte, par nom. */
@@ -86,6 +142,19 @@ class ResultatsCohorte
         }
         ksort($notes);
 
+        // Cohorte précédente : un module validé ailleurs reste acquis ; sinon ses notes précèdent celles d'ici.
+        $acquis = $this->acquis[$idModule][$idEleve] ?? [];
+        if ($acquis !== []) {
+            if ($this->acquisValide($idEleve, $idModule)) {
+                return $acquis;
+            }
+            $suite = array_values($acquis);
+            foreach ($notes as $note) {
+                $suite[] = $note;
+            }
+            $notes = array_combine(range(1, count($suite)), $suite);
+        }
+
         return $notes;
     }
 
@@ -95,13 +164,14 @@ class ResultatsCohorte
         $module = $this->modules->get($idModule);
         $notes = $this->notesDe($idEleve, $idModule);
         $retenue = CalculModulaire::noteRetenue($notes);
-        $evalue = $this->evalue($idModule);
+        $evalue = $this->evaluePour($idEleve, $idModule);
         $colonnes = CalculModulaire::colonnes($notes);
 
         return $colonnes + [
             'retenue' => $retenue,
             'observation' => CalculModulaire::observation($retenue, (float) ($module->seuil ?? 60), $evalue),
             'sessions' => count($notes),
+            'acquis' => $this->acquisValide($idEleve, $idModule),
         ];
     }
 
@@ -117,6 +187,9 @@ class ResultatsCohorte
         $seuil = (float) ($this->modules->get($idModule)->seuil ?? 60);
         $ids = [];
         foreach ($idsEleves as $id) {
+            if ($this->acquisValide($id, $idModule)) {
+                continue; // module validé dans sa cohorte précédente
+            }
             if ($numero <= 1 || (CalculModulaire::noteRetenue($this->notesDe($id, $idModule, $numero)) ?? 0.0) < $seuil) {
                 $ids[] = $id;
             }
@@ -136,7 +209,7 @@ class ResultatsCohorte
             $lignes[] = [
                 'note' => CalculModulaire::noteRetenue($this->notesDe($idEleve, $id)),
                 'coefficient' => $module->coefficient(),
-                'evalue' => $this->evalue($id),
+                'evalue' => $this->evaluePour($idEleve, $id),
             ];
         }
 
