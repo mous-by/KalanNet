@@ -30,6 +30,11 @@
                          && ($connectedUser->ecole->typeEcole ?? null) !== 'École de Santé'
                          && \App\Support\ExamenNational::estMali($connectedUser->ecole));
     $showStatus    = $connectedUser->droit === 'SupAdmin' || $connectedUser->userHasPermission('status_controles_apercu');
+    $showModulaire = \App\Support\Modulaire\Acces::peutVoir($connectedUser);
+    // Ce qui ne concerne pas l'école (ProfilEcole : formation modulaire, École de Santé, hors Mali).
+    $showNotes = $showNotes && !\App\Support\ProfilEcole::exclut('types_notes', $connectedUser);
+    $showClasses = $showClasses && !\App\Support\ProfilEcole::exclut('classes_officielles', $connectedUser);
+    $showStatus = $showStatus && !\App\Support\ProfilEcole::exclut('statuts_controles', $connectedUser);
     $showPerms     = $connectedUser->droit === 'SupAdmin' || $connectedUser->userHasAnyPermission(['permissions_apercu', 'permission_voir']);
 @endphp
 
@@ -136,6 +141,17 @@
                         @include('configuration._menu_link', ['route' => 'configuration.status-controles', 'icon' => 'bi-check2-circle', 'label' => __('configuration.menu_status_controles')])
                     </li>
                 @endif
+            </ul>
+            <hr class="my-2 opacity-25">
+        @endif
+
+        {{-- Formation modulaire (ETP) --}}
+        @if($showModulaire)
+            <p class="text-uppercase fw-bold px-2 mb-1" class="config-menu-section-label">Formation modulaire</p>
+            <ul class="nav flex-column mb-1">
+                <li class="nav-item">
+                    @include('configuration._menu_link', ['route' => 'configuration.modulaire', 'icon' => 'bi-mortarboard-fill', 'label' => 'Cycles, filières et modules'])
+                </li>
             </ul>
             <hr class="my-2 opacity-25">
         @endif

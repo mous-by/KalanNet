@@ -52,6 +52,8 @@ return [
             'token' => env('WHATSAPP_META_TOKEN'),
             'phone_number_id' => env('WHATSAPP_META_PHONE_NUMBER_ID'),
             'template' => env('WHATSAPP_META_TEMPLATE', 'absence_eleve'),
+            // Formation modulaire : résultat d'un module (paramètres : apprenant, module, session, résultat, école).
+            'template_module' => env('WHATSAPP_META_TEMPLATE_MODULE', 'resultat_module'),
             'langue' => env('WHATSAPP_META_LANGUE', 'fr'),
             'version' => env('WHATSAPP_META_VERSION', 'v21.0'),
         ],

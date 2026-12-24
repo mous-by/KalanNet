@@ -21,7 +21,9 @@ class Classe extends Model
     /** Classes qui ont des notes et des bulletins (le Jardin n'en a pas). */
     public function scopeAvecNotes($query)
     {
-        return $query->where(fn ($q) => $q->whereNull('ordreEnseignement')->orWhere('ordreEnseignement', '!=', \App\Support\Ordres::JARDIN));
+        // Ni le Jardin (pas de notes), ni les cohortes modulaires (notes par module, écrans de la formation modulaire).
+        return $query->where(fn ($q) => $q->whereNull('ordreEnseignement')->orWhere('ordreEnseignement', '!=', \App\Support\Ordres::JARDIN))
+            ->where(fn ($q) => $q->whereNull('mode_evaluation')->orWhere('mode_evaluation', '!=', self::MODE_MODULAIRE));
     }
 
     protected $fillable = [
@@ -36,11 +38,23 @@ class Classe extends Model
         'modele_bulletin',
         'note_classe_mode',
         'serie',
+        'mode_evaluation',
+        'id_cycle',
+        'promotion',
+        'groupe',
     ];
 
     protected $casts = [
         'deux_maitres' => 'boolean',
     ];
+
+    public const MODE_MODULAIRE = 'modulaire';
+
+    /** Cohorte de la formation modulaire (cycle + filière + promotion + groupe), notée par modules et sessions. */
+    public function estModulaire(): bool
+    {
+        return ($this->mode_evaluation ?? null) === self::MODE_MODULAIRE;
+    }
 
     public function ecole()
     {

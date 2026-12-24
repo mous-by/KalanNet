@@ -79,10 +79,11 @@ class EnseignantController extends WebEnseignantController
         ];
 
         $recentEmargements = $enseignant->emargements()
-            ->with(['classe', 'matiere', 'trimestre'])
+            ->with(['classe', 'matiere', 'module', 'trimestre'])
             ->orderByDesc('date_emargement')
             ->limit(8)
-            ->get();
+            ->get()
+            ->each(fn ($e) => \App\Support\Modulaire\Cours::presenterCommeMatiere($e));
 
         $recentPresences = $enseignant->presences()
             ->with(['classe', 'trimestre'])

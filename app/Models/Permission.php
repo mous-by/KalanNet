@@ -111,6 +111,17 @@ class Permission extends Model
                 'planning_imprimer' => 'Imprimer emploi du temps',
             ],
         ],
+        'formation_modulaire' => [
+            'label' => 'Formation modulaire (ETP)',
+            'permissions' => [
+                'modulaire_apercu' => 'Voir la formation modulaire',
+                'modulaire_parametrage' => 'Paramétrer cycles, filières et modules',
+                'modulaire_notes_saisie' => 'Saisir les notes des modules',
+                'modulaire_notes_arreter' => 'Arrêter les résultats d\'une session',
+                'modulaire_notes_modifier_arretees' => 'Modifier une note après l\'arrêt (avec motif, tracé)',
+                'modulaire_frais_correction' => 'Voir et payer les frais de correction',
+            ],
+        ],
         'evaluations' => [
             'label' => 'Évaluations',
             'permissions' => [

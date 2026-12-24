@@ -1,0 +1,2093 @@
+{
+  "source": "Liste de référence des modules de 9 filières de l'enseignement technique et professionnel (décembre 2026)",
+  "filieres": [
+    {
+      "code": "AA",
+      "nom": "Agroalimentaire",
+      "modules": [
+        {
+          "numero": 1,
+          "intitule": "Métier et formation",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 2,
+          "intitule": "Hygiène, Santé et Sécurité au travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 3,
+          "intitule": "Création et Gestion d’Entreprise",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 4,
+          "intitule": "Notion de technologie alimentaire",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 5,
+          "intitule": "Techniques de conservation des produits alimentaires",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 6,
+          "intitule": "Technologie du lait et des produits laitiers",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 7,
+          "intitule": "Emballage et étiquetage des produits",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 8,
+          "intitule": "Commercialisation des produits alimentaires",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 9,
+          "intitule": "Transformation des fruits et légumes",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 10,
+          "intitule": "Transformation des produits oléagineux",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 11,
+          "intitule": "Transformation des céréales",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 12,
+          "intitule": "Transformation des légumineuses",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 13,
+          "intitule": "Transformation des racines et tubercules",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 14,
+          "intitule": "Technologie de production du sucre",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 15,
+          "intitule": "Transformation des produits apicoles",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 16,
+          "intitule": "Qualité et gestion de la qualité en agroalimentaire",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 17,
+          "intitule": "Altérations et intoxications alimentaires",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 18,
+          "intitule": "Microbiologie alimentaire",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 19,
+          "intitule": "Les additifs alimentaires",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 20,
+          "intitule": "Analyses sensorielles",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 21,
+          "intitule": "Organisation du travail des équipes",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 22,
+          "intitule": "Transformation des produits de pêche",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 23,
+          "intitule": "Transformation des produits carnes",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 24,
+          "intitule": "Équipements et matériels de transformation agroalimentaire",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 25,
+          "intitule": "Biochimie alimentaire",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 26,
+          "intitule": "Initiation à l’informatique",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 27,
+          "intitule": "Stage en milieu de travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 28,
+          "intitule": "Techniques de recherche d’emploi",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 29,
+          "intitule": "Éducation physique et sportive",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 30,
+          "intitule": "Éducation civique et morale",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 31,
+          "intitule": "Communication en français",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 32,
+          "intitule": "Communication en anglais",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 33,
+          "intitule": "Notions de mathématiques",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 34,
+          "intitule": "Physique - chimie",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        }
+      ]
+    },
+    {
+      "code": "EM",
+      "nom": "Électroménager",
+      "modules": [
+        {
+          "numero": 1,
+          "intitule": "Métier et formation",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 2,
+          "intitule": "Santé et sécurité au travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 3,
+          "intitule": "Culture d’entreprise",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 4,
+          "intitule": "Réparation de fer à repasser, de four, des chauffe-eaux et de cuisinière",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 5,
+          "intitule": "Réparation de machines à laver",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 6,
+          "intitule": "Réparation de sécheuses",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 7,
+          "intitule": "Réparation de réfrigérateur, de congélateur et de vitrine",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 8,
+          "intitule": "Réparation de four à micro-ondes",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 9,
+          "intitule": "Réparation de climatiseur et d’humidificateur",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 10,
+          "intitule": "Réparation de sorbetières",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 11,
+          "intitule": "Réparation de fontaine",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 12,
+          "intitule": "Réparation de pondeuses de glaces",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 13,
+          "intitule": "Réparation d’incubateurs",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 14,
+          "intitule": "Réparation d’aspirateurs",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 15,
+          "intitule": "Réparation de broyeur",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 16,
+          "intitule": "Analyse de circuit à courant continu",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 17,
+          "intitule": "Analyse de circuits à courant alternatif",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 18,
+          "intitule": "Lecture et interprétation de schémas électriques et frigorifiques",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 19,
+          "intitule": "Analyse de circuits à semi-conducteurs",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 20,
+          "intitule": "Dépannage de circuits électriques de puissance",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 21,
+          "intitule": "Application de lois de la thermodynamique",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 22,
+          "intitule": "Application de la technologie de gaz, d’huiles et de métal utilisés en électroménager",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 23,
+          "intitule": "Raccordement et montage de tuyaux, tubes et boyaux",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 24,
+          "intitule": "Application de techniques de soudages et de coupage à l’oxy-acétylène",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 25,
+          "intitule": "Application de technique de soudages et de l’arc électrique",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 26,
+          "intitule": "Initiation à l’informatique",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 27,
+          "intitule": "Entretien et réparation de moteurs électriques",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 28,
+          "intitule": "Entretien et réparation d’élément de transmission",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 29,
+          "intitule": "Manutention et gréage de pièces de machine",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 30,
+          "intitule": "Application de lois de la mécanique des fluides",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 31,
+          "intitule": "Réparation de lyophilisateurs",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 32,
+          "intitule": "Installation des climatiseurs",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 33,
+          "intitule": "Application de notions de logique combinatoire et séquentielle",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 34,
+          "intitule": "Description de transformateurs et interprétation de leur principe de fonctionnement",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 35,
+          "intitule": "Application de notions de magnétisme et d’électromagnétisme",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 36,
+          "intitule": "Traçage des croquis et des schémas",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 37,
+          "intitule": "Techniques de recherche d’emploi",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 38,
+          "intitule": "Stage en milieu de travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 39,
+          "intitule": "Éducation physique et sportive",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 40,
+          "intitule": "Éducation civique et morale",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 41,
+          "intitule": "Communication en français",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 42,
+          "intitule": "Communication en anglais",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 43,
+          "intitule": "Notions de mathématiques",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 44,
+          "intitule": "Physique - chimie",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        }
+      ]
+    },
+    {
+      "code": "TCL",
+      "nom": "Transformation des céréales et légumineuses",
+      "modules": [
+        {
+          "numero": 1,
+          "intitule": "Métier et Formation",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 2,
+          "intitule": "Santé, Hygiène et sécurité",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 3,
+          "intitule": "Organisation du travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 4,
+          "intitule": "Approvisionnement",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 5,
+          "intitule": "Préparation de la matière première",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 6,
+          "intitule": "Conditionnement",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 7,
+          "intitule": "Confection des Farines",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 8,
+          "intitule": "Fabrication des produits dérivés du maïs",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 9,
+          "intitule": "Fabrication des produits dérivés du mil",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 10,
+          "intitule": "Fabrication des produits dérivés du riz",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 11,
+          "intitule": "Fabrication des produits dérivés du blé",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 12,
+          "intitule": "Fabrication des produits dérivés du Fonio",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 13,
+          "intitule": "Fabrication des produits dérivés du Haricot « niébé »",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 14,
+          "intitule": "Fabrication des produits dérivés d’arachide et du sésame",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 15,
+          "intitule": "Fabrication de produits dérivés de soja",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 16,
+          "intitule": "Microbiologie des céréales et légumineuses",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 17,
+          "intitule": "Qualité et Contrôle de la qualité des céréales et légumineuses",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 18,
+          "intitule": "Communication en milieu de travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 19,
+          "intitule": "Protection de l’environnement",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 20,
+          "intitule": "Initiation à l’informatique",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 21,
+          "intitule": "Recherche d’emploi",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 22,
+          "intitule": "Stage en milieu du travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 23,
+          "intitule": "Éducation physique et sportive",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 24,
+          "intitule": "Éducation civique et morale",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 25,
+          "intitule": "Communication en français",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 26,
+          "intitule": "Communication en anglais",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 27,
+          "intitule": "Notions de mathématiques",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 28,
+          "intitule": "Physique - chimie",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        }
+      ]
+    },
+    {
+      "code": "MIA",
+      "nom": "Maintenance en industrie agroalimentaire",
+      "modules": [
+        {
+          "numero": 1,
+          "intitule": "Se situer au regard du métier",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 2,
+          "intitule": "Application des notions d’hygiène, Santé, Sécurité et environnement au travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 8,
+          "intitule": "Maintenance des systèmes mécaniques des équipements industriels",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 9,
+          "intitule": "Analyse les systèmes électriques utilisés sur les équipements industriels",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 10,
+          "intitule": "Application des notions de dessin industriel",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 11,
+          "intitule": "Travaux d’usinage manuel et mécanique",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 12,
+          "intitule": "Analyse du mode de fonctionnement des systèmes mécaniques utilisés sur les équipements industriels",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 13,
+          "intitule": "Analyse des circuits électroniques utilisés sur les équipements industriels",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 14,
+          "intitule": "Application des notions de manutention et gréage des pièces de machines",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 15,
+          "intitule": "Application des notions d’informatique",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 16,
+          "intitule": "Travaux d’usinage mécanique d’une pièce sur machines- outils",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 17,
+          "intitule": "Maintenance des systèmes électriques et électroniques des équipements industriels",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 18,
+          "intitule": "Application de dessin industriel et de technologie de construction (DAO, CAO)",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 19,
+          "intitule": "Lecture et interprétation d’un schéma électrique simple et mixte",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 20,
+          "intitule": "Application de la gestion de maintenance",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 21,
+          "intitule": "Maintenance des variateurs de vitesse",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 22,
+          "intitule": "Techniques de l’entretien des systèmes thermiques des équipements industriels",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 23,
+          "intitule": "Application des techniques de l’entretien des systèmes frigorifiques des équipements industriels",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 24,
+          "intitule": "Analyse des circuits pneumatiques et électropneumatiques utilisés sur les équipements industriels",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 25,
+          "intitule": "Analyse des circuits hydrauliques et électrohydrauliques utilisés sur les équipements industriels",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 26,
+          "intitule": "Maintenance des systèmes électromécaniques des équipements industriels",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 27,
+          "intitule": "Communication en milieu de travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 28,
+          "intitule": "Analyse du fonctionnement des systèmes gérés par automate programmable industriel (API)",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 30,
+          "intitule": "Techniques d’installation des systèmes électriques et électroniques des équipements industriels",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 31,
+          "intitule": "Analyse du fonctionnement d’un processus de régulation utilisé sur les équipements industriels",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 32,
+          "intitule": "Application des notions de Techniques de l’entreprenariat",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 33,
+          "intitule": "Application des notions de techniques de recherche d’emploi",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 34,
+          "intitule": "Application des notions de techniques de recherche d’emploi",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 38,
+          "intitule": "Analyse la fonction de travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 39,
+          "intitule": "Assure la qualité à partir de son poste de travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 40,
+          "intitule": "Éducation physique et sportive",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 41,
+          "intitule": "Éducation civique et morale",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 42,
+          "intitule": "Communication en français",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 43,
+          "intitule": "Communication en anglais",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 44,
+          "intitule": "Notions de mathématiques",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 45,
+          "intitule": "Physique - chimie",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        }
+      ]
+    },
+    {
+      "code": "TFC",
+      "nom": "Technicien en froid et climatisation",
+      "modules": [
+        {
+          "numero": 1,
+          "intitule": "Métier et formation",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 2,
+          "intitule": "Normes de santé et de sécurité au travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 3,
+          "intitule": "Cycle de réfrigération par compression",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 4,
+          "intitule": "Éducation physique et sportive",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 5,
+          "intitule": "Éducation civique et morale",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 6,
+          "intitule": "Communication en français",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 7,
+          "intitule": "Techniques de façonnage et d'assemblage des tuyauteries",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 8,
+          "intitule": "Techniques de soudage oxyacétylénique OA",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 9,
+          "intitule": "Fonctionnement d'un réfrigérateur domestique",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 10,
+          "intitule": "Fonctionnement d'un meuble frigorifique",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 11,
+          "intitule": "Fonctionnement d'un compresseur",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 12,
+          "intitule": "Fonctionnement d'un climatiseur individuel",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 13,
+          "intitule": "Communication en anglais",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 14,
+          "intitule": "Notions de conservation des denrées",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 15,
+          "intitule": "Notions de mathématiques",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 16,
+          "intitule": "Principes et techniques de base en électricité",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 17,
+          "intitule": "Fonctionnement des appareils frigorifiques domestiques à partir de l'énergie photovoltaïque",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 18,
+          "intitule": "Schémas électriques des systèmes de régulation et de dégivrage des équipements frigorifiques",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 19,
+          "intitule": "Câblage électrique des installations frigorifiques",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 20,
+          "intitule": "Caractéristiques techniques et mode de fonctionnement des échangeurs",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 21,
+          "intitule": "Fonctionnements des accessoires des circuits fluidiques",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 22,
+          "intitule": "Travaux d'installation des équipements d'une chambre froide",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 23,
+          "intitule": "Fonctionnement d'une climatisation automobile",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 24,
+          "intitule": "Installation et réglage des appareillages d'automatisme frigorifiques et électriques",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 25,
+          "intitule": "Fonctionnement d'une installation de réfrigération centralisée",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 26,
+          "intitule": "Méthodologie de dépannage",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 27,
+          "intitule": "Notions de la mécanique de fluide",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 28,
+          "intitule": "Fonctionnement des installations multi-étagées et cascades",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 29,
+          "intitule": "Notions de physique et chimie",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 30,
+          "intitule": "Fluides frigorigènes et tâches liées à la réduction d'émission des HCFC et HFC",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 32,
+          "intitule": "Dimensionnement des équipements frigorifiques et climatisation",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 33,
+          "intitule": "Fonctionnement d'une armoire de climatisation",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 34,
+          "intitule": "Fonctionnement d'un refroidisseur de liquide (fabrique de glace)",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 35,
+          "intitule": "Fonctionnement d'un système de climatisation eau glacée",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 36,
+          "intitule": "Travaux d'entretien des équipements frigorifiques",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 37,
+          "intitule": "Métiers connexes",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 38,
+          "intitule": "Centrale de traitement d'air CTA",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 39,
+          "intitule": "Climatisation VRV",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 40,
+          "intitule": "Organisation d'un chantier de réalisation d'une installation",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 41,
+          "intitule": "Gestion GTC et GMAO",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 42,
+          "intitule": "Gestion d'une entreprise",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 43,
+          "intitule": "Techniques de recherche d'emploi",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 44,
+          "intitule": "Stage en milieu de travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 45,
+          "intitule": "Physique - chimie",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        }
+      ]
+    },
+    {
+      "code": "TFLM",
+      "nom": "Transformation des fruits et légumes / miel",
+      "modules": [
+        {
+          "numero": 1,
+          "intitule": "Métier et Formation",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 2,
+          "intitule": "Hygiène, Santé et Sécurité au travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 3,
+          "intitule": "Création et gestion d’entreprises",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 4,
+          "intitule": "Notion de technologie alimentaire",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 5,
+          "intitule": "Préparation des conserves des fruits et légumes",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 6,
+          "intitule": "Choix de la matière première fruits, légumes et miel",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 7,
+          "intitule": "Techniques de préparation de la matière la première et dérivés",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 8,
+          "intitule": "Conservation des fruits et légumes par Chaleur/ Agents chimiques / Froid",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 9,
+          "intitule": "Fabrication des produits dérivés des boissons (fruits et légumes)",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 10,
+          "intitule": "Séchage des fruits et légumes (production, conservation)",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 11,
+          "intitule": "Extraction d’huiles essentielles",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 12,
+          "intitule": "Fabrication des produits dérivés des fruits et légumes (confitures et marmelades)",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 13,
+          "intitule": "Production des boissons gazeuses",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 14,
+          "intitule": "Transformation des produits de la ruche (miel, cire)",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 15,
+          "intitule": "Conditionnement, Emballage et étiquetage des produits finis",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 16,
+          "intitule": "Techniques de contrôle de la qualité en agroalimentaire",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 17,
+          "intitule": "Altérations et intoxications alimentaires",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 18,
+          "intitule": "Microbiologie alimentaire",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 19,
+          "intitule": "Les additifs alimentaires",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 20,
+          "intitule": "Analyses sensorielles",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 21,
+          "intitule": "Management du travail des équipes",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 22,
+          "intitule": "Equipements/Matériels/Outils des fruits et légumes/miel",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 23,
+          "intitule": "Biochimie alimentaire",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 24,
+          "intitule": "Utilisation de l’outil informatique",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 25,
+          "intitule": "Stage en milieu du travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 26,
+          "intitule": "Technique de recherche d’emploi",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 27,
+          "intitule": "Communication en milieu du travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 28,
+          "intitule": "Protection de l’environnement",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 29,
+          "intitule": "Éducation physique et sportive",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 30,
+          "intitule": "Éducation civique et morale",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 31,
+          "intitule": "Communication en français",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 32,
+          "intitule": "Communication en anglais",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 33,
+          "intitule": "Notions de mathématiques",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 34,
+          "intitule": "Physique - chimie",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        }
+      ]
+    },
+    {
+      "code": "TLPL",
+      "nom": "Transformation du lait et des produits laitiers",
+      "modules": [
+        {
+          "numero": 1,
+          "intitule": "Métier et Formation",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 2,
+          "intitule": "Application des notions d’hygiène, de Santé, de Sécurité et de l’environnement au travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 3,
+          "intitule": "Création et gestion d’entreprise",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 4,
+          "intitule": "Notion de technologie alimentaire",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 5,
+          "intitule": "Techniques de conservation du lait et produits dérivés",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 6,
+          "intitule": "Microbiologie laitière",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 7,
+          "intitule": "Technique de conditionnement, d’emballage et d’étiquetage du lait et produits dérivés",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 8,
+          "intitule": "Commercialisation des produits alimentaires",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 9,
+          "intitule": "Connaissance sur le lait",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 10,
+          "intitule": "Production de lait",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 11,
+          "intitule": "Fabrication du lait fermenté et desserts lactés",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 12,
+          "intitule": "Techniques de collecte du lait",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 13,
+          "intitule": "Techniques de contrôle de qualité du lait",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 14,
+          "intitule": "Transformation du lait frais en lait de consommation",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 15,
+          "intitule": "Systèmes de production animale",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 16,
+          "intitule": "Techniques de stockage du lait et produits dérivés",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 17,
+          "intitule": "Fabrication du beurre",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 18,
+          "intitule": "Initiation à la microbiologie alimentaire",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 19,
+          "intitule": "Additifs alimentaires",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 20,
+          "intitule": "Analyses sensorielles",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 21,
+          "intitule": "Management du travail des équipes",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 22,
+          "intitule": "Protection de l’environnement",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 23,
+          "intitule": "Communication en milieu de travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 24,
+          "intitule": "Équipements et matériels de transformation du lait et produits dérivés",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 25,
+          "intitule": "Biochimie alimentaire",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 26,
+          "intitule": "Initiation à l’informatique",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 27,
+          "intitule": "Fabrication des crèmes glacées",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 28,
+          "intitule": "Fabrication des fromages",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 29,
+          "intitule": "Fabrication du lait en poudre",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 30,
+          "intitule": "Fabrication du ghee (sirimè)",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 31,
+          "intitule": "Fabrication des laits concentrés",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 32,
+          "intitule": "Animation et communication en milieu rural",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 33,
+          "intitule": "Nettoyage et désinfection dans les industries laitières",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 34,
+          "intitule": "Gestion des stocks de matières premières de l’atelier lait et dérivés",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 35,
+          "intitule": "Stage en milieu de travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 36,
+          "intitule": "Techniques de recherche d’emploi",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 37,
+          "intitule": "Éducation physique et sportive",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 38,
+          "intitule": "Éducation civique et morale",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 39,
+          "intitule": "Communication en français",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 40,
+          "intitule": "Communication en anglais",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 41,
+          "intitule": "Notions de mathématiques",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 42,
+          "intitule": "Physique - chimie",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        }
+      ]
+    },
+    {
+      "code": "TPO",
+      "nom": "Transformation des produits oléagineux",
+      "modules": [
+        {
+          "numero": 1,
+          "intitule": "Métier et Formation",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 2,
+          "intitule": "Hygiène, Santé et Sécurité au travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 3,
+          "intitule": "Création et gestion d’entreprises",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 4,
+          "intitule": "Notion de technologie alimentaire",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 5,
+          "intitule": "Techniques de conservation des produits finis oléagineux d’origine végétale et animale",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 6,
+          "intitule": "Conditionnement, emballage et étiquetage des produits finis oléagineux d’origine végétale et animale",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 7,
+          "intitule": "Production des huiles d’origine végétale",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 8,
+          "intitule": "Production de beurre d’origine végétale",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 9,
+          "intitule": "Production d’huiles d’origine animale",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 10,
+          "intitule": "Production de beurre d’origine animale",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 11,
+          "intitule": "Fabrication des produits alimentaires à partir des produits oléagineux d’origine végétale",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 12,
+          "intitule": "Fabrication des produits alimentaires à partir des produits oléagineux d’origine animale",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 13,
+          "intitule": "Extraction d’huiles essentielles",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 14,
+          "intitule": "Fabrication de produits cosmétiques à partir d’huiles et de beurres d’origine végétale",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 15,
+          "intitule": "Fabrication des produits cosmétiques à partir d’huiles et de beurres d’origine animale",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 16,
+          "intitule": "Techniques de contrôle de qualité des produits oléagineux d’origine végétale et animale",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 17,
+          "intitule": "Notion de microbiologie alimentaire",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 18,
+          "intitule": "Les additifs alimentaires",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 19,
+          "intitule": "Analyses sensorielles",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 20,
+          "intitule": "Management des équipes de travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 21,
+          "intitule": "Utilisation des équipements et matériels de transformation des produits oléagineux d’origine végétale et animale",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 22,
+          "intitule": "Notion de biochimie alimentaire",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 23,
+          "intitule": "Utilisation de l’outil informatique",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 24,
+          "intitule": "Communication en milieu de travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 25,
+          "intitule": "Protection de l’environnement",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 26,
+          "intitule": "Stage en milieu du travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 27,
+          "intitule": "Commercialisation des produits alimentaires",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 28,
+          "intitule": "Techniques de stockage des produits finis d’origine oléagineuse",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 29,
+          "intitule": "Technique de recherche d’emploi",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 30,
+          "intitule": "Éducation physique et sportive",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 31,
+          "intitule": "Éducation civique et morale",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 32,
+          "intitule": "Communication en français",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 33,
+          "intitule": "Communication en anglais",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 34,
+          "intitule": "Notions de mathématiques",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 35,
+          "intitule": "Physique - chimie",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        }
+      ]
+    },
+    {
+      "code": "MDF",
+      "nom": "Monteur dépanneur frigoriste",
+      "modules": [
+        {
+          "numero": 1,
+          "intitule": "Sensibilisation à la formation et au métier",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 2,
+          "intitule": "Santé et sécurité du travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 3,
+          "intitule": "Application de notions d’électronique",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 4,
+          "intitule": "Application de notions de courant continu",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 5,
+          "intitule": "Application de notions de courant alternatif",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 6,
+          "intitule": "Application de notions de magnétisme et d’électromagnétisme",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 7,
+          "intitule": "Utilisation d’appareils de mesure",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 8,
+          "intitule": "Lecture et interprétation de schémas électriques et frigorifiques",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 9,
+          "intitule": "Application de la technologie des gaz, des huiles et des métaux utilisés en froid climatisation",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 10,
+          "intitule": "Application de notions de comptabilité",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 11,
+          "intitule": "Application de notions d’informatique",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 12,
+          "intitule": "Traçage des croquis et des schémas",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 13,
+          "intitule": "Application de techniques de soudage et de coupage à l’oxyacétylène",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 14,
+          "intitule": "Application de techniques de soudage à l’arc électrique",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 15,
+          "intitule": "Application de notions de maçonnerie",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 16,
+          "intitule": "Application de notions de menuiserie bois",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 17,
+          "intitule": "Application de notions de menuiserie métallique",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 18,
+          "intitule": "Application de notions de plomberie",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 19,
+          "intitule": "Application de notions de mécanique",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 20,
+          "intitule": "Installation de réfrigérateurs",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 21,
+          "intitule": "Entretien de climatiseurs",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 22,
+          "intitule": "Installation de climatiseurs",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 23,
+          "intitule": "Réparation de réfrigérateurs",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 24,
+          "intitule": "Réparation de climatiseurs",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 25,
+          "intitule": "Entretien de climatiseurs de véhicules",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 26,
+          "intitule": "Entretien de machines à glace",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 27,
+          "intitule": "Entretien de chambres froides",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 28,
+          "intitule": "Entretien d’installations frigorifiques de transport (camions, bateaux, trains, avions)",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 29,
+          "intitule": "Entretien d’installations centrales",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 30,
+          "intitule": "Entretien de groupes réfrigérants",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 31,
+          "intitule": "Installation de machines à glace",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 32,
+          "intitule": "Réparation de climatiseurs de véhicules",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 33,
+          "intitule": "Réparation de fontaines réfrigérantes",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 34,
+          "intitule": "Réparation de machines à glace",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 35,
+          "intitule": "Application de la méthode dynamique de recherche d’emploi",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 36,
+          "intitule": "Intégration en milieu de travail",
+          "enseignement_general": false,
+          "rubrique": "particuliere"
+        },
+        {
+          "numero": 37,
+          "intitule": "Éducation physique et sportive",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 38,
+          "intitule": "Éducation civique et morale",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 39,
+          "intitule": "Communication en français",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 40,
+          "intitule": "Communication en anglais",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 41,
+          "intitule": "Notions de mathématiques",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        },
+        {
+          "numero": 42,
+          "intitule": "Physique - chimie",
+          "enseignement_general": true,
+          "rubrique": "generale"
+        }
+      ]
+    }
+  ]
+}

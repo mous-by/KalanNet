@@ -25,6 +25,9 @@
         </div>
     @endif
 
+    @if(session('info'))
+        <div class="alert alert-info border-0 border-start border-info border-4">{{ session('info') }}</div>
+    @endif
     @if(session('success'))
         <div class="alert alert-success border-0 border-start border-success border-4">{{ session('success') }}</div>
     @endif

@@ -11,6 +11,10 @@ export interface Ecole {
   nom: string;
   type: string;
   statut?: string | null;
+  // École entièrement modulaire (ETP) : pas de notes par matière, bulletins ni appels d'épreuve.
+  modulaire_seul?: boolean;
+  // Fonctions sans objet pour cette école (formation modulaire, École de Santé, hors Mali), refusées par le serveur.
+  fonctions_sans_objet?: string[];
   logo: string | null;
   devise?: Devise;
 }
@@ -93,7 +97,7 @@ export interface Filiere {
 export interface LigneClasse {
   id_ligneclasse: number;
   id_classe: number;
-  id_matiere: number;
+  id_matiere: number; // Emploi du temps d'une cohorte modulaire : « M{id} » (module), une chaîne à l'exécution
   id_enseignants: number | null;
   coefficient: number;
   matiere?: Matiere;

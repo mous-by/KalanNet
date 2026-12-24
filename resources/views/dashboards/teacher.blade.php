@@ -124,6 +124,31 @@
 
 <div class="row g-4">
     <div class="col-lg-8">
+        @if($mesModules->isNotEmpty())
+            <div class="card theme-card shadow-sm mb-4">
+                <div class="card-header bg-transparent border-0 p-4 pb-0">
+                    <h5 class="fw-bold mb-0">Mes modules</h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="table-responsive">
+                        <table class="table table-striped table-bordered align-middle">
+                            <thead><tr><th>Cohorte</th><th>Module</th><th></th></tr></thead>
+                            <tbody>
+                                @foreach($mesModules as $a)
+                                    <tr>
+                                        <td class="fw-bold">{{ $a->classe?->nom_classe }}</td>
+                                        <td>{{ $a->module?->numero }} – {{ $a->module?->intitule }}</td>
+                                        <td class="text-end"><a href="{{ route('modulaire.saisie', [$a->id_classe, $a->id_module]) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil-square me-1"></i>Notes</a></td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        @endif
+
+        @if($assignments->isNotEmpty() || $mesModules->isEmpty())
         <div class="card theme-card shadow-sm mb-4">
             <div class="card-header bg-transparent border-0 p-4 pb-0">
                 <h5 class="fw-bold mb-0">Mes affectations</h5>
@@ -153,6 +178,7 @@
                 </div>
             </div>
         </div>
+        @endif
 
         @if($teacherPermissions['evaluations'])
             <div class="card theme-card shadow-sm">
@@ -201,10 +227,17 @@
                     <span class="text-muted">Présences</span>
                     <span class="fw-bold">{{ $totalPresences }}</span>
                 </div>
+                @if($teacherPermissions['evaluations'])
                 <div class="d-flex justify-content-between py-2">
                     <span class="text-muted">Évaluations</span>
                     <span class="fw-bold">{{ $evaluationsCount }}</span>
                 </div>
+                @elseif($mesModules->isNotEmpty())
+                <div class="d-flex justify-content-between py-2">
+                    <span class="text-muted">Modules</span>
+                    <span class="fw-bold">{{ $mesModules->count() }}</span>
+                </div>
+                @endif
             </div>
         </div>
 
@@ -220,6 +253,11 @@
                     @if($teacherPermissions['presence'])
                         <a href="{{ route('enseignants.presences') }}" class="btn btn-outline-info text-start p-3 rounded-3">
                             <i class="bi bi-clipboard-check me-2"></i>Cahier de présence
+                        </a>
+                    @endif
+                    @if($teacherPermissions['modulaire'])
+                        <a href="{{ route('modulaire.index') }}" class="btn btn-outline-warning text-start p-3 rounded-3">
+                            <i class="bi bi-list-check me-2"></i>Formation modulaire
                         </a>
                     @endif
                     @if($teacherPermissions['evaluations'])
@@ -247,7 +285,7 @@
                     <h5 class="fw-bold mb-3">Derniers émargements</h5>
                     @forelse($recentEmargements as $emargement)
                         <div class="border-bottom py-2">
-                            <div class="fw-bold">{{ $emargement->matiere->nom_matiere ?? 'Matière' }}</div>
+                            <div class="fw-bold">{{ $emargement->libelle_cours ?: 'Matière' }}</div>
                             <div class="small text-muted">
                                 {{ $emargement->classe->nom_classe ?? 'Classe' }} -
                                 {{ optional($emargement->date_emargement)->format('d/m/Y') }}

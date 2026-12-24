@@ -14,6 +14,10 @@ use App\Http\Controllers\ParentController;
 use App\Http\Controllers\DomaineController;
 use App\Http\Controllers\MatiereController;
 use App\Http\Controllers\FiliereController;
+use App\Http\Controllers\FormationModulaireController;
+use App\Http\Controllers\NotesModulairesController;
+use App\Http\Controllers\DocumentsModulairesController;
+use App\Http\Controllers\FraisCorrectionController;
 use App\Http\Controllers\InscriptionController;
 use App\Http\Controllers\PresenceController;
 use App\Http\Controllers\ThemeController;
@@ -54,6 +58,9 @@ Route::view('/politique-confidentialite', 'legal.confidentialite')->name('legal.
 // (AbonnementPaymentService::verifyWebhook) : no configured secret = rejected.
 Route::post('/abonnements/webhook/{provider}', [AbonnementController::class, 'webhook'])->name('abonnements.webhook');
 // Page publique « Reçu authentique », ouverte par le QR code d'un reçu d'abonnement (clé liée au numéro et au montant).
+// Vérification publique d'un relevé ou d'une liste de la formation modulaire (QR code).
+Route::get('/modulaire/verifier/{code}/{cle}', [DocumentsModulairesController::class, 'verifier'])
+    ->where(['code' => '(RN|RC|LS|LA)P?-[0-9]+-[0-9]+', 'cle' => '[0-9a-f]{16}'])->middleware('throttle:30,1')->name('modulaire.verifier');
 Route::get('/abonnements/recu/{numero}/{cle}', [AbonnementController::class, 'verifierRecu'])
     ->where(['numero' => 'AB-[0-9]{4}-[0-9]+', 'cle' => '[0-9a-f]{20}'])->middleware('throttle:30,1')->name('abonnements.recu.verifier');
 
@@ -140,6 +147,12 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/enseignants/salaires/paiement', [TeacherSalaryController::class, 'storePayment'])->name('enseignants.salaires.pay');
     Route::get('/enseignants/{id}', [EnseignantController::class, 'show'])->name('enseignants.show');
     Route::get('/enseignants/{id}/edit', [EnseignantController::class, 'edit'])->name('enseignants.edit');
+    Route::controller(\App\Http\Controllers\EnseignantExperienceController::class)->group(function () {
+        Route::post('/enseignants/{id}/experiences', 'ajouter')->whereNumber('id')->name('enseignants.experiences.store');
+        Route::delete('/enseignants/{id}/experiences/{experience}', 'retirer')->whereNumber(['id', 'experience'])->name('enseignants.experiences.destroy');
+        Route::get('/enseignants/{id}/fiche-actualisation', 'fiche')->whereNumber('id')->name('enseignants.fiche-actualisation');
+        Route::post('/enseignants/{id}/actualiser', 'actualiser')->whereNumber('id')->name('enseignants.actualiser');
+    });
     Route::put('/enseignants/{id}', [EnseignantController::class, 'update'])->name('enseignants.update');
     Route::patch('/enseignants/{id}/archive', [EnseignantController::class, 'archive'])->name('enseignants.archive');
     Route::patch('/enseignants/{id}/reactivate', [EnseignantController::class, 'reactivate'])->name('enseignants.reactivate');
@@ -158,38 +171,78 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/classes/{id}', [ClasseController::class, 'destroy'])->name('classes.destroy');
 
     // Programmes officiels
-    Route::get('/programmes', [ProgrammeController::class, 'index'])->name('programmes.index');
-    Route::get('/programmes/create', [ProgrammeController::class, 'create'])->name('programmes.create');
-    Route::post('/programmes', [ProgrammeController::class, 'store'])->name('programmes.store');
-    Route::get('/programmes/pdf/download', [ProgrammeController::class, 'downloadPDF'])->name('programmes.pdf.download');
-    Route::get('/programmes/{id}/edit', [ProgrammeController::class, 'edit'])->name('programmes.edit');
-    Route::put('/programmes/{id}', [ProgrammeController::class, 'update'])->name('programmes.update');
-    Route::delete('/programmes/{id}', [ProgrammeController::class, 'destroy'])->name('programmes.destroy');
+    Route::get('/programmes', [ProgrammeController::class, 'index'])->name('programmes.index')->middleware('profil:programmes');
+    Route::get('/programmes/create', [ProgrammeController::class, 'create'])->name('programmes.create')->middleware('profil:programmes');
+    Route::post('/programmes', [ProgrammeController::class, 'store'])->name('programmes.store')->middleware('profil:programmes');
+    Route::get('/programmes/pdf/download', [ProgrammeController::class, 'downloadPDF'])->name('programmes.pdf.download')->middleware('profil:programmes');
+    Route::get('/programmes/{id}/edit', [ProgrammeController::class, 'edit'])->name('programmes.edit')->middleware('profil:programmes');
+    Route::put('/programmes/{id}', [ProgrammeController::class, 'update'])->name('programmes.update')->middleware('profil:programmes');
+    Route::delete('/programmes/{id}', [ProgrammeController::class, 'destroy'])->name('programmes.destroy')->middleware('profil:programmes');
 
     // Évaluations
-    Route::get('/appels-epreuves', [AppelEpreuveController::class, 'index'])->name('appels-epreuves.index');
-    Route::get('/appels-epreuves/create', [AppelEpreuveController::class, 'create'])->name('appels-epreuves.create');
-    Route::post('/appels-epreuves', [AppelEpreuveController::class, 'store'])->name('appels-epreuves.store');
-    Route::match(['get', 'post'], '/evaluations', [EvaluationController::class, 'index'])->name('evaluations.index');
-    Route::get('/evaluations/create', [EvaluationController::class, 'create'])->name('evaluations.create');
-    Route::post('/evaluations/store', [EvaluationController::class, 'store'])->name('evaluations.store');
-    Route::get('/evaluations/classes/{idClasse}/matieres', [EvaluationController::class, 'matieresByClasse'])->name('evaluations.classes.matieres');
-    Route::post('/evaluations/eleves', [EvaluationController::class, 'students'])->name('evaluations.eleves');
-    Route::get('/evaluations/{id}/programme', [EvaluationController::class, 'editProgramme'])->name('evaluations.programme.edit');
-    Route::put('/evaluations/{id}/programme', [EvaluationController::class, 'updateProgramme'])->name('evaluations.programme.update');
-    Route::get('/evaluations/{id}/edit', [EvaluationController::class, 'edit'])->name('evaluations.edit');
-    Route::put('/evaluations/{id}', [EvaluationController::class, 'update'])->name('evaluations.update');
-    Route::patch('/evaluations/{id}/validate-notes', [EvaluationController::class, 'validateNotes'])->name('evaluations.validate-notes');
-    Route::post('/evaluations/{id}/note-classe', [EvaluationController::class, 'noteClasse'])->name('evaluations.note-classe');
-    Route::delete('/evaluations/{id}', [EvaluationController::class, 'destroy'])->name('evaluations.destroy');
-    Route::get('/evaluations/fiches-vierges', [EvaluationController::class, 'fichesVierges'])->name('evaluations.fiches-vierges');
-    Route::get('/evaluations/saisie-rapide/charger', [\App\Http\Controllers\SaisieRapideNotesController::class, 'charger'])->name('evaluations.saisie-rapide.charger');
-    Route::post('/evaluations/saisie-rapide', [\App\Http\Controllers\SaisieRapideNotesController::class, 'enregistrer'])->name('evaluations.saisie-rapide.enregistrer');
-    Route::get('/evaluations/saisie-conduite/charger', [\App\Http\Controllers\SaisieConduiteController::class, 'charger'])->name('evaluations.saisie-conduite.charger');
-    Route::post('/evaluations/saisie-conduite', [\App\Http\Controllers\SaisieConduiteController::class, 'enregistrer'])->name('evaluations.saisie-conduite.enregistrer');
-    Route::get('/evaluations/fiches-vierges/pdf', [EvaluationController::class, 'fichesViergesPdf'])->name('evaluations.fiches-vierges.pdf');
-    Route::get('/evaluations/{id}/pdf', [EvaluationController::class, 'downloadNotesPdf'])->name('evaluations.pdf');
-    Route::get('/evaluations/{id}', [EvaluationController::class, 'show'])->name('evaluations.show');
+    Route::get('/appels-epreuves', [AppelEpreuveController::class, 'index'])->name('appels-epreuves.index')->middleware('profil:appels_epreuves');
+    Route::get('/appels-epreuves/create', [AppelEpreuveController::class, 'create'])->name('appels-epreuves.create')->middleware('profil:appels_epreuves');
+    Route::post('/appels-epreuves', [AppelEpreuveController::class, 'store'])->name('appels-epreuves.store')->middleware('profil:appels_epreuves');
+    // Formation modulaire : notes par module et par session
+    Route::prefix('/modulaire/classes')->name('modulaire.')->controller(NotesModulairesController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{id}', 'classe')->whereNumber('id')->name('classe');
+        Route::get('/{id}/modules/{module}', 'saisie')->whereNumber(['id', 'module'])->name('saisie');
+        Route::post('/{id}/modules/{module}/notes', 'enregistrer')->whereNumber(['id', 'module'])->name('notes');
+        Route::post('/{id}/modules/{module}/arreter', 'arreter')->whereNumber(['id', 'module'])->name('arreter');
+        Route::post('/{id}/modules/{module}/session-suivante', 'sessionSuivante')->whereNumber(['id', 'module'])->name('session-suivante');
+        Route::post('/{id}/changer-cohorte', 'changerCohorte')->whereNumber('id')->name('changer-cohorte');
+    });
+    // Formation modulaire, lot 8 : anciens apprenants (insertion) et listes finales transmises à l'Académie.
+    Route::controller(\App\Http\Controllers\AnciensApprenantsController::class)->group(function () {
+        Route::get('/modulaire/anciens', 'index')->name('modulaire.anciens');
+        Route::post('/modulaire/classes/{id}/anciens', 'inscrire')->whereNumber('id')->name('modulaire.anciens.inscrire');
+        Route::put('/modulaire/anciens/{id}', 'update')->whereNumber('id')->name('modulaire.anciens.update');
+        Route::delete('/modulaire/anciens/{id}', 'destroy')->whereNumber('id')->name('modulaire.anciens.destroy');
+    });
+    Route::post('/modulaire/classes/{id}/transmettre', [\App\Http\Controllers\TransmissionsModulairesController::class, 'transmettre'])->whereNumber('id')->name('modulaire.transmettre');
+    Route::get('/territoire/listes-modulaires', [\App\Http\Controllers\TransmissionsModulairesController::class, 'territoire'])->name('territoire.listes-modulaires');
+    Route::get('/territoire/listes-modulaires/{id}/pdf', [\App\Http\Controllers\TransmissionsModulairesController::class, 'pdf'])->whereNumber('id')->name('territoire.listes-modulaires.pdf');
+    // Formation modulaire côté parents : relevé de l'enfant (sessions arrêtées seulement)
+    Route::get('/parent/modulaire/{eleve}/releve/{type}', [\App\Http\Controllers\ParentModulaireController::class, 'releve'])
+        ->whereNumber('eleve')->whereIn('type', ['notes', 'competences'])->name('parent.modulaire.releve');
+    Route::controller(FraisCorrectionController::class)->group(function () {
+        Route::get('/modulaire/classes/{id}/formateurs', 'formateurs')->whereNumber('id')->name('modulaire.formateurs');
+        Route::post('/modulaire/classes/{id}/formateurs', 'enregistrerFormateurs')->whereNumber('id')->name('modulaire.formateurs.enregistrer');
+        Route::get('/modulaire/frais-correction', 'index')->name('modulaire.frais');
+        Route::get('/modulaire/frais-correction/pdf', 'pdf')->name('modulaire.frais.pdf');
+        Route::post('/modulaire/frais-correction/paiements', 'payer')->name('modulaire.frais.payer');
+        Route::put('/configuration/modulaire/frais-correction', 'reglage')->name('configuration.modulaire.frais');
+    });
+    Route::prefix('/modulaire/classes/{id}/documents')->whereNumber('id')->name('modulaire.documents.')->controller(DocumentsModulairesController::class)->group(function () {
+        Route::get('/liste', 'liste')->name('liste');
+        Route::get('/modules/{module}', 'resultatModule')->whereNumber('module')->name('module');
+        Route::get('/releves/{type}', 'releves')->whereIn('type', ['notes', 'competences'])->name('releves');
+        Route::get('/releves/{type}/{eleve}', 'releve')->whereIn('type', ['notes', 'competences'])->whereNumber('eleve')->name('releve');
+        Route::get('/resultats', 'resultats')->name('resultats');
+        Route::get('/dettes/{sorte}', 'dettes')->whereIn('sorte', ['sans', 'avec'])->name('dettes');
+    });
+
+    Route::match(['get', 'post'], '/evaluations', [EvaluationController::class, 'index'])->name('evaluations.index')->middleware('profil:evaluations');
+    Route::get('/evaluations/create', [EvaluationController::class, 'create'])->name('evaluations.create')->middleware('profil:evaluations');
+    Route::post('/evaluations/store', [EvaluationController::class, 'store'])->name('evaluations.store')->middleware('profil:evaluations');
+    Route::get('/evaluations/classes/{idClasse}/matieres', [EvaluationController::class, 'matieresByClasse'])->name('evaluations.classes.matieres')->middleware('profil:evaluations');
+    Route::post('/evaluations/eleves', [EvaluationController::class, 'students'])->name('evaluations.eleves')->middleware('profil:evaluations');
+    Route::get('/evaluations/{id}/programme', [EvaluationController::class, 'editProgramme'])->name('evaluations.programme.edit')->middleware('profil:evaluations');
+    Route::put('/evaluations/{id}/programme', [EvaluationController::class, 'updateProgramme'])->name('evaluations.programme.update')->middleware('profil:evaluations');
+    Route::get('/evaluations/{id}/edit', [EvaluationController::class, 'edit'])->name('evaluations.edit')->middleware('profil:evaluations');
+    Route::put('/evaluations/{id}', [EvaluationController::class, 'update'])->name('evaluations.update')->middleware('profil:evaluations');
+    Route::patch('/evaluations/{id}/validate-notes', [EvaluationController::class, 'validateNotes'])->name('evaluations.validate-notes')->middleware('profil:evaluations');
+    Route::post('/evaluations/{id}/note-classe', [EvaluationController::class, 'noteClasse'])->name('evaluations.note-classe')->middleware('profil:evaluations');
+    Route::delete('/evaluations/{id}', [EvaluationController::class, 'destroy'])->name('evaluations.destroy')->middleware('profil:evaluations');
+    Route::get('/evaluations/fiches-vierges', [EvaluationController::class, 'fichesVierges'])->name('evaluations.fiches-vierges')->middleware('profil:evaluations');
+    Route::get('/evaluations/saisie-rapide/charger', [\App\Http\Controllers\SaisieRapideNotesController::class, 'charger'])->name('evaluations.saisie-rapide.charger')->middleware('profil:evaluations');
+    Route::post('/evaluations/saisie-rapide', [\App\Http\Controllers\SaisieRapideNotesController::class, 'enregistrer'])->name('evaluations.saisie-rapide.enregistrer')->middleware('profil:evaluations');
+    Route::get('/evaluations/saisie-conduite/charger', [\App\Http\Controllers\SaisieConduiteController::class, 'charger'])->name('evaluations.saisie-conduite.charger')->middleware('profil:evaluations');
+    Route::post('/evaluations/saisie-conduite', [\App\Http\Controllers\SaisieConduiteController::class, 'enregistrer'])->name('evaluations.saisie-conduite.enregistrer')->middleware('profil:evaluations');
+    Route::get('/evaluations/fiches-vierges/pdf', [EvaluationController::class, 'fichesViergesPdf'])->name('evaluations.fiches-vierges.pdf')->middleware('profil:evaluations');
+    Route::get('/evaluations/{id}/pdf', [EvaluationController::class, 'downloadNotesPdf'])->name('evaluations.pdf')->middleware('profil:evaluations');
+    Route::get('/evaluations/{id}', [EvaluationController::class, 'show'])->name('evaluations.show')->middleware('profil:evaluations');
 
     // Finances
     Route::get('/finances', [FinanceController::class, 'index'])->name('finances.index');
@@ -246,17 +299,17 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/abonnements/paiements/{paiement}/recu', [AbonnementController::class, 'recu'])->whereNumber('paiement')->name('abonnements.paiements.recu');
     Route::post('/abonnements/paiements/{paiement}/recu/renvoyer', [AbonnementController::class, 'renvoyerRecu'])->whereNumber('paiement')->name('abonnements.paiements.recu.renvoyer');
     Route::get('/abonnements/paiements/{reference}', [AbonnementController::class, 'paiement'])->name('abonnements.paiements.show');
-    Route::get('/pedagogie/bulletins', [BulletinController::class, 'classes'])->name('pedagogie.bulletins.classes');
-    Route::get('/pedagogie/classes/{idClasse}/bulletins', [BulletinController::class, 'index'])->name('pedagogie.bulletins.index');
-    Route::get('/pedagogie/classes/{idClasse}/bulletins/tableau', [BulletinController::class, 'tableauNotes'])->name('pedagogie.bulletins.tableau');
-    Route::get('/pedagogie/classes/{idClasse}/bulletins/data', [BulletinController::class, 'data'])->name('pedagogie.bulletins.data');
-    Route::post('/pedagogie/classes/{idClasse}/bulletins/publish', [BulletinController::class, 'publishClassBulletins'])->name('pedagogie.bulletins.publish');
-    Route::delete('/pedagogie/classes/{idClasse}/bulletins/publish', [BulletinController::class, 'unpublishClassBulletins'])->name('pedagogie.bulletins.unpublish');
-    Route::post('/pedagogie/classes/{idClasse}/bulletins/pdf', [BulletinController::class, 'downloadClassBulletins'])->name('pedagogie.bulletins.classe.pdf');
-    Route::get('/pedagogie/bulletins/{id}/download', [BulletinController::class, 'downloadBulletin'])->name('pedagogie.bulletins.download');
-    Route::get('/pedagogie/classes/{idClasse}/bulletin-generator', [BulletinController::class, 'generatorPage'])->name('pedagogie.bulletins.generator');
-    Route::post('/pedagogie/classes/{idClasse}/bulletins/reglages', [BulletinController::class, 'reglages'])->name('pedagogie.bulletins.reglages');
-    Route::get('/pedagogie/classes/{idClasse}/bulletins/students', [BulletinController::class, 'studentsForBulletin'])->name('pedagogie.bulletins.students');
+    Route::get('/pedagogie/bulletins', [BulletinController::class, 'classes'])->name('pedagogie.bulletins.classes')->middleware('profil:bulletins');
+    Route::get('/pedagogie/classes/{idClasse}/bulletins', [BulletinController::class, 'index'])->name('pedagogie.bulletins.index')->middleware('profil:bulletins');
+    Route::get('/pedagogie/classes/{idClasse}/bulletins/tableau', [BulletinController::class, 'tableauNotes'])->name('pedagogie.bulletins.tableau')->middleware('profil:bulletins');
+    Route::get('/pedagogie/classes/{idClasse}/bulletins/data', [BulletinController::class, 'data'])->name('pedagogie.bulletins.data')->middleware('profil:bulletins');
+    Route::post('/pedagogie/classes/{idClasse}/bulletins/publish', [BulletinController::class, 'publishClassBulletins'])->name('pedagogie.bulletins.publish')->middleware('profil:bulletins');
+    Route::delete('/pedagogie/classes/{idClasse}/bulletins/publish', [BulletinController::class, 'unpublishClassBulletins'])->name('pedagogie.bulletins.unpublish')->middleware('profil:bulletins');
+    Route::post('/pedagogie/classes/{idClasse}/bulletins/pdf', [BulletinController::class, 'downloadClassBulletins'])->name('pedagogie.bulletins.classe.pdf')->middleware('profil:bulletins');
+    Route::get('/pedagogie/bulletins/{id}/download', [BulletinController::class, 'downloadBulletin'])->name('pedagogie.bulletins.download')->middleware('profil:bulletins');
+    Route::get('/pedagogie/classes/{idClasse}/bulletin-generator', [BulletinController::class, 'generatorPage'])->name('pedagogie.bulletins.generator')->middleware('profil:bulletins');
+    Route::post('/pedagogie/classes/{idClasse}/bulletins/reglages', [BulletinController::class, 'reglages'])->name('pedagogie.bulletins.reglages')->middleware('profil:bulletins');
+    Route::get('/pedagogie/classes/{idClasse}/bulletins/students', [BulletinController::class, 'studentsForBulletin'])->name('pedagogie.bulletins.students')->middleware('profil:bulletins');
 
     Route::get('/annonces', [AnnouncementController::class, 'index'])->name('annonces.index');
     Route::post('/annonces', [AnnouncementController::class, 'store'])->name('annonces.store');
@@ -307,8 +360,8 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/territoire/evaluations/{id}/annuler', [\App\Http\Controllers\EvaluationCommuneController::class, 'annuler'])->name('territoire.evaluations.annuler');
     Route::post('/territoire/evaluations/{id}/publier', [\App\Http\Controllers\EvaluationCommuneController::class, 'publierAuxEcoles'])->name('territoire.evaluations.publier');
     Route::get('/territoire/evaluations/{id}/{piece}', [\App\Http\Controllers\EvaluationCommuneController::class, 'telechargerTerritoire'])->whereIn('piece', ['sujet', 'corrige'])->name('territoire.evaluations.fichier');
-    Route::get('/evaluations-communes', [\App\Http\Controllers\EvaluationCommuneController::class, 'ecoleIndex'])->name('evaluations-communes.index');
-    Route::get('/evaluations-communes/{id}/{piece}', [\App\Http\Controllers\EvaluationCommuneController::class, 'telechargerEcole'])->whereIn('piece', ['sujet', 'corrige'])->name('evaluations-communes.fichier');
+    Route::get('/evaluations-communes', [\App\Http\Controllers\EvaluationCommuneController::class, 'ecoleIndex'])->name('evaluations-communes.index')->middleware('profil:evaluations_communes');
+    Route::get('/evaluations-communes/{id}/{piece}', [\App\Http\Controllers\EvaluationCommuneController::class, 'telechargerEcole'])->whereIn('piece', ['sujet', 'corrige'])->name('evaluations-communes.fichier')->middleware('profil:evaluations_communes');
     Route::get('/annonces/{id}/lecteurs', [AnnouncementController::class, 'readers'])->name('annonces.readers');
     Route::patch('/annonces/{id}/publish', [AnnouncementController::class, 'publish'])->name('annonces.publish');
     Route::patch('/annonces/{id}/archive', [AnnouncementController::class, 'archive'])->name('annonces.archive');
@@ -320,9 +373,9 @@ Route::middleware(['auth'])->group(function () {
     Route::put('/pedagogie/timetable/{id}', [TimetableController::class, 'update'])->name('pedagogie.timetable.update');
     Route::delete('/pedagogie/timetable/{id}', [TimetableController::class, 'destroy'])->name('pedagogie.timetable.destroy');
     Route::post('/pedagogie/timetable/save-grid', [TimetableController::class, 'saveGrid'])->name('pedagogie.timetable.save_grid');
-    Route::get('/pedagogie/resultats-nationaux', [ResultatNationalController::class, 'index'])->name('pedagogie.resultats-nationaux.index');
-    Route::post('/pedagogie/resultats-nationaux', [ResultatNationalController::class, 'store'])->name('pedagogie.resultats-nationaux.store');
-    Route::post('/pedagogie/resultats-nationaux/import', [ResultatNationalController::class, 'import'])->name('pedagogie.resultats-nationaux.import');
+    Route::get('/pedagogie/resultats-nationaux', [ResultatNationalController::class, 'index'])->name('pedagogie.resultats-nationaux.index')->middleware('profil:resultats_nationaux');
+    Route::post('/pedagogie/resultats-nationaux', [ResultatNationalController::class, 'store'])->name('pedagogie.resultats-nationaux.store')->middleware('profil:resultats_nationaux');
+    Route::post('/pedagogie/resultats-nationaux/import', [ResultatNationalController::class, 'import'])->name('pedagogie.resultats-nationaux.import')->middleware('profil:resultats_nationaux');
     Route::get('/pedagogie/parents', [ParentController::class, 'index'])->name('pedagogie.parents');
     Route::post('/pedagogie/parents/filter', [ParentController::class, 'index'])->name('pedagogie.parents.filter');
     Route::get('/pedagogie/parents/create', [ParentController::class, 'create'])->name('pedagogie.parents.create');
@@ -337,10 +390,10 @@ Route::middleware(['auth'])->group(function () {
     Route::put('/pedagogie/domaines/{id}', [DomaineController::class, 'update'])->name('pedagogie.domaines.update');
     Route::post('/pedagogie/domaines/{id}/deplacer', [DomaineController::class, 'deplacer'])->name('pedagogie.domaines.deplacer');
     Route::delete('/pedagogie/domaines/{id}', [DomaineController::class, 'destroy'])->name('pedagogie.domaines.destroy');
-    Route::get('/pedagogie/matieres', [MatiereController::class, 'index'])->name('pedagogie.matieres');
-    Route::post('/pedagogie/matieres', [MatiereController::class, 'store'])->name('pedagogie.matieres.store');
-    Route::put('/pedagogie/matieres/{id}', [MatiereController::class, 'update'])->name('pedagogie.matieres.update');
-    Route::delete('/pedagogie/matieres/{id}', [MatiereController::class, 'destroy'])->name('pedagogie.matieres.destroy');
+    Route::get('/pedagogie/matieres', [MatiereController::class, 'index'])->name('pedagogie.matieres')->middleware('profil:matieres');
+    Route::post('/pedagogie/matieres', [MatiereController::class, 'store'])->name('pedagogie.matieres.store')->middleware('profil:matieres');
+    Route::put('/pedagogie/matieres/{id}', [MatiereController::class, 'update'])->name('pedagogie.matieres.update')->middleware('profil:matieres');
+    Route::delete('/pedagogie/matieres/{id}', [MatiereController::class, 'destroy'])->name('pedagogie.matieres.destroy')->middleware('profil:matieres');
 
     Route::get('/pedagogie/inscriptions', [InscriptionController::class, 'index'])->name('inscriptions.index');
     Route::get('/pedagogie/inscriptions/create', [InscriptionController::class, 'create'])->name('inscriptions.create');
@@ -370,6 +423,27 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/configuration/filieres', [FiliereController::class, 'store'])->name('configuration.filieres.store');
     Route::put('/configuration/filieres/{id}', [FiliereController::class, 'update'])->name('configuration.filieres.update');
     Route::delete('/configuration/filieres/{id}', [FiliereController::class, 'destroy'])->name('configuration.filieres.destroy');
+
+    // Formation modulaire (ETP) — écoles ouvertes au modulaire par le SupAdmin
+    Route::prefix('/configuration/modulaire')->name('configuration.modulaire')->controller(FormationModulaireController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/cycles/par-defaut', 'cyclesParDefaut')->name('.cycles.defaut');
+        Route::post('/cycles', 'cycleStore')->name('.cycles.store');
+        Route::put('/cycles/{id}', 'cycleUpdate')->whereNumber('id')->name('.cycles.update');
+        Route::delete('/cycles/{id}', 'cycleDestroy')->whereNumber('id')->name('.cycles.destroy');
+        Route::post('/filieres', 'filiereStore')->name('.filieres.store');
+        Route::get('/filieres/{id}', 'modules')->whereNumber('id')->name('.filieres.show');
+        Route::put('/filieres/{id}', 'filiereUpdate')->whereNumber('id')->name('.filieres.update');
+        Route::delete('/filieres/{id}', 'filiereDestroy')->whereNumber('id')->name('.filieres.destroy');
+        Route::post('/filieres/{id}/modules', 'moduleStore')->whereNumber('id')->name('.modules.store');
+        Route::post('/filieres/{id}/import', 'importExcel')->whereNumber('id')->name('.modules.import');
+        Route::put('/modules/{id}', 'moduleUpdate')->whereNumber('id')->name('.modules.update');
+        Route::delete('/modules/{id}', 'moduleDestroy')->whereNumber('id')->name('.modules.destroy');
+        Route::get('/modules/modele', 'modeleExcel')->name('.modules.modele');
+        Route::post('/referentiel', 'chargerReferentiel')->name('.referentiel');
+        Route::post('/cohortes', 'cohorteStore')->name('.cohortes.store');
+        Route::put('/cohortes/{id}', 'cohorteUpdate')->whereNumber('id')->name('.cohortes.update');
+    });
 
     // Revendeurs — gestion par le SupAdmin
     Route::get('/configuration/revendeurs', [RevendeurController::class, 'index'])->name('configuration.revendeurs');
@@ -430,22 +504,22 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/configuration/permissions', [ConfigurationController::class, 'storePermission'])->name('configuration.permissions.store');
 
     // Types de notes
-    Route::get('/configuration/types-notes', [ConfigurationController::class, 'typesNotes'])->name('configuration.types-notes');
-    Route::post('/configuration/types-notes', [ConfigurationController::class, 'storeTypeNote'])->name('configuration.types-notes.store');
-    Route::put('/configuration/types-notes/{id}', [ConfigurationController::class, 'updateTypeNote'])->name('configuration.types-notes.update');
-    Route::delete('/configuration/types-notes/{id}', [ConfigurationController::class, 'destroyTypeNote'])->name('configuration.types-notes.destroy');
+    Route::get('/configuration/types-notes', [ConfigurationController::class, 'typesNotes'])->name('configuration.types-notes')->middleware('profil:types_notes');
+    Route::post('/configuration/types-notes', [ConfigurationController::class, 'storeTypeNote'])->name('configuration.types-notes.store')->middleware('profil:types_notes');
+    Route::put('/configuration/types-notes/{id}', [ConfigurationController::class, 'updateTypeNote'])->name('configuration.types-notes.update')->middleware('profil:types_notes');
+    Route::delete('/configuration/types-notes/{id}', [ConfigurationController::class, 'destroyTypeNote'])->name('configuration.types-notes.destroy')->middleware('profil:types_notes');
 
     // Classes officielles
-    Route::get('/configuration/classes-officielles', [ConfigurationController::class, 'classesOfficielles'])->name('configuration.classes-officielles');
-    Route::post('/configuration/classes-officielles', [ConfigurationController::class, 'storeClasseOfficielle'])->name('configuration.classes-officielles.store');
-    Route::put('/configuration/classes-officielles/{id}', [ConfigurationController::class, 'updateClasseOfficielle'])->name('configuration.classes-officielles.update');
-    Route::delete('/configuration/classes-officielles/{id}', [ConfigurationController::class, 'destroyClasseOfficielle'])->name('configuration.classes-officielles.destroy');
+    Route::get('/configuration/classes-officielles', [ConfigurationController::class, 'classesOfficielles'])->name('configuration.classes-officielles')->middleware('profil:classes_officielles');
+    Route::post('/configuration/classes-officielles', [ConfigurationController::class, 'storeClasseOfficielle'])->name('configuration.classes-officielles.store')->middleware('profil:classes_officielles');
+    Route::put('/configuration/classes-officielles/{id}', [ConfigurationController::class, 'updateClasseOfficielle'])->name('configuration.classes-officielles.update')->middleware('profil:classes_officielles');
+    Route::delete('/configuration/classes-officielles/{id}', [ConfigurationController::class, 'destroyClasseOfficielle'])->name('configuration.classes-officielles.destroy')->middleware('profil:classes_officielles');
 
     // Status Controles
-    Route::get('/configuration/status-controles', [ConfigurationController::class, 'statusControles'])->name('configuration.status-controles');
-    Route::post('/configuration/status-controles', [ConfigurationController::class, 'storeStatusControle'])->name('configuration.status-controles.store');
-    Route::put('/configuration/status-controles/{id}', [ConfigurationController::class, 'updateStatusControle'])->name('configuration.status-controles.update');
-    Route::delete('/configuration/status-controles/{id}', [ConfigurationController::class, 'destroyStatusControle'])->name('configuration.status-controles.destroy');
+    Route::get('/configuration/status-controles', [ConfigurationController::class, 'statusControles'])->name('configuration.status-controles')->middleware('profil:statuts_controles');
+    Route::post('/configuration/status-controles', [ConfigurationController::class, 'storeStatusControle'])->name('configuration.status-controles.store')->middleware('profil:statuts_controles');
+    Route::put('/configuration/status-controles/{id}', [ConfigurationController::class, 'updateStatusControle'])->name('configuration.status-controles.update')->middleware('profil:statuts_controles');
+    Route::delete('/configuration/status-controles/{id}', [ConfigurationController::class, 'destroyStatusControle'])->name('configuration.status-controles.destroy')->middleware('profil:statuts_controles');
 });
 
 Route::post('/theme/store', [ThemeController::class, 'store'])->name('theme.store');

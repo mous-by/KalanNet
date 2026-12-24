@@ -5,6 +5,7 @@ import { Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 
+import { useAuth } from '@/context/AuthContext';
 import { SURFACE } from '@/lib/themes';
 import { AnneeScolaire, Eleve } from '@/types/api';
 
@@ -28,9 +29,10 @@ export interface AdminDashboardData {
   classesData: ClasseDataRow[];
 }
 
-const QUICK_LINKS: { icon: keyof typeof MaterialCommunityIcons.glyphMap; color: string; label: string; href: string }[] = [
+// `fonction` : caché quand le serveur la déclare sans objet pour l'école (ProfilEcole).
+const QUICK_LINKS: { icon: keyof typeof MaterialCommunityIcons.glyphMap; color: string; label: string; href: string; fonction?: string }[] = [
   { icon: 'account-group', color: '#16a34a', label: 'Élèves', href: '/eleves' },
-  { icon: 'clipboard-text', color: '#2563eb', label: 'Notes', href: '/plus/evaluations' },
+  { icon: 'clipboard-text', color: '#2563eb', label: 'Notes', href: '/plus/evaluations', fonction: 'evaluations' },
   { icon: 'calendar-check', color: '#d97706', label: 'Présences', href: '/plus/presences' },
   { icon: 'cash-multiple', color: '#7c3aed', label: 'Finances', href: '/plus/finances' },
 ];
@@ -61,6 +63,9 @@ function relativeOrDate(dateString: string | null): string {
 }
 
 export default function AdminDashboardView({ data }: { data: AdminDashboardData }) {
+  const { user } = useAuth();
+  const sansObjet = user?.ecole?.fonctions_sans_objet ?? [];
+  const liens = QUICK_LINKS.filter((l) => !l.fonction || !sansObjet.includes(l.fonction));
   const tip = useMemo(() => TIPS[new Date().getDate() % TIPS.length], []);
 
   const stats = [
@@ -135,7 +140,7 @@ export default function AdminDashboardView({ data }: { data: AdminDashboardData 
           <Text style={styles.cardTitle}>Accès rapides</Text>
         </View>
         <View style={styles.quickRow}>
-          {QUICK_LINKS.map((link) => (
+          {liens.map((link) => (
             <Pressable key={link.href} style={styles.quickItem} onPress={() => router.push(link.href as never)}>
               <View style={[styles.quickIcon, { backgroundColor: link.color }]}>
                 <MaterialCommunityIcons name={link.icon} size={20} color="#fff" />

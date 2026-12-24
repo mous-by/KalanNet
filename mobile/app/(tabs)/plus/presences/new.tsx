@@ -20,6 +20,11 @@ interface PresenceContext {
   classes: Classe[];
   trimestres: Trimestre[];
   annees: AnneeScolaire[];
+  // Formation modulaire (absent d'un ancien serveur) : cohortes, et modules par « enseignant_classe ».
+  formData?: {
+    modulesByTeacherClasse?: Record<string, { id: number; label: string }[]>;
+    cohortes?: number[];
+  };
 }
 
 interface LeconRow {
@@ -38,6 +43,7 @@ export default function NewPresenceScreen() {
   const [idEnseignant, setIdEnseignant] = useState<number | null>(null);
   const [idClasse, setIdClasse] = useState<number | null>(null);
   const [idTrimestre, setIdTrimestre] = useState<number | null>(null);
+  const [idModule, setIdModule] = useState<number | null>(null);
   const [idAnnee, setIdAnnee] = useState<number | null>(null);
   const [nombreHeure, setNombreHeure] = useState('1');
   const [date, setDate] = useState<string | null>(null);
@@ -49,7 +55,13 @@ export default function NewPresenceScreen() {
 
   const isTeacher = user?.droit === 'enseignant';
   const validLecons = lecons.filter((l) => l.titre.trim());
-  const isValid = (isTeacher || idEnseignant) && idClasse && idTrimestre && idAnnee && date && validLecons.length > 0;
+  // Cohorte modulaire : un module à la place du trimestre.
+  const estCohorte = !!idClasse && (context?.formData?.cohortes ?? []).includes(idClasse);
+  // Un enseignant ne reçoit que sa propre fiche dans « enseignants ».
+  const enseignantCours = isTeacher ? context?.enseignants[0]?.id_enseignant : idEnseignant;
+  const modules = estCohorte && enseignantCours ? context?.formData?.modulesByTeacherClasse?.[`${enseignantCours}_${idClasse}`] ?? [] : [];
+  const isValid =
+    (isTeacher || idEnseignant) && idClasse && (estCohorte ? idModule : idTrimestre) && idAnnee && date && validLecons.length > 0;
 
   function updateLecon(index: number, patch: Partial<LeconRow>) {
     setLecons((prev) => prev.map((l, i) => (i === index ? { ...l, ...patch } : l)));
@@ -67,7 +79,8 @@ export default function NewPresenceScreen() {
       id_classe: idClasse,
       date_presence: date,
       nombre_heure: Number(nombreHeure),
-      id_trimestre: idTrimestre,
+      id_trimestre: estCohorte ? null : idTrimestre,
+      id_module: estCohorte ? idModule : null,
       id_anneeScolaire: idAnnee,
       lecons: validLecons.map((l) => ({
         titre: l.titre.trim(),
@@ -106,6 +119,7 @@ export default function NewPresenceScreen() {
 
   const enseignantOptions = context.enseignants.map((e) => ({ value: e.id_enseignant, label: e.nom_prenom_enseignant }));
   const classeOptions = context.classes.map((c) => ({ value: c.id_classe, label: c.nom_classe }));
+  const moduleOptions = modules.map((m) => ({ value: m.id, label: m.label }));
   const trimestreOptions = context.trimestres.map((t) => ({ value: t.id_trimestre, label: `Trimestre ${t.id_trimestre}` }));
   const anneeOptions = context.annees.map((a) => ({ value: a.id_anneeScolaire, label: a.annee }));
 
@@ -115,9 +129,22 @@ export default function NewPresenceScreen() {
       {!isTeacher ? (
         <SelectField label={requiredLabel('Enseignant')} value={idEnseignant} options={enseignantOptions} onChange={(v) => setIdEnseignant(v as number)} />
       ) : null}
-      <SelectField label={requiredLabel('Classe')} value={idClasse} options={classeOptions} onChange={(v) => setIdClasse(v as number)} />
+      <SelectField
+        label={requiredLabel('Classe')}
+        value={idClasse}
+        options={classeOptions}
+        onChange={(v) => {
+          setIdClasse(v as number);
+          setIdModule(null);
+        }}
+      />
+      {estCohorte ? (
+        <SelectField label={requiredLabel('Module')} value={idModule} options={moduleOptions} onChange={(v) => setIdModule(v as number)} />
+      ) : null}
       <TextInput mode="outlined" label="Nombre d'heures total" keyboardType="numeric" value={nombreHeure} onChangeText={setNombreHeure} style={styles.input} />
-      <SelectField label={requiredLabel('Trimestre')} value={idTrimestre} options={trimestreOptions} onChange={(v) => setIdTrimestre(v as number)} />
+      {!estCohorte ? (
+        <SelectField label={requiredLabel('Trimestre')} value={idTrimestre} options={trimestreOptions} onChange={(v) => setIdTrimestre(v as number)} />
+      ) : null}
       <SelectField label={requiredLabel('Année scolaire')} value={idAnnee} options={anneeOptions} onChange={(v) => setIdAnnee(v as number)} />
       <DateField label={requiredLabel('Date')} value={date} onChange={setDate} />
 

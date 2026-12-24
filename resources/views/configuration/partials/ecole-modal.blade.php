@@ -51,6 +51,16 @@
                         @if(auth()->user()->droit === 'SupAdmin')
                             <div class="col-12">
                                 <div class="form-check">
+                                    <input type="hidden" name="formation_modulaire" value="0">
+                                    <input type="checkbox" name="formation_modulaire" value="1" id="formation_modulaire_{{ $modalId }}" class="form-check-input" @checked(old('formation_modulaire', isset($ecole) ? $ecole->formation_modulaire : false))>
+                                    <label for="formation_modulaire_{{ $modalId }}" class="form-check-label fw-semibold">Formation modulaire (enseignement technique et professionnel)</label>
+                                </div>
+                                <div class="form-text">Cochée : l'école dispose du menu « Formation modulaire » (cycles BT/CAP, filières, référentiel des modules, notes par session).</div>
+                            </div>
+                        @endif
+                        @if(auth()->user()->droit === 'SupAdmin')
+                            <div class="col-12">
+                                <div class="form-check">
                                     <input type="hidden" name="adhesion_payee" value="0">
                                     <input type="checkbox" name="adhesion_payee" value="1" id="adhesion_payee_{{ $modalId }}" class="form-check-input" @checked(old('adhesion_payee', isset($ecole) ? $ecole->adhesion_payee : false))>
                                     <label for="adhesion_payee_{{ $modalId }}" class="form-check-label fw-semibold">Frais d'adhésion déjà payés</label>

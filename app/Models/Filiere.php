@@ -14,6 +14,8 @@ class Filiere extends Model
 
     protected $fillable = [
         'nom_filiere',
+        'code',
+        'id_cycle',
         'id_ecole',
         'actif',
     ];
@@ -25,6 +27,16 @@ class Filiere extends Model
     public function ecole()
     {
         return $this->belongsTo(Ecole::class, 'id_ecole', 'idEcole');
+    }
+
+    public function cycle()
+    {
+        return $this->belongsTo(CycleFormation::class, 'id_cycle', 'id_cycle');
+    }
+
+    public function modules()
+    {
+        return $this->hasMany(ModuleFormation::class, 'id_filiere', 'id_filiere')->orderBy('numero');
     }
 
     public function classes()

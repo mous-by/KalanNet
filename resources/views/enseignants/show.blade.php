@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+    @include('configuration.partials.flash')
 <div class="container-fluid py-4">
     <div class="page-breadcrumb d-none d-sm-flex align-items-center mb-3">
         <div class="breadcrumb-title pe-3">Enseignants</div>
@@ -97,6 +98,9 @@
                             <button class="nav-link active px-4" data-bs-toggle="pill" data-bs-target="#info">Informations</button>
                         </li>
                         <li class="nav-item">
+                            <button class="nav-link px-4" data-bs-toggle="pill" data-bs-target="#experience">Expérience</button>
+                        </li>
+                        <li class="nav-item">
                             <button class="nav-link px-4" data-bs-toggle="pill" data-bs-target="#classes">Classes & Matières</button>
                         </li>
                         <li class="nav-item">
@@ -150,6 +154,43 @@
                                     </div>
                                 </div>
                             </div>
+                            @endif
+                        </div>
+                        <div class="tab-pane fade" id="experience">
+                            @php $experiences = \App\Http\Controllers\EnseignantExperienceController::experiences($enseignant->id_enseignant); @endphp
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                                <h5 class="fw-bold mb-0">Expérience professionnelle</h5>
+                                <div class="d-flex gap-2">
+                                    <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ route('enseignants.fiche-actualisation', $enseignant->id_enseignant) }}"><i class="bi bi-file-earmark-pdf me-1"></i>Fiche d'actualisation</a>
+                                    @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('enseignants_modification'))
+                                        <form method="POST" action="{{ route('enseignants.actualiser', $enseignant->id_enseignant) }}">@csrf
+                                            <button class="btn btn-sm btn-outline-success" title="La fiche signée a été reçue"><i class="bi bi-check2-circle me-1"></i>Fiche reçue</button></form>
+                                    @endif
+                                </div>
+                            </div>
+                            <p class="small text-muted">Dernière actualisation : {{ $enseignant->actualise_le ? \Illuminate\Support\Carbon::parse($enseignant->actualise_le)->format('d/m/Y') : 'jamais' }}.</p>
+                            <ul class="list-group mb-3">
+                                @forelse($experiences as $x)
+                                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                                        <span><strong>{{ $x->poste }}</strong> — {{ $x->employeur }} <span class="text-muted small">{{ $x->annee_debut }}@if($x->annee_fin) – {{ $x->annee_fin }}@elseif($x->annee_debut) – {{ 'aujourd’hui' }}@endif</span></span>
+                                        @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('enseignants_modification'))
+                                            <form method="POST" action="{{ route('enseignants.experiences.destroy', [$enseignant->id_enseignant, $x->id_experience]) }}" onsubmit="return confirm('Retirer cette expérience ?');">@csrf @method('DELETE')
+                                                <button class="btn btn-sm btn-light" title="Retirer"><i class="bi bi-trash text-danger"></i></button></form>
+                                        @endif
+                                    </li>
+                                @empty
+                                    <li class="list-group-item text-muted">Aucune expérience enregistrée.</li>
+                                @endforelse
+                            </ul>
+                            @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('enseignants_modification'))
+                                <form method="POST" action="{{ route('enseignants.experiences.store', $enseignant->id_enseignant) }}" class="row g-2 align-items-end">
+                                    @csrf
+                                    <div class="col-md-4"><label class="form-label small">Employeur *</label><input name="employeur" class="form-control form-control-sm" maxlength="190" required></div>
+                                    <div class="col-md-4"><label class="form-label small">Poste *</label><input name="poste" class="form-control form-control-sm" maxlength="190" required></div>
+                                    <div class="col-md-1"><label class="form-label small">De</label><input type="number" name="annee_debut" class="form-control form-control-sm" min="1950" max="{{ date('Y') }}"></div>
+                                    <div class="col-md-1"><label class="form-label small">À</label><input type="number" name="annee_fin" class="form-control form-control-sm" min="1950" max="{{ date('Y') }}"></div>
+                                    <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">Ajouter</button></div>
+                                </form>
                             @endif
                         </div>
                         <div class="tab-pane fade" id="classes">
@@ -294,7 +335,7 @@
                                             <tr>
                                                 <td>{{ optional($emargement->date_emargement)->format('d/m/Y H:i') ?: 'N/A' }}</td>
                                                 <td>{{ $emargement->classe->nom_classe ?? 'N/A' }}</td>
-                                                <td>{{ $emargement->matiere->nom_matiere ?? 'N/A' }}</td>
+                                                <td>{{ $emargement->libelle_cours ?: 'N/A' }}</td>
                                                 <td>{{ $emargement->lecon->titre ?? 'N/A' }}</td>
                                                 <td>{{ \App\Support\Duree::libelle($emargement->nombre_heure) }}</td>
                                                 <td>

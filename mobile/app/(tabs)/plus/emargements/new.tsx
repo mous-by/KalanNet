@@ -29,6 +29,8 @@ interface ClasseMatiereProgress {
 }
 
 interface EmargementFormData {
+  // Par « enseignant_classe » ; un module de cohorte a l'id « M{id} » et module: true.
+  matieresByTeacherClasse?: Record<string, { id: number | string; label: string; module?: boolean }[]>;
   leconsByClasseMatiere: Record<string, LeconOption[]>;
   progressByClasseMatiere: Record<string, ClasseMatiereProgress>;
 }
@@ -51,7 +53,7 @@ export default function NewEmargementScreen() {
 
   const [idEnseignant, setIdEnseignant] = useState<number | null>(null);
   const [idClasse, setIdClasse] = useState<number | null>(null);
-  const [idMatiere, setIdMatiere] = useState<number | null>(null);
+  const [idMatiere, setIdMatiere] = useState<number | string | null>(null);
   const [idLecon, setIdLecon] = useState<number | null>(null);
   const [newLeconTitre, setNewLeconTitre] = useState('');
   const [chapitre, setChapitre] = useState('');
@@ -82,8 +84,20 @@ export default function NewEmargementScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classeMatiereKey]);
 
-  const leconIsValid = lecons.length > 0 ? !!idLecon : !!newLeconTitre.trim();
-  const isValid = (isTeacher || idEnseignant) && idClasse && idMatiere && idTrimestre && idAnnee && date && nombreHeure && leconIsValid;
+  // Cohorte modulaire : ses modules (« M{id} ») à la place des matières ; ni leçon du programme ni trimestre.
+  // Un enseignant ne reçoit que sa propre fiche dans « enseignants ».
+  const enseignantCours = isTeacher ? context?.enseignants[0]?.id_enseignant : idEnseignant;
+  const modules = useMemo(
+    () =>
+      idClasse && enseignantCours
+        ? (context?.formData.matieresByTeacherClasse?.[`${enseignantCours}_${idClasse}`] ?? []).filter((m) => m.module)
+        : [],
+    [context, idClasse, enseignantCours]
+  );
+  const estModule = typeof idMatiere === 'string' && idMatiere.startsWith('M');
+  const leconIsValid = estModule ? !!newLeconTitre.trim() : lecons.length > 0 ? !!idLecon : !!newLeconTitre.trim();
+  const isValid =
+    (isTeacher || idEnseignant) && idClasse && idMatiere && (estModule || idTrimestre) && idAnnee && date && nombreHeure && leconIsValid;
 
   async function handleSubmit() {
     if (!isValid) {
@@ -97,17 +111,18 @@ export default function NewEmargementScreen() {
       id_classe: idClasse,
       id_matiere: idMatiere,
       chapitre: chapitre || null,
-      id_lecon: idLecon,
+      id_lecon: estModule ? null : idLecon,
       new_lecon_titre: newLeconTitre || null,
       nombre_heure: Number(nombreHeure),
-      id_trimestre: idTrimestre,
+      id_trimestre: estModule ? null : idTrimestre,
       id_anneeScolaire: idAnnee,
       date_emargement: date,
     };
     try {
       if (!isOnline) {
         const classeLabel = context?.classes.find((c) => c.id_classe === idClasse)?.nom_classe ?? '';
-        const matiereLabel = context?.matieres.find((m) => m.id_matiere === idMatiere)?.nom_matiere ?? '';
+        const matiereLabel =
+          modules.find((m) => m.id === idMatiere)?.label ?? context?.matieres.find((m) => m.id_matiere === idMatiere)?.nom_matiere ?? '';
         await enqueueAction({
           kind: 'emargement',
           label: `${classeLabel} · ${matiereLabel} · ${date}`,
@@ -136,7 +151,8 @@ export default function NewEmargementScreen() {
 
   const enseignantOptions = context.enseignants.map((e) => ({ value: e.id_enseignant, label: e.nom_prenom_enseignant }));
   const classeOptions = context.classes.map((c) => ({ value: c.id_classe, label: c.nom_classe }));
-  const matiereOptions = context.matieres.map((m) => ({ value: m.id_matiere, label: m.nom_matiere }));
+  const matiereOptions: { value: number | string; label: string }[] =
+    modules.length > 0 ? modules.map((m) => ({ value: m.id, label: m.label })) : context.matieres.map((m) => ({ value: m.id_matiere, label: m.nom_matiere }));
   const leconOptions = lecons.map((l) => ({ value: l.id, label: l.done ? `${l.label} ✓` : l.label }));
   const trimestreOptions = context.trimestres.map((t) => ({ value: t.id_trimestre, label: `Trimestre ${t.id_trimestre}` }));
   const anneeOptions = context.annees.map((a) => ({ value: a.id_anneeScolaire, label: a.annee }));
@@ -147,21 +163,38 @@ export default function NewEmargementScreen() {
       {!isTeacher ? (
         <SelectField label={requiredLabel('Enseignant')} value={idEnseignant} options={enseignantOptions} onChange={(v) => setIdEnseignant(v as number)} />
       ) : null}
-      <SelectField label={requiredLabel('Classe')} value={idClasse} options={classeOptions} onChange={(v) => setIdClasse(v as number)} />
-      <SelectField label={requiredLabel('Matière')} value={idMatiere} options={matiereOptions} onChange={(v) => setIdMatiere(v as number)} />
+      <SelectField
+        label={requiredLabel('Classe')}
+        value={idClasse}
+        options={classeOptions}
+        onChange={(v) => {
+          setIdClasse(v as number);
+          setIdMatiere(null);
+        }}
+      />
+      <SelectField
+        label={requiredLabel(modules.length > 0 ? 'Module' : 'Matière')}
+        value={idMatiere}
+        options={matiereOptions}
+        onChange={(v) => setIdMatiere(v)}
+      />
       {progress ? (
         <Text style={styles.progressText}>
           Progression : {progress.completed}/{progress.total} leçon(s), {progress.percent}% du programme.
         </Text>
       ) : null}
-      {lecons.length > 0 ? (
+      {estModule ? (
+        <TextInput mode="outlined" label={requiredLabel('Contenu de la séance')} value={newLeconTitre} onChangeText={setNewLeconTitre} style={styles.input} />
+      ) : lecons.length > 0 ? (
         <SelectField label={requiredLabel('Leçon')} value={idLecon} options={leconOptions} onChange={(v) => setIdLecon(v as number)} />
       ) : (
         <TextInput mode="outlined" label={requiredLabel('Nouvelle leçon (titre)')} value={newLeconTitre} onChangeText={setNewLeconTitre} style={styles.input} />
       )}
       <TextInput mode="outlined" label="Chapitre (optionnel)" value={chapitre} onChangeText={setChapitre} style={styles.input} />
       <TextInput mode="outlined" label={requiredLabel("Nombre d'heures")} keyboardType="numeric" value={nombreHeure} onChangeText={setNombreHeure} style={styles.input} />
-      <SelectField label={requiredLabel('Trimestre')} value={idTrimestre} options={trimestreOptions} onChange={(v) => setIdTrimestre(v as number)} />
+      {!estModule ? (
+        <SelectField label={requiredLabel('Trimestre')} value={idTrimestre} options={trimestreOptions} onChange={(v) => setIdTrimestre(v as number)} />
+      ) : null}
       <SelectField label={requiredLabel('Année scolaire')} value={idAnnee} options={anneeOptions} onChange={(v) => setIdAnnee(v as number)} />
       <DateField label={requiredLabel('Date')} value={date} onChange={setDate} />
 

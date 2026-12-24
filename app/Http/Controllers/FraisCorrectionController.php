@@ -1,0 +1,219 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AffectationModule;
+use App\Models\AnneeScolaire;
+use App\Models\Caisse;
+use App\Models\Classe;
+use App\Models\Decaissement;
+use App\Models\Ecole;
+use App\Models\Enseignant;
+use App\Models\LigneSalaire;
+use App\Models\ModuleFormation;
+use App\Models\Salaire;
+use App\Support\Modulaire\Acces;
+use App\Support\Modulaire\FraisCorrection;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Formation modulaire, lot 4 : formateurs des modules d'une cohorte, état et paiement des frais de correction
+ * (à part du salaire, décaissés de la caisse comme un salaire), réglage du tarif par l'école.
+ */
+class FraisCorrectionController extends Controller
+{
+    public const MOIS = [1 => 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+
+    /* ---------------- Formateurs d'une cohorte ---------------- */
+
+    public function formateurs(int $id)
+    {
+        $this->autoriser(Acces::peutVoirNotes());
+        $classe = $this->cohorte($id);
+
+        return view('modulaire.formateurs', [
+            'classe' => $classe,
+            'modules' => ModuleFormation::where('id_filiere', $classe->id_filiere)->where('actif', true)->orderBy('numero')->get(),
+            'affectations' => AffectationModule::where('id_classe', $classe->id_classe)->pluck('id_enseignant', 'id_module'),
+            'enseignants' => $this->enseignants(),
+            'peutModifier' => Acces::peutParametrer(),
+        ]);
+    }
+
+    public function enregistrerFormateurs(Request $request, int $id)
+    {
+        $this->autoriser(Acces::peutParametrer());
+        $classe = $this->cohorte($id);
+        $data = $request->validate([
+            'formateurs' => 'nullable|array',
+            'formateurs.*' => ['nullable', 'integer', Rule::exists('enseignants', 'id_enseignant')->where('id_ecole', $classe->idEcole)],
+        ]);
+        $modules = ModuleFormation::where('id_filiere', $classe->id_filiere)->pluck('id_module')->all();
+
+        DB::transaction(function () use ($data, $classe, $modules) {
+            foreach ($data['formateurs'] ?? [] as $idModule => $idEnseignant) {
+                if (!in_array((int) $idModule, $modules, true)) {
+                    continue;
+                }
+                if ($idEnseignant) {
+                    AffectationModule::updateOrCreate(
+                        ['id_classe' => $classe->id_classe, 'id_module' => (int) $idModule],
+                        ['id_ecole' => $classe->idEcole, 'id_enseignant' => (int) $idEnseignant],
+                    );
+                } else {
+                    AffectationModule::where('id_classe', $classe->id_classe)->where('id_module', (int) $idModule)->delete();
+                }
+            }
+        });
+
+        return redirect()->route('modulaire.formateurs', $classe->id_classe)->with('success', 'Formateurs enregistrés.');
+    }
+
+    /* ---------------- Frais de correction ---------------- */
+
+    public function index(Request $request)
+    {
+        $ecole = $this->autoriser($this->peutVoirFrais());
+        [$annee, $mois] = $this->periode($request);
+        $idEnseignant = $this->enseignantLimite();
+
+        return view('modulaire.frais', [
+            'etat' => FraisCorrection::etat($ecole->idEcole, $annee, $mois, $idEnseignant),
+            'reglage' => FraisCorrection::reglage($ecole),
+            'annee' => $annee,
+            'mois' => $mois,
+            'libellesMois' => self::MOIS,
+            'peutPayer' => Acces::peutGererFrais(),
+            'modes' => FraisCorrection::MODES,
+        ]);
+    }
+
+    public function pdf(Request $request)
+    {
+        $ecole = $this->autoriser($this->peutVoirFrais());
+        [$annee, $mois] = $this->periode($request);
+        $idEnseignant = $this->enseignantLimite() ?? ($request->integer('enseignant') ?: null);
+
+        return Pdf::loadView('pdf.modulaire.frais', [
+            'etat' => FraisCorrection::etat($ecole->idEcole, $annee, $mois, $idEnseignant),
+            'ecole' => $ecole,
+            'periode' => self::MOIS[$mois].' '.$annee,
+            'logo' => \App\Support\LogoEcole::dataUri($ecole),
+        ])->setPaper('a4')->stream(sprintf('frais-correction-%04d-%02d.pdf', $annee, $mois));
+    }
+
+    public function payer(Request $request)
+    {
+        $ecole = $this->autoriser(Acces::peutGererFrais());
+        $data = $request->validate([
+            'id_enseignant' => ['required', 'integer', Rule::exists('enseignants', 'id_enseignant')->where('id_ecole', $ecole->idEcole)],
+            'annee' => 'required|integer|min:2000|max:2100',
+            'mois' => 'required|integer|min:1|max:12',
+            'montant' => 'required|integer|min:1',
+            'date_paiement' => 'required|date',
+        ]);
+        $etat = FraisCorrection::etat($ecole->idEcole, (int) $data['annee'], (int) $data['mois'], (int) $data['id_enseignant']);
+        $ligne = $etat['enseignants']->first();
+        if (!$ligne || $data['montant'] > $ligne['reste']) {
+            throw ValidationException::withMessages(['montant' => 'Le montant dépasse le reste à payer ('.number_format($ligne['reste'] ?? 0, 0, ',', ' ').' F CFA).']);
+        }
+
+        DB::transaction(function () use ($data, $ligne, $ecole) {
+            $reference = FraisCorrection::reference((int) $data['id_enseignant'], (int) $data['annee'], (int) $data['mois']);
+            $salaire = Salaire::where('reference', $reference)->lockForUpdate()->first()
+                ?? Salaire::create([
+                    'type_paiement' => 'correction', 'reference' => $reference, 'montant_a_payer' => $ligne['du'],
+                    'id_enseignant' => $data['id_enseignant'], 'id_inscription' => null, 'created_at' => now(),
+                    'mois' => sprintf('%02d', $data['mois']), 'annee' => (string) $data['annee'],
+                ]);
+            $salaire->update(['montant_a_payer' => $ligne['du']]);
+            LigneSalaire::create(['id_salaire' => $salaire->id_salaire, 'montant_verse' => (int) $data['montant'], 'date_paiement' => $data['date_paiement']]);
+
+            $caisse = Caisse::where('id_ecole', $ecole->idEcole)->where('status', 1)->lockForUpdate()->first();
+            if (!$caisse) {
+                throw ValidationException::withMessages(['montant' => 'Aucune caisse active pour enregistrer le décaissement.']);
+            }
+            if ((float) $caisse->montant_net < $data['montant']) {
+                throw ValidationException::withMessages(['montant' => 'Solde insuffisant dans la caisse.']);
+            }
+            $annee = AnneeScolaire::enCours($ecole->idEcole);
+            Decaissement::create([
+                'montant_decaissement' => (int) $data['montant'],
+                'date_decaissement' => $data['date_paiement'],
+                'motif_decaissement' => 'Frais de correction '.self::MOIS[(int) $data['mois']].' '.$data['annee'].' : '.$ligne['enseignant']->nom_prenom_enseignant,
+                'id_annee_scolaire' => $annee?->id_anneeScolaire,
+                'id_caisse' => $caisse->id_caisse,
+                'idUtilisateur' => Auth::id(),
+                'valide' => 1,
+            ]);
+            $caisse->decrement('montant_net', (int) $data['montant']);
+        });
+
+        return redirect()->route('modulaire.frais', ['annee' => $data['annee'], 'mois' => $data['mois']])
+            ->with('success', 'Paiement de '.number_format($data['montant'], 0, ',', ' ').' F CFA enregistré pour '.$ligne['enseignant']->nom_prenom_enseignant.'.');
+    }
+
+    /** Réglage de l'école : par copie, forfait par module, ou aucun ; vide = valeur par défaut du statut. */
+    public function reglage(Request $request)
+    {
+        $ecole = $this->autoriser(Acces::peutParametrer());
+        $data = $request->validate([
+            'mode' => ['required', Rule::in(['defaut', ...array_keys(FraisCorrection::MODES)])],
+            'montant' => 'nullable|required_if:mode,copie,module|integer|min:0|max:1000000',
+        ], ['montant.required_if' => 'Indiquez le montant.']);
+
+        Ecole::withoutGlobalScopes()->whereKey($ecole->idEcole)->update([
+            'modulaire_frais_mode' => $data['mode'] === 'defaut' ? null : $data['mode'],
+            'modulaire_frais_montant' => in_array($data['mode'], [FraisCorrection::COPIE, FraisCorrection::MODULE], true) ? (int) $data['montant'] : null,
+        ]);
+
+        return back()->with('success', 'Frais de correction réglés. Les sessions déjà arrêtées gardent leur tarif.');
+    }
+
+    /* ---------------- Outils ---------------- */
+
+    protected function autoriser(bool $permis): Ecole
+    {
+        $ecole = Acces::ecoleCourante();
+        abort_unless($ecole, 404);
+        abort_unless($permis, 403, 'Permission insuffisante.');
+
+        return $ecole;
+    }
+
+    /** Un enseignant voit ses propres frais ; la direction voit tout avec la permission. */
+    protected function peutVoirFrais(): bool
+    {
+        return Acces::peutGererFrais() || (Auth::user()->id_enseignant && Acces::peutVoirNotes());
+    }
+
+    protected function enseignantLimite(): ?int
+    {
+        $user = Auth::user();
+
+        return !Acces::peutGererFrais() && $user->id_enseignant ? (int) $user->id_enseignant : null;
+    }
+
+    protected function periode(Request $request): array
+    {
+        $annee = (int) $request->query('annee', now()->year);
+        $mois = (int) $request->query('mois', now()->month);
+
+        return [max(2000, min(2100, $annee)), max(1, min(12, $mois))];
+    }
+
+    protected function cohorte(int $id): Classe
+    {
+        return Classe::where('mode_evaluation', Classe::MODE_MODULAIRE)->findOrFail($id);
+    }
+
+    protected function enseignants()
+    {
+        return Enseignant::query()->where('is_deleted', 0)->orderBy('nom_prenom_enseignant')->get(['id_enseignant', 'nom_prenom_enseignant']);
+    }
+}

@@ -148,7 +148,7 @@
                         <tr>
                             <td class="px-4 py-3">{{ optional($presence->date_presence)->format('d/m/Y H:i') ?: 'N/A' }}</td>
                             <td class="fw-bold">{{ $presence->enseignant->nom_prenom_enseignant ?? 'N/A' }}</td>
-                            <td>{{ $presence->classe->nom_classe ?? 'N/A' }}</td>
+                            <td>{{ $presence->classe->nom_classe ?? 'N/A' }}@if($presence->id_module)<div class="small text-muted">{{ $presence->libelle_cours }}</div>@endif</td>
                             <td>
                                 @forelse($presence->lecons as $lecon)
                                     <div class="mb-1">
@@ -161,7 +161,7 @@
                             </td>
                             <td>{{ \App\Support\Duree::libelle($presence->nombre_heure) }}</td>
                             <td>
-                                <div>{{ $presence->trimestre->nom_trimestre ?? 'N/A' }}</div>
+                                <div>{{ $presence->trimestre->nom_trimestre ?? ($presence->id_module ? 'Formation modulaire' : 'N/A') }}</div>
                                 <small class="text-muted">{{ $presence->anneeScolaire->annee ?? '' }}</small>
                             </td>
                             <td>

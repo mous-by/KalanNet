@@ -39,6 +39,14 @@ class EvaluationController extends Controller
             $filters['id_annee_scolaire'] = AnneeScolaire::enCours($idEcole ? (int) $idEcole : null)?->id_anneeScolaire;
         }
         $filters['periode'] = $this->periodeDemandee($request);
+        // SupAdmin : l'école qu'il a choisie ; sans école, toutes les écoles mais seulement ce qui est en cours
+        // (« toute la période » de toutes les écoles lisait des millions de lignes).
+        $portee = $user->droit === 'SupAdmin' ? ((int) session('idEcole') ?: null) : (int) $idEcole;
+        $toutesEcoles = $user->droit === 'SupAdmin' && !$portee;
+        if ($toutesEcoles && empty($filters['id_classe']) && $filters['periode'] !== 'en_cours') {
+            $filters['periode'] = 'en_cours';
+            $request->session()->now('info', 'Sans école choisie, seules les évaluations en cours de toutes les écoles sont affichées. Choisissez une école ou une classe pour voir toute la période.');
+        }
         $depuis = now()->subDays(self::JOURS_EN_COURS)->toDateString();
         [$periodeType, $periodeValeur] = [substr($filters['periode'], 0, 1), (int) substr($filters['periode'], 1)];
 
@@ -51,9 +59,9 @@ class EvaluationController extends Controller
             ->selectRaw("MIN(ligne_evaluation.id_ligneEvaluation) as id_ligneEvaluation, ligne_evaluation.id_evaluation, ligne_evaluation.id_classe, ligne_evaluation.id_matiere, ligne_evaluation.id_annee_scolaire, ligne_evaluation.id_trimestre, ligne_evaluation.mois, MAX(LOWER(n.typeNote)) as type_note, {$validationSelect}")
             ->join('evaluation as e', 'e.id_evaluation', '=', 'ligne_evaluation.id_evaluation')
             ->leftJoin('note as n', 'n.id_note', '=', 'ligne_evaluation.id_note')
-            ->when($user->droit !== 'SupAdmin', fn ($q) => $q->whereIn(
+            ->when($portee, fn ($q) => $q->whereIn(
                 'ligne_evaluation.id_classe',
-                Classe::withoutGlobalScopes()->where('idEcole', $idEcole)->select('id_classe')
+                Classe::withoutGlobalScopes()->where('idEcole', $portee)->select('id_classe')
             ))
             ->when($user->id_enseignant, fn ($q, $teacherId) => $q->where('ligne_evaluation.id_enseignant', $teacherId))
             ->when($filters['id_classe'] ?? null, fn ($q, $value) => $q->where('ligne_evaluation.id_classe', $value))
@@ -67,7 +75,7 @@ class EvaluationController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        $compositionsEnDouble = $this->compositionsEnDouble($user->droit === 'SupAdmin' ? null : (int) $idEcole, $user->id_enseignant ?: null);
+        $compositionsEnDouble = $this->compositionsEnDouble($portee, $user->id_enseignant ?: null, $filters['id_annee_scolaire'] ?? null);
 
         return view('evaluations.index', $context + compact('evaluations', 'filters', 'compositionsEnDouble', 'depuis'));
     }
@@ -105,15 +113,21 @@ class EvaluationController extends Controller
      *
      * @return \Illuminate\Support\Collection<int, object>
      */
-    private function compositionsEnDouble(?int $idEcole, ?int $idEnseignant)
+    private function compositionsEnDouble(?int $idEcole, ?int $idEnseignant, ?int $idAnnee = null)
     {
+        // Avertissement propre à une école : sans école choisie (SupAdmin), il ne veut rien dire et lirait toute la base.
+        if (!$idEcole) {
+            return collect();
+        }
+
         return DB::table('ligne_evaluation as le')
             ->join('note as n', 'n.id_note', '=', 'le.id_note')
             ->join('classe as c', 'c.id_classe', '=', 'le.id_classe')
             ->join('matiere as m', 'm.id_matiere', '=', 'le.id_matiere')
             ->leftJoin('trimestre as t', 't.id_trimestre', '=', 'le.id_trimestre')
             ->join('evaluation as e', 'e.id_evaluation', '=', 'le.id_evaluation')
-            ->when($idEcole, fn ($q) => $q->where('c.idEcole', $idEcole))
+            ->where('c.idEcole', $idEcole)
+            ->when($idAnnee, fn ($q) => $q->where('le.id_annee_scolaire', $idAnnee))
             ->when($idEnseignant, fn ($q) => $q->where('le.id_enseignant', $idEnseignant))
             ->whereNull('le.mois')->whereNotNull('le.id_trimestre')
             ->where(fn ($q) => $q->whereRaw('LOWER(n.typeNote) = ?', ['composition'])->orWhereIn(DB::raw('LOWER(n.codeNote)'), ['cp', 'composition']))
@@ -641,6 +655,13 @@ class EvaluationController extends Controller
         ]);
 
         $classe = Classe::find((int) $data['id_classe']);
+        // Classe de l'école active seulement (portée de l'école) ; une cohorte modulaire se note par module.
+        if (!$classe) {
+            throw ValidationException::withMessages(['id_classe' => 'Classe introuvable.']);
+        }
+        if ($classe->estModulaire()) {
+            throw ValidationException::withMessages(['id_classe' => 'Cohorte modulaire : saisissez les notes dans Formation modulaire, module par module.']);
+        }
         $this->ensureTeacherCanEvaluate((int) $data['id_classe'], (int) $data['id_matiere']);
         if (Ordres::surDix($classe?->ordreEnseignement)) {
             if (empty($data['mois'])) {

@@ -266,9 +266,10 @@ class EvaluationCommuneController extends Controller
 
     private function ranger($fichier): array
     {
-        $nom = Str::uuid().'.'.strtolower($fichier->getClientOriginalExtension());
+        // Extension d'après le contenu (jamais celle donnée par le client : « sujet.php » reste refusé).
+        $nom = \App\Support\FichierTeleverse::nom($fichier, Str::uuid().'_', ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'], 'sujet');
 
-        return ['chemin' => $fichier->storeAs(EvaluationsCommunes::DOSSIER, $nom), 'nom' => $fichier->getClientOriginalName()];
+        return ['chemin' => $fichier->storeAs(EvaluationsCommunes::DOSSIER, $nom), 'nom' => mb_substr(basename((string) $fichier->getClientOriginalName()), 0, 190)];
     }
 
     protected function servir(object $evaluation, string $piece)

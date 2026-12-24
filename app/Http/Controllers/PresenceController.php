@@ -24,7 +24,7 @@ class PresenceController extends Controller
         $this->authorizePermission('presence_apercu');
 
         $query = $this->scopeForUser(
-            Presence::with(['enseignant', 'classe', 'trimestre', 'anneeScolaire', 'lecons']),
+            Presence::with(['enseignant', 'classe', 'module', 'trimestre', 'anneeScolaire', 'lecons']),
             $user,
             $idEcole
         );
@@ -135,7 +135,8 @@ class PresenceController extends Controller
             'id_classe' => 'required|integer|exists:classe,id_classe',
             'date_presence' => 'required|date',
             'nombre_heure' => 'required|numeric|min:0.1667|max:24',
-            'id_trimestre' => 'required|integer|exists:trimestre,id_trimestre',
+            'id_trimestre' => 'nullable|integer|exists:trimestre,id_trimestre',
+            'id_module' => 'nullable|integer',
             'id_anneeScolaire' => 'required|integer|exists:anneescolaire,id_anneeScolaire',
             'lecons' => 'required|array|min:1',
             'lecons.*.titre' => 'required|string|max:255',
@@ -147,6 +148,25 @@ class PresenceController extends Controller
         if ($user->droit === 'enseignant') {
             $data['id_enseignant'] = $user->id_enseignant;
         }
+
+        // Classe de l'école (portée de l'école) : un id d'une autre école est refusé.
+        $classe = \App\Models\Classe::find((int) $data['id_classe']) ?? throw ValidationException::withMessages(['id_classe' => 'Classe introuvable.']);
+
+        if ($classe->estModulaire()) {
+            // Cohorte modulaire : la séance porte sur un module dont l'enseignant est le formateur ; pas de trimestre.
+            if (empty($data['id_module'])) {
+                throw ValidationException::withMessages(['id_module' => 'Choisissez le module de la séance.']);
+            }
+            \App\Support\Modulaire\Cours::verifier($classe, (int) $data['id_module'], (int) $data['id_enseignant'], 'id_module');
+            $data['id_trimestre'] = null;
+
+            return $data;
+        }
+
+        if (empty($data['id_trimestre'])) {
+            throw ValidationException::withMessages(['id_trimestre' => 'Le trimestre est obligatoire.']);
+        }
+        $data['id_module'] = null;
 
         $assigned = LigneClasse::query()
             ->where('id_enseignants', $data['id_enseignant'])
@@ -243,7 +263,7 @@ class PresenceController extends Controller
         abort(403);
     }
 
-    private function presenceFormData($user, ?int $idEcole): array
+    protected function presenceFormData($user, ?int $idEcole): array
     {
         $lines = LigneClasse::with(['enseignant', 'classe'])
             ->when($user->droit === 'enseignant', fn ($query) => $query->where('id_enseignants', $user->id_enseignant))
@@ -270,8 +290,22 @@ class PresenceController extends Controller
                 $classesByTeacher[(int) $ligne->id_enseignant][(int) $ligne->id_classe] = ['id' => (int) $ligne->id_classe, 'label' => $ligne->nom_classe];
             });
 
+        // Formation modulaire : les cohortes et les modules dont l'enseignant est le formateur.
+        $modulesByTeacherClasse = [];
+        $cohortes = [];
+        foreach (\App\Support\Modulaire\Cours::affectations(
+            $user->droit === 'enseignant' ? (int) $user->id_enseignant : null,
+            $user->droit === 'SupAdmin' ? null : $idEcole
+        ) as $a) {
+            $classesByTeacher[(int) $a->id_enseignant][(int) $a->id_classe] = ['id' => (int) $a->id_classe, 'label' => $a->classe->nom_classe];
+            $modulesByTeacherClasse[$a->id_enseignant.'_'.$a->id_classe][] = ['id' => (int) $a->id_module, 'label' => \App\Support\Modulaire\Cours::libelle($a->module)];
+            $cohortes[(int) $a->id_classe] = true;
+        }
+
         return [
             'classesByTeacher' => collect($classesByTeacher)->map(fn ($items) => array_values($items))->toArray(),
+            'modulesByTeacherClasse' => $modulesByTeacherClasse,
+            'cohortes' => array_keys($cohortes),
         ];
     }
 
