@@ -4,6 +4,7 @@
     {
       "code": "AA",
       "nom": "Agroalimentaire",
+      "secteur": "industrie",
       "modules": [
         {
           "numero": 1,
@@ -177,43 +178,44 @@
           "numero": 29,
           "intitule": "Éducation physique et sportive",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 30,
           "intitule": "Éducation civique et morale",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 31,
           "intitule": "Communication en français",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 32,
           "intitule": "Communication en anglais",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 33,
           "intitule": "Notions de mathématiques",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 34,
           "intitule": "Physique - chimie",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         }
       ]
     },
     {
       "code": "EM",
       "nom": "Électroménager",
+      "secteur": "industrie",
       "modules": [
         {
           "numero": 1,
@@ -447,43 +449,44 @@
           "numero": 39,
           "intitule": "Éducation physique et sportive",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 40,
           "intitule": "Éducation civique et morale",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 41,
           "intitule": "Communication en français",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 42,
           "intitule": "Communication en anglais",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 43,
           "intitule": "Notions de mathématiques",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 44,
           "intitule": "Physique - chimie",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         }
       ]
     },
     {
       "code": "TCL",
       "nom": "Transformation des céréales et légumineuses",
+      "secteur": "industrie",
       "modules": [
         {
           "numero": 1,
@@ -621,43 +624,44 @@
           "numero": 23,
           "intitule": "Éducation physique et sportive",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 24,
           "intitule": "Éducation civique et morale",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 25,
           "intitule": "Communication en français",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 26,
           "intitule": "Communication en anglais",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 27,
           "intitule": "Notions de mathématiques",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 28,
           "intitule": "Physique - chimie",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         }
       ]
     },
     {
       "code": "MIA",
       "nom": "Maintenance en industrie agroalimentaire",
+      "secteur": "industrie",
       "modules": [
         {
           "numero": 1,
@@ -843,43 +847,44 @@
           "numero": 40,
           "intitule": "Éducation physique et sportive",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 41,
           "intitule": "Éducation civique et morale",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 42,
           "intitule": "Communication en français",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 43,
           "intitule": "Communication en anglais",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 44,
           "intitule": "Notions de mathématiques",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 45,
           "intitule": "Physique - chimie",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         }
       ]
     },
     {
       "code": "TFC",
       "nom": "Technicien en froid et climatisation",
+      "secteur": "industrie",
       "modules": [
         {
           "numero": 1,
@@ -903,19 +908,19 @@
           "numero": 4,
           "intitule": "Éducation physique et sportive",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 5,
           "intitule": "Éducation civique et morale",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 6,
           "intitule": "Communication en français",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 7,
@@ -957,7 +962,7 @@
           "numero": 13,
           "intitule": "Communication en anglais",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 14,
@@ -969,7 +974,7 @@
           "numero": 15,
           "intitule": "Notions de mathématiques",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 16,
@@ -1053,7 +1058,7 @@
           "numero": 29,
           "intitule": "Notions de physique et chimie",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 30,
@@ -1143,13 +1148,14 @@
           "numero": 45,
           "intitule": "Physique - chimie",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         }
       ]
     },
     {
       "code": "TFLM",
       "nom": "Transformation des fruits et légumes / miel",
+      "secteur": "industrie",
       "modules": [
         {
           "numero": 1,
@@ -1323,43 +1329,44 @@
           "numero": 29,
           "intitule": "Éducation physique et sportive",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 30,
           "intitule": "Éducation civique et morale",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 31,
           "intitule": "Communication en français",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 32,
           "intitule": "Communication en anglais",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 33,
           "intitule": "Notions de mathématiques",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 34,
           "intitule": "Physique - chimie",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         }
       ]
     },
     {
       "code": "TLPL",
       "nom": "Transformation du lait et des produits laitiers",
+      "secteur": "industrie",
       "modules": [
         {
           "numero": 1,
@@ -1581,43 +1588,44 @@
           "numero": 37,
           "intitule": "Éducation physique et sportive",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 38,
           "intitule": "Éducation civique et morale",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 39,
           "intitule": "Communication en français",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 40,
           "intitule": "Communication en anglais",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 41,
           "intitule": "Notions de mathématiques",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 42,
           "intitule": "Physique - chimie",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         }
       ]
     },
     {
       "code": "TPO",
       "nom": "Transformation des produits oléagineux",
+      "secteur": "industrie",
       "modules": [
         {
           "numero": 1,
@@ -1797,43 +1805,44 @@
           "numero": 30,
           "intitule": "Éducation physique et sportive",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 31,
           "intitule": "Éducation civique et morale",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 32,
           "intitule": "Communication en français",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 33,
           "intitule": "Communication en anglais",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 34,
           "intitule": "Notions de mathématiques",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 35,
           "intitule": "Physique - chimie",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         }
       ]
     },
     {
       "code": "MDF",
       "nom": "Monteur dépanneur frigoriste",
+      "secteur": "industrie",
       "modules": [
         {
           "numero": 1,
@@ -2055,37 +2064,37 @@
           "numero": 37,
           "intitule": "Éducation physique et sportive",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 38,
           "intitule": "Éducation civique et morale",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 39,
           "intitule": "Communication en français",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 40,
           "intitule": "Communication en anglais",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 41,
           "intitule": "Notions de mathématiques",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         },
         {
           "numero": 42,
           "intitule": "Physique - chimie",
           "enseignement_general": true,
-          "rubrique": "generale"
+          "rubrique": "disciplinaire"
         }
       ]
     }

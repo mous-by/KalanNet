@@ -119,17 +119,22 @@ class DocumentsModulaires
 
     /**
      * Apprenants sans dette (tous les modules évalués validés) et avec dette (modules à reprendre).
+     * Seuls les modules de compétence comptent : un module disciplinaire (enseignement général)
+     * n'est jamais une dette et n'entre pas dans la condition du diplôme.
      *
      * @return array{sans: Collection, avec: Collection, evalues: int, referentiel: int, complet: bool}
      */
     public function dettes(): array
     {
         $t = $this->tableau();
+        $t['modules'] = $t['modules']->reject(fn ($m) => $m->enseignement_general)->values();
         $evalues = $t['modules']->count();
+        $referentiel = $this->resultats->modules->reject(fn ($m) => $m->enseignement_general)->count();
         $lignes = $t['lignes']->map(function ($l) use ($t) {
             // Un module que la cohorte n'a pas encore évalué n'est une dette pour personne.
             $l['a_reprendre'] = $t['modules']->filter(fn ($m) => $l['notes'][$m->id_module]['observation'] === CalculModulaire::SESSION)
                 ->pluck('numero')->values()->all();
+            $l['valides'] = $t['modules']->filter(fn ($m) => $l['notes'][$m->id_module]['observation'] === CalculModulaire::VALIDE)->count();
 
             return $l;
         });
@@ -140,8 +145,8 @@ class DocumentsModulaires
             'evalues' => $evalues,
             // Modules évalués, dans l'ordre des numéros : colonnes de notes des listes (comme sur les documents de l'IFP).
             'modules' => $t['modules'],
-            'referentiel' => $this->resultats->modules->count(),
-            'complet' => $evalues > 0 && $evalues === $this->resultats->modules->count(),
+            'referentiel' => $referentiel,
+            'complet' => $evalues > 0 && $evalues === $referentiel,
         ];
     }
 

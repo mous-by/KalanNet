@@ -368,13 +368,58 @@ class TimetableController extends Controller
         $jours = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
         $heures = $disposition['horaires'];
 
-        $pdf = Pdf::loadView('pdf.timetable', compact('selectedClasse', 'selectedAnnee', 'ecole', 'timetable', 'recesses', 'jours', 'heures', 'placement') + ['modele' => \App\Support\ModelesEdt::normaliser($request->query('modele')), 'couleur' => $request->boolean('couleur'), 'signataireChoisi' => mb_substr(trim((string) $request->query('signataire', '')), 0, 80) ?: null]);
+        $pdf = Pdf::loadView('pdf.timetable', compact('selectedClasse', 'selectedAnnee', 'ecole', 'timetable', 'recesses', 'jours', 'heures', 'placement') + ['modele' => \App\Support\ModelesEdt::normaliser($request->query('modele')), 'couleur' => $request->boolean('couleur'), 'signataireChoisi' => mb_substr(trim((string) $request->query('signataire', '')), 0, 80) ?: null, 'periode' => $this->periode($request, $selectedClasse)]);
         $pdf->setPaper('a4', 'landscape');
         
         $fichier = 'Emploi_du_temps_' . str_replace(' ', '_', $selectedClasse->nom_classe) . '.pdf';
 
         // ?affichage=1 : affiché dans la page (aperçu d'un modèle, impression directe).
         return $request->boolean('affichage') ? $pdf->stream($fichier) : $pdf->download($fichier);
+    }
+
+    /**
+     * Emploi du temps individuel d'un enseignant (toutes ses classes) et son nombre d'heures par semaine.
+     * Un enseignant ne voit que le sien ; les autres comptes, ceux des enseignants de leur école.
+     */
+    public function individuel(Request $request, int $id)
+    {
+        $user = Auth::user();
+        $idEcole = session('idEcole') ?: $user->idEcole;
+        abort_unless(in_array($user->droit, ['SupAdmin', 'Admin', 'Gestionnaire', 'enseignant'], true), 403, 'Permission insuffisante.');
+        abort_if($user->droit === 'enseignant' && (int) $user->id_enseignant !== $id, 403, 'Permission insuffisante.');
+        $enseignant = Enseignant::query()->when($user->droit !== 'SupAdmin', fn ($q) => $q->where('id_ecole', $idEcole))->findOrFail($id);
+        $idAnnee = (int) ($request->query('annee') ?: session('timetable_id_annee') ?: AnneeScolaire::enCours((int) $enseignant->id_ecole)?->id_anneeScolaire);
+        $annee = AnneeScolaire::findOrFail($idAnnee);
+        $ecole = Ecole::withoutGlobalScopes()->find($enseignant->id_ecole);
+        $edt = new \App\Support\EmploiDuTempsIndividuel($enseignant, $idAnnee);
+
+        $pdf = Pdf::loadView('pdf.timetable_individuel', [
+            'enseignant' => $enseignant, 'annee' => $annee, 'ecole' => $ecole, 'edt' => $edt,
+            'signataire' => mb_substr(trim((string) $request->query('signataire', '')), 0, 80) ?: 'Le Directeur des Études',
+            'periode' => self::libellePeriode($request->query('du'), $request->query('au')),
+        ])->setPaper('a4', 'landscape');
+        $fichier = 'EDT_individuel_'.\Illuminate\Support\Str::slug($enseignant->nom_prenom_enseignant).'.pdf';
+
+        return $request->boolean('affichage') ? $pdf->stream($fichier) : $pdf->download($fichier);
+    }
+
+    /** Période d'application (« du … au … ») de l'emploi du temps d'une cohorte modulaire. */
+    protected function periode(Request $request, Classe $classe): ?string
+    {
+        return $classe->estModulaire() ? self::libellePeriode($request->query('du'), $request->query('au')) : null;
+    }
+
+    public static function libellePeriode(mixed $du, mixed $au): ?string
+    {
+        $date = fn ($v) => $v && is_string($v) && strtotime($v) ? date('d/m/Y', strtotime($v)) : null;
+        [$du, $au] = [$date($du), $date($au)];
+
+        return match (true) {
+            $du && $au => 'du '.$du.' au '.$au,
+            (bool) $du => 'à partir du '.$du,
+            (bool) $au => 'jusqu\'au '.$au,
+            default => null,
+        };
     }
 
     protected function ensureCanManageTimetable(): void

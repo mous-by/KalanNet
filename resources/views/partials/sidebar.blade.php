@@ -267,6 +267,9 @@
                 @if (($user->droit === 'SupAdmin' || $user->userHasPermission('presence_apercu')) && !$sansObjet('presences'))
                     <li><a href="{{ route('enseignants.presences') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.attendance_book') }}</a></li>
                 @endif
+                @if (($user->droit === 'SupAdmin' || $user->userHasPermission('enseignants_apercu')) && \App\Support\Modulaire\Acces::ecoleCourante($user))
+                    <li><a href="{{ route('enseignants.heures-sup') }}"><i class="bi bi-circle"></i>Heures supplémentaires</a></li>
+                @endif
                 @if ($user->droit === 'SupAdmin' || $user->userHasAnyPermission(['emargement_paiement enseignant', 'presence_paiement enseignant', 'paiements_faire']))
                     <li><a href="{{ route('enseignants.salaires') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.salaries') }}</a></li>
                 @endif

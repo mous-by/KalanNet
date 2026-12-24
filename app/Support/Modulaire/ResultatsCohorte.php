@@ -24,6 +24,9 @@ class ResultatsCohorte
     /** @var array<int, array<int, array<int, array{note: ?float, absent: bool}>>> id_module => id_eleve => numéro => note */
     private array $notes = [];
 
+    /** Règles de calcul de l'école de la cohorte (note retenue, moyenne, coefficients). */
+    public ReglesModulaires $regles;
+
     /**
      * Acquis d'une autre cohorte (changement de groupe ou de promotion) : notes des sessions arrêtées ailleurs,
      * dans l'ordre où elles ont eu lieu. id_module => id_eleve => [1 => note, 2 => …]
@@ -36,6 +39,7 @@ class ResultatsCohorte
     /** $jusquAnnee : palier (CAP du BT) — seulement les modules des années 1 à N. */
     public function __construct(public Classe $classe, public bool $arreteesSeulement = false, public ?int $jusquAnnee = null)
     {
+        $this->regles = ReglesModulaires::pour((int) $classe->idEcole);
         $this->modules = ModuleFormation::withoutGlobalScopes()
             ->where('id_filiere', $classe->id_filiere)->where('actif', true)
             ->when($jusquAnnee, fn ($q) => $q->whereNotNull('annee_formation')->where('annee_formation', '<=', $jusquAnnee))
@@ -94,7 +98,7 @@ class ResultatsCohorte
     {
         $notes = $this->acquis[$idModule][$idEleve] ?? [];
 
-        return $notes !== [] && (CalculModulaire::noteRetenue($notes) ?? 0.0) >= (float) ($this->modules->get($idModule)->seuil ?? 60);
+        return $notes !== [] && (CalculModulaire::noteRetenue($notes, $this->regles->noteRetenue) ?? 0.0) >= (float) ($this->modules->get($idModule)->seuil ?? 60);
     }
 
     /** Évalué pour cet apprenant : dans la cohorte, ou dans une cohorte précédente. */
@@ -163,7 +167,7 @@ class ResultatsCohorte
     {
         $module = $this->modules->get($idModule);
         $notes = $this->notesDe($idEleve, $idModule);
-        $retenue = CalculModulaire::noteRetenue($notes);
+        $retenue = CalculModulaire::noteRetenue($notes, $this->regles->noteRetenue);
         $evalue = $this->evaluePour($idEleve, $idModule);
         $colonnes = CalculModulaire::colonnes($notes);
 
@@ -190,7 +194,7 @@ class ResultatsCohorte
             if ($this->acquisValide($id, $idModule)) {
                 continue; // module validé dans sa cohorte précédente
             }
-            if ($numero <= 1 || (CalculModulaire::noteRetenue($this->notesDe($id, $idModule, $numero)) ?? 0.0) < $seuil) {
+            if ($numero <= 1 || (CalculModulaire::noteRetenue($this->notesDe($id, $idModule, $numero), $this->regles->noteRetenue) ?? 0.0) < $seuil) {
                 $ids[] = $id;
             }
         }
@@ -198,7 +202,7 @@ class ResultatsCohorte
         return $ids;
     }
 
-    /** Moyenne pondérée sur 100 ; relevé de compétences : sans l'enseignement général. */
+    /** Moyenne sur 100 (simple, ou pondérée selon l'école) ; relevé de compétences : sans les modules disciplinaires. */
     public function moyenne(int $idEleve, bool $competencesSeulement = false): ?float
     {
         $lignes = [];
@@ -207,13 +211,13 @@ class ResultatsCohorte
                 continue;
             }
             $lignes[] = [
-                'note' => CalculModulaire::noteRetenue($this->notesDe($idEleve, $id)),
-                'coefficient' => $module->coefficient(),
+                'note' => CalculModulaire::noteRetenue($this->notesDe($idEleve, $id), $this->regles->noteRetenue),
+                'coefficient' => $this->regles->coefficient($module->rubrique),
                 'evalue' => $this->evaluePour($idEleve, $id),
             ];
         }
 
-        return CalculModulaire::moyenne($lignes);
+        return CalculModulaire::moyenne($lignes, $this->regles->moyenne === ReglesModulaires::PONDEREE);
     }
 
     /** Effectifs Validé / Session d'un module évalué parmi les apprenants donnés. */

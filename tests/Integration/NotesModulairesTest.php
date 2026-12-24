@@ -56,19 +56,39 @@ class NotesModulairesTest extends IntegrationTestCase
             ->assertSee('Session 3 arrêtée')->assertSee('Pas encore évalué')->assertSee('1</strong> module(s) évalué(s) sur 3', false);
     }
 
-    public function test_moyennes_ponderees_et_releve_de_competences(): void
+    public function test_moyennes_et_releve_de_competences(): void
     {
         $this->saisir($this->m1, 1, ['Awa' => 75, 'Bakary' => 40]);
         $resultats = new ResultatsCohorte($this->classe->fresh());
         $this->assertSame(75.0, $resultats->moyenne($this->eleves['Awa']));
         $this->assertSame(0.0, $resultats->moyenne($this->eleves['Coumba'])); // module évalué sans note : 0
 
-        // Module 2 (enseignement général, coef. 1,5) : compte au relevé de notes, pas au relevé de compétences.
+        // Module 2 (disciplinaire) : compte au relevé de notes, pas au relevé de compétences. Moyenne simple par défaut.
         $this->saisir($this->m2, 1, ['Awa' => 50]);
         $resultats = new ResultatsCohorte($this->classe->fresh());
-        $this->assertSame(round((75 * 3 + 50 * 1.5) / 4.5, 2), $resultats->moyenne($this->eleves['Awa']));
+        $this->assertSame(62.5, $resultats->moyenne($this->eleves['Awa']));
         $this->assertSame(75.0, $resultats->moyenne($this->eleves['Awa'], competencesSeulement: true));
         $this->assertSame('non_evalue', $resultats->resultat($this->eleves['Awa'], $this->m3->id_module)['observation']);
+    }
+
+    public function test_regles_de_calcul_reglables_par_ecole(): void
+    {
+        $this->saisir($this->m1, 1, ['Awa' => 75]);
+        $this->saisir($this->m2, 1, ['Awa' => 50]);
+
+        // Un établissement (privé par exemple) choisit la moyenne pondérée, ses coefficients et la dernière note.
+        $this->put('/configuration/modulaire/regles-calcul', ['note_retenue' => 'derniere', 'moyenne' => 'ponderee',
+            'coefficients' => ['particuliere' => 3, 'generale' => 1.5, 'disciplinaire' => 1.5]])->assertSessionHas('success');
+        $resultats = new ResultatsCohorte($this->classe->fresh());
+        $this->assertSame(round((75 * 3 + 50 * 1.5) / 4.5, 2), $resultats->moyenne($this->eleves['Awa']));
+        $this->get('/configuration/modulaire')->assertOk()->assertSee('Règles de calcul')->assertSee('Remettre par défaut');
+
+        // Coefficient refusé, puis retour aux règles par défaut.
+        $this->put('/configuration/modulaire/regles-calcul', ['note_retenue' => 'derniere', 'moyenne' => 'ponderee',
+            'coefficients' => ['particuliere' => 0, 'generale' => 1.5, 'disciplinaire' => 1.5]])->assertSessionHasErrors('coefficients.particuliere');
+        $this->put('/configuration/modulaire/regles-calcul', ['action' => 'defaut'])->assertSessionHas('success');
+        $resultats = new ResultatsCohorte($this->classe->fresh());
+        $this->assertSame(62.5, $resultats->moyenne($this->eleves['Awa']));
     }
 
     public function test_note_effacee_et_validation_des_notes(): void

@@ -46,7 +46,7 @@ class ExcelModules
         $feuille->freezePane('A2');
         $feuille->fromArray([
             [1, 'Métier et formation', Rubriques::LIBELLES[Rubriques::PARTICULIERE], 'Non', 1, 30, 60, 'Non'],
-            [2, 'Français', Rubriques::LIBELLES[Rubriques::GENERALE], 'Oui', 1, 60, 60, 'Non'],
+            [2, 'Français', Rubriques::LIBELLES[Rubriques::DISCIPLINAIRE], 'Oui', 1, 60, 60, 'Non'],
         ], null, 'A2');
 
         $fin = self::MAX_LIGNES + 1;
@@ -58,8 +58,8 @@ class ExcelModules
         $consignes = [
             'Une ligne par module, à partir de la ligne 2 (les deux lignes d\'exemple sont à remplacer). Ne modifiez pas la ligne des titres.',
             'Obligatoires : N° (nombre entier, unique dans la filière) et Intitulé.',
-            'Rubrique : compétence particulière (coefficient 3), générale ou transversale (coefficient 1,5). Vide : particulière.',
-            'Enseignement général : Oui pour EPS, français, mathématiques… Ces modules ne figurent pas sur le relevé de compétences.',
+            'Rubrique : compétence particulière, générale (ou transversale), ou disciplinaire (enseignement général : maths, français, EPS…). Vide : particulière.',
+            'Enseignement général : Oui pour EPS, français, mathématiques… (catégorie disciplinaire si la rubrique est vide). Ces modules ne figurent ni sur le relevé de compétences, ni dans la moyenne, ni dans les dettes.',
             'Année prévue : année de formation où le module est prévu (1, 2, 3…). Facultatif.',
             'Seuil de validation : note sur 100 à atteindre pour valider le module. Vide : 60.',
             'Un module dont le numéro existe déjà dans la filière est mis à jour ; les autres sont ajoutés.',
@@ -134,8 +134,9 @@ class ExcelModules
             $modules[] = [
                 'numero' => (int) $v['numero'],
                 'intitule' => mb_substr($v['intitule'], 0, 255),
-                'rubrique' => $rubrique ?? ($general ? Rubriques::GENERALE : Rubriques::PARTICULIERE),
-                'enseignement_general' => (bool) $general,
+                // « Enseignement général : Oui » rend le module disciplinaire, quelle que soit la rubrique écrite.
+                'rubrique' => $general ? Rubriques::DISCIPLINAIRE : ($rubrique ?? Rubriques::PARTICULIERE),
+                'enseignement_general' => $general || Rubriques::estDisciplinaire($rubrique),
                 'annee_formation' => $v['annee_formation'] === '' ? null : (int) $v['annee_formation'],
                 'volume_horaire' => $v['volume_horaire'] === '' ? null : (int) $v['volume_horaire'],
                 'seuil' => $seuil === '' ? 60.0 : (float) $seuil,

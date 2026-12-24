@@ -16,9 +16,13 @@ class Filiere extends Model
         'nom_filiere',
         'code',
         'id_cycle',
+        'secteur',
         'id_ecole',
         'actif',
     ];
+
+    /** Secteur de la filière, pour les tableaux d'effectifs du rapport ETP. */
+    public const SECTEURS = ['tertiaire' => 'Tertiaire', 'industrie' => 'Industrie'];
 
     protected $casts = [
         'actif' => 'boolean',

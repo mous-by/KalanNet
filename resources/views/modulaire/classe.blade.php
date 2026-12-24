@@ -114,6 +114,73 @@
                                     </div>
                                 @endforeach
                             </div>
+
+                            {{-- Maquette des attestations : sans dette par défaut ; la direction peut ajouter des apprenants qui ont encore
+                                 des modules à valider (attestation gardée par l'établissement jusqu'à validation). --}}
+                            @php
+                                $docMaquette = $apprenants->isEmpty() ? null : new \App\Support\Modulaire\DocumentsModulaires($classe);
+                                $maquette = $docMaquette ? new \App\Support\Modulaire\MaquetteAttestations($docMaquette) : null;
+                                $avecDette = $docMaquette ? $docMaquette->dettes()['avec'] : collect();
+                                $suiviAttestations = $maquette?->suivi() ?? collect();
+                                $etatsAttestation = ['attente' => ['En attente', 'secondary'], 'a_remettre' => ['Reçue, à remettre', 'primary'], 'gardee' => ['Gardée', 'warning'], 'remise' => ['Remise', 'success']];
+                            @endphp
+                            <form method="GET" action="{{ $doc('maquette') }}" class="border rounded-3 p-3 mt-3">
+                                <div class="fw-bold mb-1"><i class="bi bi-file-earmark-excel text-success me-1"></i>Maquette pour les attestations</div>
+                                <p class="small text-muted mb-2">Fichier Excel au format demandé pour l'édition des attestations : les apprenants qui ont validé tous leurs modules de compétence.</p>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-sm-6"><label class="form-label small mb-0" for="maquette-session">Date de la session</label>
+                                        <input type="date" name="session" id="maquette-session" class="form-control form-control-sm" value="{{ now()->toDateString() }}"></div>
+                                    <div class="col-sm-6"><label class="form-label small mb-0" for="maquette-centre">Centre d'examen</label>
+                                        <input type="text" name="centre" id="maquette-centre" class="form-control form-control-sm" maxlength="120" placeholder="L'établissement si vide"></div>
+                                </div>
+                                @if($avecDette->isNotEmpty())
+                                    <details class="mb-2">
+                                        <summary class="small">Envoyer aussi des apprenants qui ont encore des modules à valider ({{ $avecDette->count() }})</summary>
+                                        <p class="small text-muted my-1">Les attestations arrivent tard : vous pouvez les envoyer dès maintenant. Rien ne les distingue dans le fichier ; l'établissement garde leur attestation jusqu'à ce qu'ils aient tout validé (suivi ci-dessous).</p>
+                                        @foreach($avecDette as $l)
+                                            <div class="form-check small">
+                                                <input class="form-check-input" type="checkbox" name="reserve[]" value="{{ $l['apprenant']->id_eleve }}" id="reserve-{{ $l['apprenant']->id_eleve }}">
+                                                <label class="form-check-label" for="reserve-{{ $l['apprenant']->id_eleve }}">{{ mb_strtoupper($l['apprenant']->nom_eleve) }} {{ $l['apprenant']->prenom_eleve }} <span class="text-muted">· module(s) {{ implode(', ', $l['a_reprendre']) }} à valider</span></label>
+                                            </div>
+                                        @endforeach
+                                    </details>
+                                @endif
+                                <button class="btn btn-sm btn-outline-success"><i class="bi bi-download me-1"></i>Télécharger la maquette</button>
+                            </form>
+
+                            @if($suiviAttestations->isNotEmpty())
+                                <div class="border rounded-3 p-3 mt-3">
+                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                        <div class="fw-bold"><i class="bi bi-award me-1"></i>Suivi des attestations</div>
+                                        @if($parametrer && $suiviAttestations->contains(fn ($a) => !$a->recue_le))
+                                            <form method="POST" action="{{ $doc('attestations.recues') }}" onsubmit="return confirm('Noter les attestations de cette cohorte comme reçues ?');">@csrf
+                                                <button class="btn btn-sm btn-outline-primary"><i class="bi bi-inbox me-1"></i>Attestations reçues</button></form>
+                                        @endif
+                                    </div>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm align-middle mb-0 small">
+                                            <thead><tr><th>Apprenant</th><th>Envoyé le</th><th>État</th><th></th></tr></thead>
+                                            <tbody>
+                                                @foreach($suiviAttestations as $a)
+                                                    @php [$libelleEtat, $couleurEtat] = $etatsAttestation[$a->etat]; @endphp
+                                                    <tr>
+                                                        <td>{{ mb_strtoupper($a->apprenant->nom_eleve) }} {{ $a->apprenant->prenom_eleve }}</td>
+                                                        <td>{{ \Illuminate\Support\Carbon::parse($a->envoye_le)->format('d/m/Y') }}</td>
+                                                        <td><span class="badge bg-{{ $couleurEtat }}-subtle text-{{ $couleurEtat }}">{{ $libelleEtat }}</span>
+                                                            @if($a->etat === 'gardee')<span class="text-muted">· module(s) {{ implode(', ', $a->a_valider) }} à valider</span>@endif
+                                                            @if($a->remise_le)<span class="text-muted">· le {{ \Illuminate\Support\Carbon::parse($a->remise_le)->format('d/m/Y') }}</span>@endif</td>
+                                                        <td class="text-end">
+                                                            @if($parametrer && $a->etat === 'a_remettre')
+                                                                <form method="POST" action="{{ $doc('attestations.remettre', [$a->id_eleve]) }}">@csrf<button class="btn btn-sm btn-light">Remettre</button></form>
+                                                            @endif
+                                                        </td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            @endif
                         </div>
                         <div class="col-lg-5">
                             <div class="fw-bold small text-muted mb-2">Relevé individuel</div>

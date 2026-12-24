@@ -17,7 +17,6 @@
     @include('configuration.partials.flash')
 
     @php
-        $totalCoef = $modules->sum(fn ($m) => $m->coefficient());
         $parAnnee = $modules->groupBy(fn ($m) => $m->annee_formation ?? 0)->sortKeys();
     @endphp
 
@@ -42,8 +41,9 @@
                 <div class="card-body">
                     <div class="d-flex flex-wrap gap-3 small text-muted mb-3">
                         <span><strong>{{ $modules->count() }}</strong> modules</span>
-                        <span>Compétence particulière : coefficient 3 · générale ou transversale : 1,5</span>
-                        <span>Total des coefficients : <strong>{{ rtrim(rtrim(number_format($totalCoef, 1, ',', ' '), '0'), ',') }}</strong></span>
+                        @foreach($modules->groupBy(fn ($m) => $m->rubrique === 'transversale' ? 'generale' : $m->rubrique) as $rub => $liste)
+                            <span>{{ $rubriques[$rub] ?? $rub }} : <strong>{{ $liste->count() }}</strong></span>
+                        @endforeach
                     </div>
 
                     @if($anomalies)
@@ -66,7 +66,7 @@
                                             <td class="text-center fw-bold">{{ $module->numero }}</td>
                                             <td>
                                                 {{ $module->intitule }}
-                                                @if($module->enseignement_general)<span class="badge bg-info-subtle text-info-emphasis ms-1" title="Ne figure pas sur le relevé de compétences">Ens. général</span>@endif
+                                                @if($module->enseignement_general)<span class="badge bg-info-subtle text-info-emphasis ms-1" title="Hors relevé de compétences, moyenne et dettes">Disciplinaire</span>@endif
                                                 @if($module->est_stage)<span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">Stage</span>@endif
                                             </td>
                                             <td class="small">{{ $rubriques[$module->rubrique] ?? $module->rubrique }}</td>
@@ -130,7 +130,7 @@
                                 <label class="form-label">Rubrique *</label>
                                 <select name="rubrique" class="form-select" required>
                                     @foreach($rubriques as $cle => $libelle)
-                                        <option value="{{ $cle }}" @selected(($module?->rubrique ?? 'particuliere') === $cle)>{{ $libelle }} (coef. {{ str_replace('.', ',', (string) \App\Support\Modulaire\Rubriques::coefficient($cle)) }})</option>
+                                        <option value="{{ $cle }}" @selected(($module?->rubrique ?? 'particuliere') === $cle)>{{ $libelle }} (coef. {{ str_replace('.', ',', (string) \App\Support\Modulaire\ReglesModulaires::pour((int) $filiere->id_ecole)->coefficient($cle)) }})</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -146,10 +146,7 @@
                             <div class="col-md-3"><label class="form-label">Seuil (/100) *</label><input type="number" name="seuil" class="form-control" min="0" max="100" step="0.5" required value="{{ $module?->seuil ?? 60 }}"></div>
                             <div class="col-md-4"><label class="form-label">Volume horaire</label><input type="number" name="volume_horaire" class="form-control" min="0" max="5000" value="{{ $module?->volume_horaire }}"></div>
                             <div class="col-md-8 d-flex flex-column justify-content-end gap-1">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="enseignement_general" value="1" id="eg-{{ $mid }}" @checked($module?->enseignement_general)>
-                                    <label class="form-check-label" for="eg-{{ $mid }}">Enseignement général (EPS, français, maths…) : absent du relevé de compétences</label>
-                                </div>
+                                <div class="form-text">Catégorie « disciplinaire » : enseignement général (maths, français, EPS…), hors relevé de compétences, moyenne et dettes.</div>
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" name="est_stage" value="1" id="st-{{ $mid }}" @checked($module?->est_stage)>
                                     <label class="form-check-label" for="st-{{ $mid }}">Stage en entreprise</label>

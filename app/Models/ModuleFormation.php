@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Modulaire\ReglesModulaires;
 use App\Support\Modulaire\Rubriques;
 use App\Traits\BelongsToSchool;
 use Illuminate\Database\Eloquent\Model;
@@ -29,6 +30,14 @@ class ModuleFormation extends Model
         'actif' => 'boolean',
     ];
 
+    protected static function booted(): void
+    {
+        // La catégorie décide : un module disciplinaire est de l'enseignement général (hors relevé de compétences).
+        static::saving(function (self $module) {
+            $module->enseignement_general = $module->rubrique === Rubriques::DISCIPLINAIRE;
+        });
+    }
+
     public function filiere()
     {
         return $this->belongsTo(Filiere::class, 'id_filiere', 'id_filiere');
@@ -36,10 +45,10 @@ class ModuleFormation extends Model
 
     public function coefficient(): float
     {
-        return Rubriques::coefficient($this->rubrique);
+        return ReglesModulaires::pour((int) $this->id_ecole)->coefficient($this->rubrique);
     }
 
-    /** Figure sur le relevé de compétences : tous les modules sauf l'enseignement général (EPS, français, maths…). */
+    /** Figure sur le relevé de compétences : tous les modules sauf les disciplinaires (EPS, français, maths…). */
     public function surReleveCompetences(): bool
     {
         return !$this->enseignement_general;

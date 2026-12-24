@@ -202,6 +202,8 @@ class EleveController extends Controller
             'etp.cap_origine' => 'nullable|string|max:190',
             'etp.exclusion_motif' => 'nullable|string|max:255',
             'etp.exclusion_annee' => 'nullable|integer|between:1980,'.(date('Y') + 1),
+            'etp.pere_prenom' => 'nullable|string|max:120',
+            'etp.mere_nom_prenom' => 'nullable|string|max:190',
         ], \App\Support\CasSocial::messages());
 
         $classe = Classe::where('idEcole', session('idEcole'))->findOrFail($data['id_classe']);
@@ -217,7 +219,10 @@ class EleveController extends Controller
                 'exclusion_motif' => $etp['exclusion_motif'] ?? null,
                 'exclusion_annee' => $etp['exclusion_annee'] ?? null,
                 'updated_at' => now(),
-            ]);
+            ] + (\App\Support\SchemaExiste::colonne('eleves_etp', 'pere_prenom') ? [
+                'pere_prenom' => $etp['pere_prenom'] ?? null,
+                'mere_nom_prenom' => $etp['mere_nom_prenom'] ?? null,
+            ] : []));
         }
 
         // La LV2 ne concerne que le secondaire (champ masqué sinon).

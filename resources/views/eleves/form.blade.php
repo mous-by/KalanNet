@@ -83,6 +83,10 @@
                             <input type="text" name="etp[exclusion_motif]" id="etp_exclusion" class="form-control" maxlength="255" value="{{ old('etp.exclusion_motif', $etp?->exclusion_motif) }}"></div>
                         <div class="col-md-4"><label class="form-label small fw-bold text-uppercase" for="etp_exclusion_annee">Année de l'exclusion</label>
                             <input type="number" name="etp[exclusion_annee]" id="etp_exclusion_annee" class="form-control" min="1980" max="{{ date('Y') + 1 }}" value="{{ old('etp.exclusion_annee', $etp?->exclusion_annee) }}"></div>
+                        <div class="col-md-4"><label class="form-label small fw-bold text-uppercase" for="etp_pere">Prénom du père</label>
+                            <input type="text" name="etp[pere_prenom]" id="etp_pere" class="form-control" maxlength="120" value="{{ old('etp.pere_prenom', $etp?->pere_prenom ?? null) }}"></div>
+                        <div class="col-md-8"><label class="form-label small fw-bold text-uppercase" for="etp_mere">Prénom et nom de la mère</label>
+                            <input type="text" name="etp[mere_nom_prenom]" id="etp_mere" class="form-control" maxlength="190" value="{{ old('etp.mere_nom_prenom', $etp?->mere_nom_prenom ?? null) }}"></div>
                     @endif
                     <div class="col-md-4">
                         <label class="form-label small fw-bold text-uppercase">{{ __('eleves.label_adresse') }}</label>

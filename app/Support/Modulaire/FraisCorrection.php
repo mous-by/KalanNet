@@ -15,17 +15,20 @@ use Illuminate\Support\Collection;
  * Frais de correction de la formation modulaire (DE de l'IFP de Ségou, décembre 2026) :
  * dans le public, 475 F CFA par copie corrigée, payés à part du salaire ; dans le privé, les enseignants
  * restent payés selon leur contrat (CDI, CDD, VCT), donc pas de frais par défaut. Réglable par l'école :
- * par copie, forfait par module (par session corrigée) ou aucun.
+ * par copie, par copie pondérée (indice : copies × coefficient de la catégorie du module,
+ * 3 pour une compétence particulière, 1,5 sinon), forfait par module (par session corrigée) ou aucun.
  */
 class FraisCorrection
 {
     public const COPIE = 'copie';
+    public const INDICE = 'indice';
     public const MODULE = 'module';
     public const AUCUN = 'aucun';
     public const TARIF_PUBLIC = 475;
 
     public const MODES = [
         self::COPIE => 'Par copie corrigée',
+        self::INDICE => 'Par copie pondérée par la catégorie (indice : copies × coefficient)',
         self::MODULE => 'Forfait par module corrigé',
         self::AUCUN => 'Pas de frais de correction',
     ];
@@ -59,7 +62,7 @@ class FraisCorrection
             'copies' => $copies,
             'mode_correction' => $r['mode'],
             'tarif_correction' => $r['montant'],
-            'frais_correction' => self::montant($r['mode'], $r['montant'], $copies),
+            'frais_correction' => self::montant($r['mode'], $r['montant'], $copies, self::coefficient($session)),
         ]);
     }
 
@@ -70,13 +73,20 @@ class FraisCorrection
             return;
         }
         $copies = self::copies($session);
-        $session->update(['copies' => $copies, 'frais_correction' => self::montant($session->mode_correction, (int) $session->tarif_correction, $copies)]);
+        $session->update(['copies' => $copies, 'frais_correction' => self::montant($session->mode_correction, (int) $session->tarif_correction, $copies, self::coefficient($session))]);
     }
 
-    public static function montant(string $mode, int $tarif, int $copies): int
+    /** Coefficient de la catégorie du module corrigé, selon le réglage de l'école. */
+    public static function coefficient(SessionModule $session): float
+    {
+        return ModuleFormation::withoutGlobalScopes()->find($session->id_module)?->coefficient() ?? 1.0;
+    }
+
+    public static function montant(string $mode, int $tarif, int $copies, float $coefficient = 1.0): int
     {
         return match ($mode) {
             self::COPIE => $copies * $tarif,
+            self::INDICE => (int) round($copies * $coefficient * $tarif),
             self::MODULE => $copies > 0 ? $tarif : 0,
             default => 0,
         };

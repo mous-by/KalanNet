@@ -11,6 +11,7 @@ use App\Support\Modulaire\ExcelTableau;
 use App\Support\Modulaire\Rubriques;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -121,6 +122,52 @@ class DocumentsModulairesController extends Controller
             'titre' => $titre, 'avec' => $avec, 'lignes' => $lignes, 'd' => $d,
             'verification' => $doc->verification($avec ? 'LA' : 'LS', (int) $doc->classe->promotion),
         ], $this->fichier($doc, $avec ? 'avec-dette' : 'sans-dette'), $d['modules']->count() > 22 ? 'a3' : 'a4', 'landscape');
+    }
+
+    /**
+     * Maquette Excel pour l'édition des attestations : apprenants sans dette, et ceux que la direction ajoute
+     * « sous réserve » (modules encore en session).
+     */
+    public function maquette(Request $request, int $id)
+    {
+        $data = $request->validate([
+            'reserve' => 'nullable|array', 'reserve.*' => 'integer',
+            'session' => 'nullable|date', 'centre' => 'nullable|string|max:120',
+        ]);
+        $doc = $this->documents($id);
+
+        return (new \App\Support\Modulaire\MaquetteAttestations($doc))->telecharger(
+            array_map('intval', $data['reserve'] ?? []), $data['session'] ?? null, $data['centre'] ?? null,
+            $this->fichier($doc, 'maquette-attestations', 'xlsx'));
+    }
+
+    /** Les attestations de la cohorte sont arrivées : notées reçues (celles des apprenants envoyés). */
+    public function attestationsRecues(int $id)
+    {
+        abort_unless(Acces::peutParametrer(), 403, 'Permission insuffisante.');
+        $doc = $this->documents($id);
+        $n = DB::table('attestations_modulaires')->where('id_classe', $doc->classe->id_classe)->where('palier', $doc->palier)
+            ->whereNull('recue_le')->update(['recue_le' => now()->toDateString(), 'updated_at' => now()]);
+
+        return back()->with('success', $n.' attestation(s) notée(s) reçue(s).');
+    }
+
+    /** Remise de l'attestation à l'apprenant : refusée tant qu'il a un module à valider. */
+    public function remettreAttestation(int $id, int $eleve)
+    {
+        abort_unless(Acces::peutParametrer(), 403, 'Permission insuffisante.');
+        $doc = $this->documents($id);
+        $a = (new \App\Support\Modulaire\MaquetteAttestations($doc))->suivi()->firstWhere('id_eleve', $eleve) ?? abort(404);
+        if ($a->etat === 'gardee') {
+            return back()->with('error', 'Attestation gardée : module(s) '.implode(', ', $a->a_valider).' encore à valider.');
+        }
+        if (!$a->recue_le) {
+            return back()->with('error', 'Cette attestation n\'est pas encore reçue.');
+        }
+        DB::table('attestations_modulaires')->where('id_attestation', $a->id_attestation)
+            ->update(['remise_le' => now()->toDateString(), 'updated_at' => now()]);
+
+        return back()->with('success', 'Attestation remise le '.now()->format('d/m/Y').'.');
     }
 
     /**

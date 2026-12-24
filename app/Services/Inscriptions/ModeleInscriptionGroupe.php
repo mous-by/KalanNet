@@ -36,6 +36,17 @@ class ModeleInscriptionGroupe
         'J' => ['Subventionné par l\'État', false, 22],
     ];
 
+    /** Formation modulaire : fiche ETP de l'apprenant, lue seulement pour une cohorte modulaire. */
+    public const COLONNES_ETP = [
+        'K' => ['def_numero_place', 'N° de place au DEF', 16],
+        'L' => ['def_lieu', 'Lieu du DEF', 18],
+        'M' => ['etablissement_origine', 'Établissement d\'origine', 24],
+        'N' => ['cap_origine', 'CAP d\'origine', 20],
+        'O' => ['reoriente', 'Réorienté ou transféré', 14],
+        'P' => ['pere_prenom', 'Prénom du père', 18],
+        'Q' => ['mere_nom_prenom', 'Prénom et nom de la mère', 24],
+    ];
+
     public function creer(?Ecole $ecole): Spreadsheet
     {
         $classeur = new Spreadsheet;
@@ -68,6 +79,16 @@ class ModeleInscriptionGroupe
             $feuille->getColumnDimension($colonne)->setWidth($largeur);
         }
         $this->styleEntete($feuille, 'A1:J1');
+        $avecEtp = $ecole && $ecole->formation_modulaire && $classes->contains(fn ($classe) => $classe->estModulaire());
+        if ($avecEtp) {
+            foreach (self::COLONNES_ETP as $colonne => [, $titre, $largeur]) {
+                $feuille->setCellValue($colonne.'1', $titre);
+                $feuille->getColumnDimension($colonne)->setWidth($largeur);
+            }
+            $style = $feuille->getStyle('K1:Q1');
+            $style->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
+            $style->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('6D28D9');
+        }
         $feuille->freezePane('A2');
 
         $fin = self::MAX_LIGNES + 1;
@@ -77,6 +98,10 @@ class ModeleInscriptionGroupe
         $this->liste($feuille, "J2:J{$fin}", '=Listes!$D$2:$D$3', 'Subventionné par l\'État', 'Oui seulement pour un élève pris en charge par l\'État (secondaire, école privée). Non par défaut.');
         $feuille->getStyle("C2:C{$fin}")->getNumberFormat()->setFormatCode('dd/mm/yyyy');
         $feuille->getStyle("H2:H{$fin}")->getNumberFormat()->setFormatCode('@');
+        if ($avecEtp) {
+            $this->liste($feuille, "O2:O{$fin}", '=Listes!$D$2:$D$3', 'Réorienté ou transféré', 'Oui pour un apprenant réorienté ou transféré d\'un autre établissement. Non par défaut.');
+            $feuille->getStyle("K2:K{$fin}")->getNumberFormat()->setFormatCode('@');
+        }
 
         // Colonnes sans objet pour cette école : masquées (l'import les ignore vides).
         $feuille->getColumnDimension('I')->setVisible($avecLv2);
@@ -96,6 +121,9 @@ class ModeleInscriptionGroupe
         }
         if ($avecSubvention) {
             $consignes[] = 'Subventionné par l\'État : « Oui » = aucune formule ni dette familiale ; les versements globaux de l\'État sont répartis entre les élèves subventionnés.';
+        }
+        if ($avecEtp) {
+            $consignes[] = 'Colonnes K à Q (formation modulaire) : fiche de l\'apprenant, lue seulement pour une cohorte modulaire. Toutes facultatives ; le prénom du père et le nom de la mère servent à la maquette des attestations.';
         }
         $consignes[] = 'La classe, l\'année scolaire et la formule de paiement se choisissent dans KalanNet au moment de l\'import : elles valent pour tout le fichier.';
         $consignes[] = self::MAX_LIGNES.' élèves au plus par fichier. Formats acceptés : .xlsx, .xls.';

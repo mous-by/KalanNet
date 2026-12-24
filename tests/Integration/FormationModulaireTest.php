@@ -122,7 +122,7 @@ class FormationModulaireTest extends IntegrationTestCase
 
         $url = "/configuration/modulaire/filieres/{$filiere->id_filiere}/modules";
         $this->post($url, ['numero' => 1, 'intitule' => 'Câblage', 'rubrique' => 'particuliere', 'seuil' => 60, 'annee_formation' => 1])->assertSessionHasNoErrors();
-        $this->post($url, ['numero' => 2, 'intitule' => 'Français', 'rubrique' => 'generale', 'seuil' => 50, 'enseignement_general' => 1])->assertSessionHasNoErrors();
+        $this->post($url, ['numero' => 2, 'intitule' => 'Français', 'rubrique' => 'disciplinaire', 'seuil' => 50])->assertSessionHasNoErrors();
         $this->post($url, ['numero' => 1, 'intitule' => 'Doublon', 'rubrique' => 'particuliere', 'seuil' => 60])->assertSessionHasErrors('numero');
         $this->post($url, ['numero' => 3, 'intitule' => 'X', 'rubrique' => 'inconnue', 'seuil' => 60])->assertSessionHasErrors('rubrique');
 
@@ -134,9 +134,9 @@ class FormationModulaireTest extends IntegrationTestCase
         $this->put("/configuration/modulaire/modules/{$francais->id_module}", ['numero' => 2, 'intitule' => 'Français', 'rubrique' => 'transversale', 'seuil' => 55])->assertSessionHasNoErrors();
         $francais->refresh();
         $this->assertSame('transversale', $francais->rubrique);
-        $this->assertFalse($francais->enseignement_general); // case décochée
+        $this->assertFalse($francais->enseignement_general); // la catégorie décide
 
-        $this->get("/configuration/modulaire/filieres/{$filiere->id_filiere}")->assertOk()->assertSee('Câblage')->assertSee('Total des coefficients : <strong>4,5</strong>', false);
+        $this->get("/configuration/modulaire/filieres/{$filiere->id_filiere}")->assertOk()->assertSee('Câblage')->assertSee('Compétence générale : <strong>1</strong>', false);
 
         $this->delete("/configuration/modulaire/modules/{$francais->id_module}")->assertSessionHas('success');
         $this->assertNull(ModuleFormation::withoutGlobalScopes()->find($francais->id_module));
@@ -171,7 +171,7 @@ class FormationModulaireTest extends IntegrationTestCase
 
         $modules = ModuleFormation::withoutGlobalScopes()->where('id_filiere', $filiere->id_filiere)->orderBy('numero')->get();
         $this->assertSame(['Câblage', 'Mathématiques', 'Stage'], $modules->pluck('intitule')->all());
-        $this->assertSame(['particuliere', 'generale', 'particuliere'], $modules->pluck('rubrique')->all());
+        $this->assertSame(['particuliere', 'disciplinaire', 'particuliere'], $modules->pluck('rubrique')->all());
         $this->assertTrue($modules[1]->enseignement_general);
         $this->assertSame(50.0, $modules[1]->seuil);
         $this->assertTrue($modules[2]->est_stage);

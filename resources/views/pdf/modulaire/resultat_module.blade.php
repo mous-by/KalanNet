@@ -6,7 +6,7 @@
     <div class="titre">{{ $titre }}</div>
     @include('pdf.modulaire._contexte')
     <p><b>Module {{ $module->numero }} :</b> {{ $module->intitule }}<br>
-       <b>Seuil de validation :</b> {{ $n($module->seuil) }} % · <b>Rubrique :</b> {{ $rubriques[$module->rubrique] ?? $module->rubrique }} (coef. {{ str_replace('.', ',', (string) $module->coefficient()) }})</p>
+       <b>Seuil de validation :</b> {{ $n($module->seuil) }} % · <b>Rubrique :</b> {{ $rubriques[$module->rubrique] ?? $module->rubrique }}</p>
     <table class="grille">
         <thead><tr><th style="width:30px">N°</th><th>Nom et prénom</th><th>Matricule</th><th style="width:60px">Session 1</th><th style="width:60px">Session 2</th><th style="width:80px">Observation</th></tr></thead>
         <tbody>

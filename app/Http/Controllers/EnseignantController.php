@@ -63,6 +63,9 @@ class EnseignantController extends Controller
             'mode' => 'create',
             'ecole' => $ecole,
             'contratsAutorises' => $this->contratsAutorises($ecole),
+            'avecCarriere' => (bool) \App\Support\Modulaire\Acces::ecoleCourante(),
+            'carriere' => null,
+            'suggestions' => \App\Support\Modulaire\Acces::ecoleCourante() ? \App\Support\Modulaire\CarriereEnseignant::suggestions((int) $ecole?->idEcole) : [],
         ]);
     }
 
@@ -75,7 +78,8 @@ class EnseignantController extends Controller
         $data['id_ecole'] = session('idEcole') ?: Auth::user()->idEcole;
         $data['matricule'] = ($data['matricule'] ?? null) ?: $this->generateMatricule($data);
 
-        Enseignant::create($this->mapFields($data));
+        $enseignant = Enseignant::create($this->mapFields($data));
+        $this->enregistrerCarriere($request, $enseignant, $data);
 
         return redirect()->route('enseignants.index')->with('success', 'Enseignant ajouté avec succès.');
     }
@@ -163,6 +167,9 @@ class EnseignantController extends Controller
             'mode' => 'edit',
             'ecole' => Auth::user()->ecole,
             'contratsAutorises' => $this->contratsAutorises(Auth::user()->ecole),
+            'avecCarriere' => (bool) \App\Support\Modulaire\Acces::ecoleCourante(),
+            'carriere' => \App\Support\Modulaire\CarriereEnseignant::lire($enseignant->id_enseignant),
+            'suggestions' => \App\Support\Modulaire\Acces::ecoleCourante() ? \App\Support\Modulaire\CarriereEnseignant::suggestions((int) $enseignant->id_ecole) : [],
         ]);
     }
 
@@ -182,6 +189,7 @@ class EnseignantController extends Controller
         }
 
         $enseignant->update($mapped);
+        $this->enregistrerCarriere($request, $enseignant, $data);
 
         return redirect()->route('enseignants.edit', $enseignant->id_enseignant)->with('success', 'Modification effectuée avec succès.');
     }
@@ -280,7 +288,7 @@ class EnseignantController extends Controller
     {
         $this->autoriserImportExport('enseignants_importer');
         $ecole = \App\Models\Ecole::withoutGlobalScopes()->find($this->ecoleCourante());
-        $classeur = app(ExcelEnseignants::class)->modele($this->contratsAutorises($ecole));
+        $classeur = app(ExcelEnseignants::class)->modele($this->contratsAutorises($ecole), (bool) \App\Support\Modulaire\Acces::ecoleCourante());
 
         return response()->streamDownload(function () use ($classeur) {
             (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($classeur))->save('php://output');
@@ -318,7 +326,8 @@ class EnseignantController extends Controller
             return back()->with('error', 'Le fichier contient '.count($lignes).' enseignants : '.ExcelEnseignants::MAX_LIGNES.' au plus par fichier.');
         }
 
-        $regles = $this->reglesEnseignant($schoolId);
+        $carriere = (bool) \App\Support\Modulaire\Acces::ecoleCourante();
+        $regles = $this->reglesEnseignant($schoolId) + ($carriere ? \App\Support\Modulaire\CarriereEnseignant::regles() : []);
         $noms = collect(ExcelEnseignants::COLONNES)->mapWithKeys(fn ($c) => [$c[0] => '« '.$c[1].' »'])->all();
         $erreurs = [];
         $dejaVus = ['telephone' => [], 'email' => [], 'matricule' => []];
@@ -355,13 +364,16 @@ class EnseignantController extends Controller
                 ->with('erreurs_import', $erreurs);
         }
 
-        DB::transaction(function () use ($lignes, $schoolId) {
+        DB::transaction(function () use ($lignes, $schoolId, $carriere) {
             foreach ($lignes as $donnees) {
                 $donnees['avatar_enseignant'] = 'assets/images/avatars/avatar-1.png';
                 $donnees['pwd'] = Hash::make(\Illuminate\Support\Str::random(40));
                 $donnees['id_ecole'] = $schoolId;
                 $donnees['matricule'] = ($donnees['matricule'] ?? null) ?: $this->generateMatricule($donnees);
-                Enseignant::create($this->mapFields($donnees));
+                $enseignant = Enseignant::create($this->mapFields($donnees));
+                if ($carriere && !empty($donnees['etp'])) {
+                    \App\Support\Modulaire\CarriereEnseignant::enregistrer($enseignant, $donnees['etp']);
+                }
             }
         });
 
@@ -412,7 +424,15 @@ class EnseignantController extends Controller
 
         return $request->validate($this->reglesEnseignant($schoolId, $ignoreId) + [
             'avatar' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
-        ]);
+        ] + \App\Support\Modulaire\CarriereEnseignant::regles());
+    }
+
+    /** Carrière (grade, échelon, volume horaire...) : seulement dans un établissement à formation modulaire. */
+    protected function enregistrerCarriere(Request $request, Enseignant $enseignant, array $data): void
+    {
+        if ($request->has('etp') && \App\Support\Modulaire\Acces::ecoleCourante()) {
+            \App\Support\Modulaire\CarriereEnseignant::enregistrer($enseignant, $data['etp'] ?? []);
+        }
     }
 
     /** Règles communes au formulaire et à l'import Excel. */

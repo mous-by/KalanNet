@@ -163,6 +163,7 @@ class FormationModulaireController extends Controller
             'code' => ['required', 'string', 'max:12', Rule::unique('filieres', 'code')->where('id_ecole', $idEcole)->ignore($ignorer, 'id_filiere')],
             'nom_filiere' => 'required|string|max:100',
             'id_cycle' => ['nullable', 'integer', Rule::exists('cycles_formation', 'id_cycle')->where('id_ecole', $idEcole)],
+            'secteur' => 'nullable|in:'.implode(',', array_keys(Filiere::SECTEURS)),
         ], ['code.unique' => 'Ce code de filière existe déjà.']);
         $data['code'] = mb_strtoupper(trim($data['code']));
 
@@ -224,7 +225,7 @@ class FormationModulaireController extends Controller
             'volume_horaire' => 'nullable|integer|min:0|max:5000',
             'seuil' => 'required|numeric|min:0|max:100',
         ], ['numero.unique' => 'Ce numéro de module existe déjà dans la filière.']);
-        $data['enseignement_general'] = $request->boolean('enseignement_general');
+        $data['enseignement_general'] = Rubriques::estDisciplinaire($data['rubrique']);
         $data['est_stage'] = $request->boolean('est_stage');
 
         return $data;

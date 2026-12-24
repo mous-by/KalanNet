@@ -67,6 +67,30 @@
         </div>
     </div>
 
+    {{-- Emploi du temps individuel : tous les cours d'un enseignant, toutes classes, et son nombre d'heures. --}}
+    @php $anneeIndividuel = session('timetable_id_annee') ?: \App\Models\AnneeScolaire::enCours()?->id_anneeScolaire; @endphp
+    @if($anneeIndividuel && ($isTeacher ? auth()->user()->id_enseignant : $enseignants->isNotEmpty()))
+        <div class="card theme-card shadow-sm mb-3">
+            <div class="card-body py-2">
+                @if($isTeacher)
+                    <a class="btn btn-outline-primary btn-sm" target="_blank" href="{{ route('pedagogie.timetable.individuel', ['id' => auth()->user()->id_enseignant, 'annee' => $anneeIndividuel, 'affichage' => 1]) }}"><i class="bi bi-person-badge me-1"></i>Mon emploi du temps individuel</a>
+                @else
+                    <form class="row g-2 align-items-end" method="GET" target="_blank" onsubmit="this.action = this.dataset.base.replace('__ID__', this.querySelector('select').value);" data-base="{{ route('pedagogie.timetable.individuel', ['id' => '__ID__']) }}">
+                        <input type="hidden" name="annee" value="{{ $anneeIndividuel }}">
+                        <input type="hidden" name="affichage" value="1">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Emploi du temps individuel d'un enseignant</label>
+                            <select class="form-select form-select-sm" required>
+                                @foreach($enseignants as $e)<option value="{{ $e->id_enseignant }}">{{ $e->nom_prenom_enseignant }}</option>@endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-3"><button class="btn btn-outline-primary btn-sm w-100"><i class="bi bi-person-badge me-1"></i>Afficher le PDF</button></div>
+                    </form>
+                @endif
+            </div>
+        </div>
+    @endif
+
     <div class="row align-items-center mb-3">
         <div class="col-md-12 pt-2">
             @if($selectedClasse && $selectedAnnee)
@@ -98,6 +122,16 @@
                                         <input type="text" class="form-control" id="edtSignataire" maxlength="80" value="{{ $signataireEdtParDefaut }}" data-defaut="{{ $signataireEdtParDefaut }}" placeholder="{{ $signataireEdtParDefaut }}">
                                         <div class="form-text">Ex. : Le Directeur, Le Proviseur, Le Censeur, Le Directeur des Études…</div>
                                     </div>
+                                    @if($selectedClasse->estModulaire())
+                                        <div class="col-md-3">
+                                            <label class="form-label fw-semibold" for="edtDu">Période du</label>
+                                            <input type="date" class="form-control" id="edtDu">
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label fw-semibold" for="edtAu">au</label>
+                                            <input type="date" class="form-control" id="edtAu">
+                                        </div>
+                                    @endif
                                 </div>
                                 <div class="row g-3" id="modelesEdtListe">
                                     @foreach(\App\Support\ModelesEdt::MODELES as $code => $infos)
@@ -145,6 +179,8 @@
                         const signataire = () => champSignataire.value.trim();
                         const adresse = (modele, affichage) => base + '?modele=' + encodeURIComponent(modele) + (caseCouleur.checked ? '&couleur=1' : '')
                             + (signataire() && signataire() !== champSignataire.dataset.defaut ? '&signataire=' + encodeURIComponent(signataire()) : '')
+                            + (document.getElementById('edtDu')?.value ? '&du=' + document.getElementById('edtDu').value : '')
+                            + (document.getElementById('edtAu')?.value ? '&au=' + document.getElementById('edtAu').value : '')
                             + (affichage ? '&affichage=1' : '');
                         // Signataire retenu par l'école (sur cet appareil).
                         try { const memoSignataire = localStorage.getItem(cle + '_signataire'); if (memoSignataire) champSignataire.value = memoSignataire; } catch (e) {}

@@ -51,6 +51,9 @@
         $t('Cycle', 'Level') => $cycle ?: null,
         $t('Série', 'Stream') => $selectedClasse->serie ?: null,
         $t('Filière', 'Programme') => $filiere ?: null,
+        // Cohorte modulaire : promotion et période d'application.
+        $t('Promotion', 'Intake') => method_exists($selectedClasse, 'estModulaire') && $selectedClasse->estModulaire() ? ($selectedClasse->promotion ?: null) : null,
+        $t('Période', 'Period') => !empty($periode) ? $periode : null,
         $t('Année scolaire', 'School year') => $m['entete'] === 'officiel' ? $selectedAnnee->annee : null,
         $t('Effectif', 'Pupils') => $effectif ?: null,
     ]);

@@ -145,6 +145,7 @@ class InscriptionController extends Controller
                 });
 
             $dateInscription = $data['date_inscription'] ?? now()->toDateString();
+            $ficheEtp = $classe->estModulaire() && \App\Support\SchemaExiste::colonne('eleves_etp', 'pere_prenom');
 
             for ($row = 2; $row <= $highestRow; $row++) {
                 $prenom = trim((string) $worksheet->getCell('A' . $row)->getValue());
@@ -242,6 +243,18 @@ class InscriptionController extends Controller
                     'id_planification' => $planificationEleve,
                     'date_inscription' => $dateInscription,
                 ]);
+
+                // Cohorte modulaire : fiche ETP (colonnes K à Q du modèle), si au moins une case est remplie.
+                if ($ficheEtp) {
+                    $etp = [];
+                    foreach (\App\Services\Inscriptions\ModeleInscriptionGroupe::COLONNES_ETP as $colonne => [$champ]) {
+                        $etp[$champ] = mb_substr(trim((string) $worksheet->getCell($colonne.$row)->getFormattedValue()), 0, ['def_numero_place' => 30, 'etablissement_origine' => 190, 'cap_origine' => 190, 'mere_nom_prenom' => 190][$champ] ?? 120) ?: null;
+                    }
+                    $etp['reoriente'] = in_array(Str::lower(Str::ascii((string) $etp['reoriente'])), ['oui', 'o', 'yes', '1', 'x'], true);
+                    if (array_filter($etp)) {
+                        DB::table('eleves_etp')->insert($etp + ['id_eleve' => $eleve->id_eleve, 'id_ecole' => $idEcole, 'created_at' => now(), 'updated_at' => now()]);
+                    }
+                }
 
                 if ($subventionne) {
                     \App\Support\SubventionEtat::synchroniser($eleve);

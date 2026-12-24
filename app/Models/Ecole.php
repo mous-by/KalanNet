@@ -39,6 +39,9 @@ class Ecole extends Model
         'formation_modulaire',
         'modulaire_frais_mode',
         'modulaire_frais_montant',
+        'modulaire_note_retenue',
+        'modulaire_moyenne',
+        'modulaire_coefficients',
     ];
 
     protected $casts = [

@@ -77,11 +77,11 @@
                         <div class="row g-3">
                             <div class="col-md-4">
                                 <label class="form-label">Diplôme</label>
-                                <input name="diplome" type="text" class="form-control" value="{{ old('diplome', $enseignant->diplome_enseignant) }}">
+                                <input name="diplome" type="text" class="form-control" value="{{ old('diplome', $enseignant->diplome_enseignant) }}" @if(!empty($suggestions['diplome'])) list="liste-diplomes" autocomplete="off" @endif>
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label">Spécialité</label>
-                                <input name="specialite" type="text" class="form-control" value="{{ old('specialite', $enseignant->specialite) }}" placeholder="Ex: Mathématiques, Français, Sciences...">
+                                <input name="specialite" type="text" class="form-control" value="{{ old('specialite', $enseignant->specialite) }}" placeholder="Ex: Mathématiques, Français, Sciences..." @if(!empty($suggestions['specialite'])) list="liste-specialites" autocomplete="off" @endif>
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label">Type de contrat</label>
@@ -138,7 +138,7 @@
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label">Ancienneté</label>
-                                    <input name="anciennete_annees" type="number" class="form-control" min="0" value="{{ old('anciennete_annees', $enseignant->anciennete_annees ?? 0) }}">
+                                    <input name="anciennete_annees" id="anciennete" type="number" class="form-control" min="0" value="{{ old('anciennete_annees', $enseignant->anciennete_annees ?? 0) }}">
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label">Nom & Prénom du père</label>
@@ -150,6 +150,103 @@
                                 </div>
                             </div>
                         </div>
+
+                        @if($avecCarriere ?? false)
+                            @php
+                                $c = fn ($champ) => old('etp.'.$champ, $carriere->{$champ} ?? null);
+                                $grades = \App\Support\Modulaire\CarriereEnseignant::GRADES;
+                            @endphp
+                            <div class="mt-4">
+                                <h6 class="fw-bold mb-1">Carrière</h6>
+                                <p class="form-text mt-0 mb-3">Grade, échelon et décisions : repris sur la fiche d'actualisation et utilisés pour les heures supplémentaires.</p>
+                                <input type="hidden" name="etp[present]" value="1">
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label">Statut</label>
+                                        <select name="etp[statut_agent]" id="etp_statut" class="form-select" data-sans-recherche data-par-contrat='@json(\App\Support\Modulaire\CarriereEnseignant::STATUT_PAR_CONTRAT)'>
+                                            <option value="">Choisir...</option>
+                                            @foreach(\App\Support\Modulaire\CarriereEnseignant::STATUTS as $valeur => $libelle)
+                                                <option value="{{ $valeur }}" @selected($c('statut_agent') === $valeur)>{{ $libelle }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Grade</label>
+                                        <select name="etp[grade]" id="etp_grade" class="form-select" data-sans-recherche>
+                                            <option value="">Choisir...</option>
+                                            @foreach($grades as $grade => $heures)
+                                                <option value="{{ $grade }}" data-heures="{{ $heures }}" @selected($c('grade') === $grade)>{{ $grade }}{{ $heures ? ' ('.$heures.' h/sem.)' : '' }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Volume horaire normal (h/semaine)</label>
+                                        <input name="etp[volume_horaire_normal]" id="etp_volume" type="number" class="form-control" min="0" max="40" step="0.5" value="{{ $c('volume_horaire_normal') !== null ? (float) $c('volume_horaire_normal') : '' }}" placeholder="Celui du grade si vide">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Corps</label>
+                                        <input name="etp[corps]" type="text" class="form-control" maxlength="120" value="{{ $c('corps') }}" placeholder="Ex : Professeur de l'enseignement technique" list="liste-corps" autocomplete="off">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label">Catégorie</label>
+                                        <select name="etp[categorie]" class="form-select" data-sans-recherche>
+                                            <option value="">–</option>
+                                            @foreach(\App\Support\Modulaire\CarriereEnseignant::CATEGORIES as $cat)
+                                                <option value="{{ $cat }}" @selected($c('categorie') === $cat)>{{ $cat }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label">Classe</label>
+                                        <input name="etp[classe]" type="number" class="form-control" min="1" max="9" value="{{ $c('classe') }}">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label">Échelon</label>
+                                        <input name="etp[echelon]" type="number" class="form-control" min="1" max="20" value="{{ $c('echelon') }}">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Niveau d'étude</label>
+                                        <select name="etp[niveau_etude]" class="form-select" data-sans-recherche>
+                                            <option value="">Choisir...</option>
+                                            @foreach(\App\Support\Modulaire\CarriereEnseignant::NIVEAUX as $niveau)
+                                                <option value="{{ $niveau }}" @selected($c('niveau_etude') === $niveau)>{{ $niveau }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Filière d'origine</label>
+                                        <input name="etp[filiere]" type="text" class="form-control" maxlength="120" value="{{ $c('filiere') }}" list="liste-filieres" autocomplete="off">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Pays de naissance</label>
+                                        <input name="etp[pays_naissance]" type="text" class="form-control" maxlength="80" value="{{ $c('pays_naissance') }}">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Année de recrutement</label>
+                                        <input name="etp[annee_recrutement]" id="etp_recrutement" type="number" class="form-control" min="1960" max="{{ date('Y') }}" value="{{ $c('annee_recrutement') }}">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Date de prise de service</label>
+                                        <input name="etp[date_prise_service]" type="date" class="form-control" value="{{ $c('date_prise_service') }}">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">N° décision de recrutement</label>
+                                        <input name="etp[decision_recrutement]" type="text" class="form-control" maxlength="120" value="{{ $c('decision_recrutement') }}">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">N° décision du grade</label>
+                                        <input name="etp[decision_grade]" type="text" class="form-control" maxlength="120" value="{{ $c('decision_grade') }}">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">N° décision du dernier avancement</label>
+                                        <input name="etp[decision_avancement]" type="text" class="form-control" maxlength="120" value="{{ $c('decision_avancement') }}">
+                                    </div>
+                                </div>
+                                @foreach(['corps' => 'liste-corps', 'filiere' => 'liste-filieres', 'specialite' => 'liste-specialites', 'diplome' => 'liste-diplomes'] as $cle => $idListe)
+                                    <datalist id="{{ $idListe }}">@foreach($suggestions[$cle] ?? [] as $v)<option value="{{ $v }}"></option>@endforeach</datalist>
+                                @endforeach
+                            </div>
+                        @endif
                     </div>
 
                     <div class="col-lg-2">
@@ -189,6 +286,38 @@
             }
 
             typeContrat.addEventListener('change', toggleContractFields);
+
+            // Statut proposé d'après le contrat, tant qu'il n'a pas été choisi.
+            const statut = document.getElementById('etp_statut');
+            if (statut) {
+                const parContrat = JSON.parse(statut.dataset.parContrat || '{}');
+                const proposer = () => { if (!statut.value && parContrat[typeContrat.value]) statut.value = parContrat[typeContrat.value]; };
+                typeContrat.addEventListener('change', () => { if (statut.dataset.auto === '1' || !statut.value) { statut.value = parContrat[typeContrat.value] || ''; statut.dataset.auto = '1'; } });
+                statut.addEventListener('change', () => { statut.dataset.auto = '0'; });
+                if (!statut.value) { proposer(); statut.dataset.auto = '1'; }
+            }
+
+            // Ancienneté calculée à partir de l'année de recrutement (si elle n'est pas déjà saisie).
+            const recrutement = document.getElementById('etp_recrutement');
+            const anciennete = document.getElementById('anciennete');
+            if (recrutement && anciennete) {
+                recrutement.addEventListener('change', () => {
+                    const annee = parseInt(recrutement.value, 10);
+                    if (annee > 1950 && (!anciennete.value || anciennete.value === '0' || anciennete.dataset.auto === '1')) {
+                        anciennete.value = Math.max(0, new Date().getFullYear() - annee);
+                        anciennete.dataset.auto = '1';
+                    }
+                });
+            }
+
+            // Grade choisi : son volume horaire normal en indication.
+            const grade = document.getElementById('etp_grade');
+            const volume = document.getElementById('etp_volume');
+            if (grade && volume) {
+                const indiquer = () => { volume.placeholder = grade.selectedOptions[0]?.dataset.heures ? grade.selectedOptions[0].dataset.heures + ' h (grade)' : 'Celui du grade si vide'; };
+                grade.addEventListener('change', indiquer);
+                indiquer();
+            }
             toggleContractFields();
 
             avatarInput.addEventListener('change', function (event) {

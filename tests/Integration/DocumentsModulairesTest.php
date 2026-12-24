@@ -13,7 +13,7 @@ class DocumentsModulairesTest extends IntegrationTestCase
 
     private function notes(): void
     {
-        // Module 1 (particulière ×3) : Awa 75, Bakary 40, Coumba 65. Module 2 (général ×1,5) : Awa 50, Bakary 70, Coumba 80.
+        // Module 1 (particulière) : Awa 75, Bakary 40, Coumba 65. Module 2 (disciplinaire) : Awa 50, Bakary 70, Coumba 80.
         $this->saisir($this->m1, 1, ['Awa' => 75, 'Bakary' => 40, 'Coumba' => 65])->assertSessionHasNoErrors();
         $this->saisir($this->m2, 1, ['Awa' => 50, 'Bakary' => 70, 'Coumba' => 80])->assertSessionHasNoErrors();
     }
@@ -79,7 +79,8 @@ class DocumentsModulairesTest extends IntegrationTestCase
 
         $notes = $doc->releve($awa, false);
         $this->assertSame([1, 2], $notes['lignes']->map(fn ($l) => $l['module']->numero)->all());
-        $this->assertSame(round((75 * 3 + 50 * 1.5) / 4.5, 2), $notes['moyenne']);
+        // Moyenne simple par défaut : (75 + 50) ÷ 2.
+        $this->assertSame(62.5, $notes['moyenne']);
         // La mention vient du relevé de compétences, même sur le relevé de notes : 75/100 = 15/20 -> Bien.
         $this->assertSame('Bien', $notes['mention']);
 
@@ -101,18 +102,19 @@ class DocumentsModulairesTest extends IntegrationTestCase
         $resultats = $this->excel($this->base().'/resultats?format=xlsx');
         $coumba = $this->ligneDe($resultats, 'Coumba');
         $this->assertEquals([65, 80, '2/2'], array_slice($coumba, 4, 3));
-        $this->assertEqualsWithDelta(round((65 * 3 + 80 * 1.5) / 4.5, 2), $coumba[7], 0.001);
+        $this->assertEqualsWithDelta(72.5, $coumba[7], 0.001);
         $this->assertEqualsWithDelta(65.0, $coumba[8], 0.001);
 
+        // Le module 2 est disciplinaire : il n'est jamais une dette (Awa l'a raté mais n'est pas endettée).
         $sans = $this->excel($this->base().'/dettes/sans?format=xlsx');
         $this->assertNotNull($this->ligneDe($sans, 'Coumba'));
-        $this->assertNull($this->ligneDe($sans, 'Awa'));
+        $this->assertNotNull($this->ligneDe($sans, 'Awa'));
         $this->assertNull($this->ligneDe($sans, 'Bakary'));
 
         $avec = $this->excel($this->base().'/dettes/avec?format=xlsx');
-        // Notes des modules 1 et 2 (comme sur la liste de l'IFP), puis modules validés et à reprendre.
-        $this->assertEquals([75, 50, '1/2', '2'], array_slice($this->ligneDe($avec, 'Awa'), 4, 4));
-        $this->assertEquals(['1/2', '1'], array_slice($this->ligneDe($avec, 'Bakary'), 6, 2));
+        // Notes des seuls modules de compétence (comme sur la liste de l'IFP), puis modules validés et à reprendre.
+        $this->assertEquals([40, '0/1', '1'], array_slice($this->ligneDe($avec, 'Bakary'), 4, 3));
+        $this->assertNull($this->ligneDe($avec, 'Awa'));
         $this->assertNull($this->ligneDe($avec, 'Coumba'));
 
         $liste = $this->excel($this->base().'/liste?format=xlsx');

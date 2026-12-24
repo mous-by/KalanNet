@@ -4,6 +4,7 @@ namespace App\Support\Modulaire;
 
 use App\Models\Filiere;
 use App\Models\ModuleFormation;
+use App\Support\SchemaExiste;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -90,10 +91,13 @@ class Referentiels
                     $filiere = Filiere::withoutGlobalScopes()->create([
                         'id_ecole' => $idEcole, 'code' => $f['code'], 'nom_filiere' => mb_substr($f['nom'], 0, 100),
                         'id_cycle' => $idCycle, 'actif' => true,
-                    ]);
+                    ] + (SchemaExiste::colonne('filieres', 'secteur') ? ['secteur' => $f['secteur'] ?? null] : []));
                     $bilan['filieres']++;
                 } elseif ($idCycle && !$filiere->id_cycle) {
                     $filiere->update(['id_cycle' => $idCycle]);
+                }
+                if (!empty($f['secteur']) && !$filiere->secteur && SchemaExiste::colonne('filieres', 'secteur')) {
+                    $filiere->update(['secteur' => $f['secteur']]);
                 }
 
                 $existants = ModuleFormation::withoutGlobalScopes()->where('id_filiere', $filiere->id_filiere)->pluck('numero')->all();
@@ -106,7 +110,7 @@ class Referentiels
                         'id_filiere' => $filiere->id_filiere,
                         'numero' => (int) $m['numero'],
                         'intitule' => mb_substr($m['intitule'], 0, 255),
-                        'rubrique' => Rubriques::valide($m['rubrique'] ?? null) ? $m['rubrique'] : (!empty($m['enseignement_general']) ? Rubriques::GENERALE : Rubriques::PARTICULIERE),
+                        'rubrique' => !empty($m['enseignement_general']) ? Rubriques::DISCIPLINAIRE : (Rubriques::valide($m['rubrique'] ?? null) ? $m['rubrique'] : Rubriques::PARTICULIERE),
                         'enseignement_general' => !empty($m['enseignement_general']),
                         'seuil' => 60,
                         'actif' => true,

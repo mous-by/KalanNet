@@ -20,7 +20,8 @@ class EtpLotHuitTest extends IntegrationTestCase
     private function toutEvaluer(): void
     {
         foreach ([$this->m1, $this->m2, $this->m3] as $m) {
-            $this->saisir($m, 1, ['Awa' => 80, 'Bakary' => $m === $this->m2 ? 30 : 70, 'Coumba' => 65])->assertSessionHasNoErrors();
+            // Bakary rate le module 1 (compétence) : il garde une dette. Le module 2 est disciplinaire.
+            $this->saisir($m, 1, ['Awa' => 80, 'Bakary' => $m === $this->m1 ? 30 : 70, 'Coumba' => 65])->assertSessionHasNoErrors();
             $this->post($this->url($m, 'arreter'))->assertSessionHasNoErrors();
         }
     }
@@ -98,6 +99,58 @@ class EtpLotHuitTest extends IntegrationTestCase
         Http::assertSentCount(1);
         Http::assertSent(fn (Request $r) => $r['to'] === '+22370112233' && str_contains($r['body'], 'Module test 1')
             && str_contains($r['body'], 'reprise'));
+    }
+
+    public function test_maquette_des_attestations(): void
+    {
+        $this->toutEvaluer();
+        DB::table('eleves_etp')->insert(['id_eleve' => $this->eleves['Awa'], 'id_ecole' => $this->ecole, 'pere_prenom' => 'Sekou', 'mere_nom_prenom' => 'Mama Traore']);
+        DB::table('eleve')->where('id_eleve', $this->eleves['Awa'])->update(['date_naissance' => '2005-03-14', 'matricule' => 'ZT0001']);
+        $lire = function ($reponse) {
+            $fichier = tempnam(sys_get_temp_dir(), 'maq');
+            file_put_contents($fichier, $reponse->streamedContent());
+            $lignes = \PhpOffice\PhpSpreadsheet\IOFactory::load($fichier)->getActiveSheet()->toArray(null, true, false);
+            unlink($fichier);
+
+            return $lignes;
+        };
+        $url = "/modulaire/classes/{$this->classe->id_classe}/documents/maquette";
+        $this->get($this->url($this->m1))->assertOk(); // la cohorte existe
+        $this->get("/modulaire/classes/{$this->classe->id_classe}")->assertOk()->assertSee('Maquette pour les attestations')->assertSee('encore des modules à valider');
+
+        // Par défaut : les apprenants sans dette seulement, 17 colonnes.
+        $lignes = $lire($this->get($url.'?session=2026-06-01&centre=IFP TEST')->assertOk());
+        $this->assertSame(\App\Support\Modulaire\MaquetteAttestations::COLONNES, $lignes[0]);
+        $this->assertSame(['AWA', 'COUMBA'], [$lignes[1][2], $lignes[2][2]]);
+        $this->assertCount(3, $lignes);
+        $this->assertSame(['ZTEST', 1, 2025, 'F', 'ZT0001', 'REG', 'IFP TEST', 'SEKOU', 'MAMA TRAORE'],
+            [$lignes[1][3], $lignes[1][4], $lignes[1][5], $lignes[1][6], $lignes[1][7], $lignes[1][8], $lignes[1][11], $lignes[1][13], $lignes[1][14]]);
+        $this->assertNotEmpty($lignes[1][15]); // mention
+        $this->assertSame('2005-03-14', \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($lignes[1][9])->format('Y-m-d'));
+
+        // Bakary envoyé avec un module à valider : rien ne le distingue dans le fichier (17 colonnes).
+        $lignes = $lire($this->get($url.'?reserve[]='.$this->eleves['Bakary']));
+        $this->assertCount(4, $lignes);
+        $this->assertCount(17, $lignes[0]);
+        $this->assertNotNull(collect($lignes)->firstWhere(2, 'BAKARY'));
+
+        // Suivi interne : envoyés, puis reçus ; l'attestation de Bakary est gardée tant qu'il n'a pas validé.
+        $base = "/modulaire/classes/{$this->classe->id_classe}/documents/attestations";
+        $this->assertSame(3, DB::table('attestations_modulaires')->where('id_classe', $this->classe->id_classe)->count());
+        $this->get("/modulaire/classes/{$this->classe->id_classe}")->assertSee('Suivi des attestations')->assertSee('En attente');
+        $this->post("{$base}/{$this->eleves['Awa']}/remettre")->assertSessionHas('error');
+        $this->post("{$base}/recues")->assertSessionHasNoErrors();
+        $this->post("{$base}/{$this->eleves['Bakary']}/remettre")->assertSessionHas('error');
+        $this->assertNull(DB::table('attestations_modulaires')->where('id_eleve', $this->eleves['Bakary'])->value('remise_le'));
+        $this->get("/modulaire/classes/{$this->classe->id_classe}")->assertSee('Gardée');
+        $this->post("{$base}/{$this->eleves['Awa']}/remettre")->assertSessionHas('success');
+        $this->assertNotNull(DB::table('attestations_modulaires')->where('id_eleve', $this->eleves['Awa'])->value('remise_le'));
+
+        // Bakary valide son module : son attestation peut être remise.
+        $this->post($this->url($this->m1, 'session-suivante'))->assertSessionHas('success');
+        $this->saisir($this->m1, 2, ['Bakary' => 75])->assertSessionHasNoErrors();
+        $this->post($this->url($this->m1, 'arreter'))->assertSessionHasNoErrors();
+        $this->post("{$base}/{$this->eleves['Bakary']}/remettre")->assertSessionHas('success');
     }
 
     public function test_experience_et_fiche_d_actualisation_de_l_enseignant(): void

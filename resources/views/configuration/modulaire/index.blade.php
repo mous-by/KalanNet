@@ -25,7 +25,7 @@
                 <li class="nav-item"><button class="nav-link text-nowrap {{ $actif('cohortes') ? 'active theme-pill-active' : '' }}" data-bs-toggle="tab" data-bs-target="#cohortes" type="button"><i class="bi bi-people-fill me-1"></i>Classes <span class="badge theme-icon-soft ms-1">{{ $cohortes->count() }}</span></button></li>
                 <li class="nav-item"><button class="nav-link text-nowrap {{ $actif('filieres') ? 'active theme-pill-active' : '' }}" data-bs-toggle="tab" data-bs-target="#filieres" type="button"><i class="bi bi-diagram-3-fill me-1"></i>Filières et modules <span class="badge theme-icon-soft ms-1">{{ $filieres->count() }}</span></button></li>
                 <li class="nav-item"><button class="nav-link text-nowrap {{ $actif('cycles') ? 'active theme-pill-active' : '' }}" data-bs-toggle="tab" data-bs-target="#cycles" type="button"><i class="bi bi-hourglass-split me-1"></i>Cycles <span class="badge theme-icon-soft ms-1">{{ $cycles->count() }}</span></button></li>
-                <li class="nav-item"><button class="nav-link text-nowrap {{ $actif('frais-correction') ? 'active theme-pill-active' : '' }}" data-bs-toggle="tab" data-bs-target="#frais-correction" type="button"><i class="bi bi-cash-coin me-1"></i>Frais</button></li>
+                <li class="nav-item"><button class="nav-link text-nowrap {{ $actif('frais-correction') ? 'active theme-pill-active' : '' }}" data-bs-toggle="tab" data-bs-target="#frais-correction" type="button"><i class="bi bi-calculator me-1"></i>Calcul et frais</button></li>
                 @if($peutParametrer)
                     <li class="nav-item"><button class="nav-link text-nowrap {{ $actif('referentiel') ? 'active theme-pill-active' : '' }}" data-bs-toggle="tab" data-bs-target="#referentiel" type="button"><i class="bi bi-cloud-download me-1"></i>Référentiel</button></li>
                 @endif
@@ -94,7 +94,7 @@
                                     @foreach($filieres as $filiere)
                                         <tr>
                                             <td class="fw-bold">{{ $filiere->code }}</td>
-                                            <td>{{ $filiere->nom_filiere }}</td>
+                                            <td>{{ $filiere->nom_filiere }}@if($filiere->secteur)<span class="badge bg-light text-dark border ms-1">{{ \App\Models\Filiere::SECTEURS[$filiere->secteur] ?? '' }}</span>@endif</td>
                                             <td>{!! $filiere->cycle ? e($filiere->cycle->code) : '<span class="text-warning small">À préciser</span>' !!}</td>
                                             <td class="text-center">{{ $filiere->modules_count }}</td>
                                             <td class="text-center text-nowrap">
@@ -171,6 +171,63 @@
             </div>
                 </div>
                 <div class="tab-pane fade {{ $actif('frais-correction') ? 'show active' : '' }}" id="frais-correction" role="tabpanel">
+            {{-- Règles de calcul (public ou privé) --}}
+            @php $regles = \App\Support\Modulaire\ReglesModulaires::depuis($ecole); @endphp
+            <div class="card theme-card shadow-sm mb-3">
+                <div class="card-header theme-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <h5 class="mb-0 fw-bold"><i class="bi bi-calculator me-2"></i>Règles de calcul</h5>
+                    @if($regles->parDefaut())<span class="badge bg-light text-dark">Règles par défaut</span>@endif
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small mb-3">Chaque établissement, public ou privé, règle ses calculs. Les modules <strong>disciplinaires</strong> (enseignement général : maths, français, EPS…) ne comptent ni dans le relevé de compétences, ni dans la moyenne, ni dans les dettes et la condition du diplôme.</p>
+                    @if($peutParametrer)
+                        <form method="POST" action="{{ route('configuration.modulaire.regles') }}" class="row g-3">
+                            @csrf @method('PUT')
+                            <div class="col-md-6">
+                                <label class="form-label small mb-1">Note retenue d'un module</label>
+                                <select name="note_retenue" class="form-select form-select-sm" data-sans-recherche>
+                                    @foreach(\App\Support\Modulaire\ReglesModulaires::NOTES_RETENUES as $cle => $libelle)
+                                        <option value="{{ $cle }}" @selected($regles->noteRetenue === $cle)>{{ $libelle }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small mb-1">Moyenne de l'apprenant</label>
+                                <select name="moyenne" class="form-select form-select-sm" data-sans-recherche>
+                                    @foreach(\App\Support\Modulaire\ReglesModulaires::MOYENNES as $cle => $libelle)
+                                        <option value="{{ $cle }}" @selected($regles->moyenne === $cle)>{{ $libelle }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <div class="small fw-semibold mb-1">Coefficients des catégories</div>
+                                <div class="small text-muted mb-2">Ils pèsent les copies dans les frais « par copie pondérée », et la moyenne si elle est pondérée.</div>
+                                <div class="row g-2">
+                                    @foreach(\App\Support\Modulaire\Rubriques::REGLABLES as $rubrique)
+                                        <div class="col-sm-4">
+                                            <label class="form-label small mb-1">{{ \App\Support\Modulaire\Rubriques::LIBELLES[$rubrique] }}</label>
+                                            <input type="number" name="coefficients[{{ $rubrique }}]" class="form-control form-control-sm" min="0.1" max="20" step="0.1" required value="{{ rtrim(rtrim(number_format($regles->coefficient($rubrique), 2, '.', ''), '0'), '.') }}">
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                            <div class="col-12 d-flex gap-2 flex-wrap">
+                                <button class="btn btn-sm btn-primary">Enregistrer</button>
+                                @unless($regles->parDefaut())
+                                    <button class="btn btn-sm btn-outline-secondary" name="action" value="defaut" formnovalidate onclick="return confirm('Remettre les règles par défaut ?');">Remettre par défaut</button>
+                                @endunless
+                            </div>
+                        </form>
+                    @else
+                        <ul class="small mb-0">
+                            <li>{{ \App\Support\Modulaire\ReglesModulaires::NOTES_RETENUES[$regles->noteRetenue] }}</li>
+                            <li>{{ \App\Support\Modulaire\ReglesModulaires::MOYENNES[$regles->moyenne] }}</li>
+                            <li>Coefficients : @foreach(\App\Support\Modulaire\Rubriques::REGLABLES as $rubrique){{ \App\Support\Modulaire\Rubriques::LIBELLES[$rubrique] }} {{ str_replace('.', ',', (string) $regles->coefficient($rubrique)) }}@unless($loop->last) · @endunless @endforeach</li>
+                        </ul>
+                    @endif
+                </div>
+            </div>
+
             {{-- Frais de correction --}}
             @php $reglageFrais = \App\Support\Modulaire\FraisCorrection::reglage($ecole); @endphp
             <div class="card theme-card shadow-sm">
@@ -185,7 +242,7 @@
                             @csrf @method('PUT')
                             <div class="col-md-6">
                                 <label class="form-label small mb-1">Mode</label>
-                                <select name="mode" class="form-select form-select-sm">
+                                <select name="mode" class="form-select form-select-sm" data-sans-recherche>
                                     <option value="defaut" @selected($reglageFrais['par_defaut'])>Par défaut ({{ $ecole->estPublique() ? '475 F par copie' : 'aucun frais' }})</option>
                                     @foreach(\App\Support\Modulaire\FraisCorrection::MODES as $cle => $libelle)
                                         <option value="{{ $cle }}" @selected(!$reglageFrais['par_defaut'] && $reglageFrais['mode'] === $cle)>{{ $libelle }}</option>
@@ -294,6 +351,16 @@
                                         <option value="{{ $cycle->id_cycle }}" @selected((int) $filiere?->id_cycle === (int) $cycle->id_cycle)>{{ $cycle->libelle() }}</option>
                                     @endforeach
                                 </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Secteur</label>
+                                <select name="secteur" class="form-select" data-sans-recherche>
+                                    <option value="">À préciser</option>
+                                    @foreach(\App\Models\Filiere::SECTEURS as $code => $libelle)
+                                        <option value="{{ $code }}" @selected($filiere?->secteur === $code)>{{ $libelle }}</option>
+                                    @endforeach
+                                </select>
+                                <div class="form-text">Colonne de la filière dans les tableaux d'effectifs du rapport (tertiaire ou industrie).</div>
                             </div>
                         </div>
                         <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('configuration.annuler') }}</button><button class="btn btn-primary">Enregistrer</button></div>

@@ -14,6 +14,8 @@ use App\Models\ModuleFormation;
 use App\Models\Salaire;
 use App\Support\Modulaire\Acces;
 use App\Support\Modulaire\FraisCorrection;
+use App\Support\Modulaire\ReglesModulaires;
+use App\Support\Modulaire\Rubriques;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -164,15 +166,46 @@ class FraisCorrectionController extends Controller
         $ecole = $this->autoriser(Acces::peutParametrer());
         $data = $request->validate([
             'mode' => ['required', Rule::in(['defaut', ...array_keys(FraisCorrection::MODES)])],
-            'montant' => 'nullable|required_if:mode,copie,module|integer|min:0|max:1000000',
+            'montant' => 'nullable|required_if:mode,copie,indice,module|integer|min:0|max:1000000',
         ], ['montant.required_if' => 'Indiquez le montant.']);
 
         Ecole::withoutGlobalScopes()->whereKey($ecole->idEcole)->update([
             'modulaire_frais_mode' => $data['mode'] === 'defaut' ? null : $data['mode'],
-            'modulaire_frais_montant' => in_array($data['mode'], [FraisCorrection::COPIE, FraisCorrection::MODULE], true) ? (int) $data['montant'] : null,
+            'modulaire_frais_montant' => in_array($data['mode'], [FraisCorrection::COPIE, FraisCorrection::INDICE, FraisCorrection::MODULE], true) ? (int) $data['montant'] : null,
         ]);
 
         return back()->with('success', 'Frais de correction réglés. Les sessions déjà arrêtées gardent leur tarif.');
+    }
+
+    /**
+     * Règles de calcul de l'école (public ou privé) : note retenue, moyenne, coefficients des catégories.
+     * « defaut » remet les règles par défaut.
+     */
+    public function regles(Request $request)
+    {
+        $ecole = $this->autoriser(Acces::peutParametrer());
+        if ($request->input('action') === 'defaut') {
+            Ecole::withoutGlobalScopes()->whereKey($ecole->idEcole)->update(['modulaire_note_retenue' => null, 'modulaire_moyenne' => null, 'modulaire_coefficients' => null]);
+            ReglesModulaires::oublier((int) $ecole->idEcole);
+
+            return back()->with('success', 'Règles de calcul remises par défaut.');
+        }
+
+        $regles = ['note_retenue' => ['required', Rule::in(array_keys(ReglesModulaires::NOTES_RETENUES))], 'moyenne' => ['required', Rule::in(array_keys(ReglesModulaires::MOYENNES))]];
+        foreach (Rubriques::REGLABLES as $rubrique) {
+            $regles['coefficients.'.$rubrique] = 'required|numeric|min:0.1|max:20';
+        }
+        $data = $request->validate($regles, ['coefficients.*.required' => 'Indiquez le coefficient de chaque catégorie.']);
+
+        $coefficients = array_map('floatval', array_intersect_key($data['coefficients'], array_flip(Rubriques::REGLABLES)));
+        Ecole::withoutGlobalScopes()->whereKey($ecole->idEcole)->update([
+            'modulaire_note_retenue' => $data['note_retenue'],
+            'modulaire_moyenne' => $data['moyenne'],
+            'modulaire_coefficients' => json_encode($coefficients),
+        ]);
+        ReglesModulaires::oublier((int) $ecole->idEcole);
+
+        return back()->with('success', 'Règles de calcul enregistrées : les relevés et listes sont recalculés avec elles. Les frais des sessions déjà arrêtées ne changent pas.');
     }
 
     /* ---------------- Outils ---------------- */

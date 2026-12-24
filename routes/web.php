@@ -140,6 +140,8 @@ Route::middleware(['auth'])->group(function () {
     Route::put('/enseignants/presences/{id}', [PresenceController::class, 'update'])->name('enseignants.presences.update')->middleware('profil:presences');
     Route::patch('/enseignants/presences/{id}/validate', [PresenceController::class, 'validatePresence'])->name('enseignants.presences.validate')->middleware('profil:presences');
     Route::delete('/enseignants/presences/{id}', [PresenceController::class, 'destroy'])->name('enseignants.presences.destroy')->middleware('profil:presences');
+    Route::get('/enseignants/heures-supplementaires', [\App\Http\Controllers\HeuresSupplementairesController::class, 'index'])->name('enseignants.heures-sup');
+    Route::get('/enseignants/heures-supplementaires/pdf', [\App\Http\Controllers\HeuresSupplementairesController::class, 'pdf'])->name('enseignants.heures-sup.pdf');
     Route::get('/enseignants/salaires', [TeacherSalaryController::class, 'index'])->name('enseignants.salaires');
     Route::get('/enseignants/salaires/etat', [TeacherSalaryController::class, 'etat'])->name('enseignants.salaires.etat');
     Route::get('/enseignants/salaires/etat/pdf', [TeacherSalaryController::class, 'etatPdf'])->name('enseignants.salaires.etat.pdf');
@@ -201,6 +203,7 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/modulaire/anciens/{id}', 'destroy')->whereNumber('id')->name('modulaire.anciens.destroy');
     });
     Route::post('/modulaire/classes/{id}/transmettre', [\App\Http\Controllers\TransmissionsModulairesController::class, 'transmettre'])->whereNumber('id')->name('modulaire.transmettre');
+    Route::get('/modulaire/rapport/{type}', [\App\Http\Controllers\RapportEtpController::class, 'telecharger'])->whereIn('type', ['rentree', 'fin'])->name('modulaire.rapport');
     Route::get('/territoire/listes-modulaires', [\App\Http\Controllers\TransmissionsModulairesController::class, 'territoire'])->name('territoire.listes-modulaires');
     Route::get('/territoire/listes-modulaires/{id}/pdf', [\App\Http\Controllers\TransmissionsModulairesController::class, 'pdf'])->whereNumber('id')->name('territoire.listes-modulaires.pdf');
     // Formation modulaire côté parents : relevé de l'enfant (sessions arrêtées seulement)
@@ -213,6 +216,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/modulaire/frais-correction/pdf', 'pdf')->name('modulaire.frais.pdf');
         Route::post('/modulaire/frais-correction/paiements', 'payer')->name('modulaire.frais.payer');
         Route::put('/configuration/modulaire/frais-correction', 'reglage')->name('configuration.modulaire.frais');
+        Route::put('/configuration/modulaire/regles-calcul', 'regles')->name('configuration.modulaire.regles');
     });
     Route::prefix('/modulaire/classes/{id}/documents')->whereNumber('id')->name('modulaire.documents.')->controller(DocumentsModulairesController::class)->group(function () {
         Route::get('/liste', 'liste')->name('liste');
@@ -221,6 +225,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/releves/{type}/{eleve}', 'releve')->whereIn('type', ['notes', 'competences'])->whereNumber('eleve')->name('releve');
         Route::get('/resultats', 'resultats')->name('resultats');
         Route::get('/dettes/{sorte}', 'dettes')->whereIn('sorte', ['sans', 'avec'])->name('dettes');
+        Route::get('/maquette', 'maquette')->name('maquette');
+        Route::post('/attestations/recues', 'attestationsRecues')->name('attestations.recues');
+        Route::post('/attestations/{eleve}/remettre', 'remettreAttestation')->whereNumber('eleve')->name('attestations.remettre');
     });
 
     Route::match(['get', 'post'], '/evaluations', [EvaluationController::class, 'index'])->name('evaluations.index')->middleware('profil:evaluations');
@@ -368,6 +375,7 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/annonces/{id}', [AnnouncementController::class, 'destroy'])->name('annonces.destroy');
     Route::get('/pedagogie/timetable', [TimetableController::class, 'index'])->name('pedagogie.timetable');
     Route::get('/pedagogie/timetable/download-pdf', [TimetableController::class, 'downloadPDF'])->name('pedagogie.timetable.download_pdf');
+    Route::get('/pedagogie/timetable/enseignant/{id}', [TimetableController::class, 'individuel'])->whereNumber('id')->name('pedagogie.timetable.individuel');
     Route::post('/pedagogie/timetable/filter', [TimetableController::class, 'index'])->name('pedagogie.timetable.filter');
     Route::post('/pedagogie/timetable', [TimetableController::class, 'store'])->name('pedagogie.timetable.store');
     Route::put('/pedagogie/timetable/{id}', [TimetableController::class, 'update'])->name('pedagogie.timetable.update');

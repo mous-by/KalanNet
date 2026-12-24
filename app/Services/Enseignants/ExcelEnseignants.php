@@ -38,8 +38,21 @@ class ExcelEnseignants
         'M' => ['matricule', 'Matricule', false, 20],
     ];
 
+    /** Formation modulaire : carrière de l'enseignant (colonne N réservée au statut de l'export). */
+    public const COLONNES_CARRIERE = [
+        'O' => ['statut_agent', 'Statut (carrière)', 24],
+        'P' => ['grade', 'Grade', 22],
+        'Q' => ['corps', 'Corps', 26],
+        'R' => ['categorie', 'Catégorie', 10],
+        'S' => ['classe', 'Classe', 8],
+        'T' => ['echelon', 'Échelon', 8],
+        'U' => ['niveau_etude', 'Niveau d\'étude', 12],
+        'V' => ['annee_recrutement', 'Année de recrutement', 14],
+        'W' => ['date_prise_service', 'Date de prise de service', 16],
+    ];
+
     /** @param array<string, string> $contrats types de contrat permis à l'école */
-    public function modele(array $contrats): Spreadsheet
+    public function modele(array $contrats, bool $carriere = false): Spreadsheet
     {
         $classeur = new Spreadsheet;
         $classeur->getProperties()->setTitle('Modèle d\'import des enseignants')->setCreator('KalanNet');
@@ -54,6 +67,9 @@ class ExcelEnseignants
         $feuille->getStyle("E2:E{$fin}")->getNumberFormat()->setFormatCode('dd/mm/yyyy');
         $feuille->getStyle("B2:B{$fin}")->getNumberFormat()->setFormatCode('@');
         $feuille->getStyle("M2:M{$fin}")->getNumberFormat()->setFormatCode('@');
+        if ($carriere) {
+            $this->colonnesCarriere($classeur, $feuille, $fin);
+        }
 
         $aide = $classeur->createSheet()->setTitle('Mode d\'emploi');
         $consignes = [
@@ -64,6 +80,7 @@ class ExcelEnseignants
             'Genre et Type de contrat : choisissez dans la liste déroulante de la cellule.',
             'Salaire mensuel : seulement pour un contrat CDI ou CDD. Prix de l\'heure et nombre d\'heures : seulement pour un VCT.',
             'Matricule : laissez vide pour qu\'il soit créé automatiquement.',
+            ...($carriere ? ['Colonnes O à W (carrière) : facultatives. Statut, grade, catégorie et niveau d\'étude se choisissent dans la liste ; le volume horaire normal vient du grade.'] : []),
             'Le fichier est vérifié en entier avant l\'import : s\'il contient une erreur, aucun enseignant n\'est ajouté et chaque ligne à corriger vous est indiquée.',
             self::MAX_LIGNES.' enseignants au plus par fichier. Formats acceptés : .xlsx, .xls.',
         ];
@@ -160,6 +177,17 @@ class ExcelEnseignants
             if (collect($donnees)->every(fn ($v) => $v === null || $v === '')) {
                 continue;
             }
+            $carriere = [];
+            foreach (self::COLONNES_CARRIERE as $colonne => [$cle]) {
+                $valeur = $feuille->getCell($colonne.$ligne)->getValue();
+                $carriere[$cle] = is_string($valeur) ? (trim($valeur) === '' ? null : trim($valeur)) : $valeur;
+            }
+            if (array_filter($carriere, fn ($v) => $v !== null)) {
+                $statuts = array_flip(\App\Support\Modulaire\CarriereEnseignant::STATUTS);
+                $carriere['statut_agent'] = $statuts[$carriere['statut_agent']] ?? $carriere['statut_agent'];
+                $carriere['date_prise_service'] = $this->date($carriere['date_prise_service']);
+                $donnees['etp'] = $carriere;
+            }
 
             $donnees['date_naissance'] = $this->date($donnees['date_naissance']);
             $donnees['genre'] = $this->genre($donnees['genre']);
@@ -171,6 +199,37 @@ class ExcelEnseignants
         }
 
         return $lignes;
+    }
+
+    /** Colonnes carrière du modèle, avec leurs listes déroulantes (feuille « Listes », colonnes D à G). */
+    private function colonnesCarriere(Spreadsheet $classeur, Worksheet $feuille, int $fin): void
+    {
+        foreach (self::COLONNES_CARRIERE as $colonne => [, $titre, $largeur]) {
+            $feuille->setCellValue($colonne.'1', $titre);
+            $feuille->getColumnDimension($colonne)->setWidth($largeur);
+        }
+        $style = $feuille->getStyle('O1:W1');
+        $style->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
+        $style->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('6D28D9');
+        $listes = $classeur->getSheetByName('Listes');
+        $valeurs = [
+            'D' => ['Statut', array_values(\App\Support\Modulaire\CarriereEnseignant::STATUTS)],
+            'E' => ['Grade', array_keys(\App\Support\Modulaire\CarriereEnseignant::GRADES)],
+            'F' => ['Catégorie', \App\Support\Modulaire\CarriereEnseignant::CATEGORIES],
+            'G' => ['Niveau d\'étude', \App\Support\Modulaire\CarriereEnseignant::NIVEAUX],
+        ];
+        foreach ($valeurs as $col => [$titre, $liste]) {
+            $listes->setCellValue($col.'1', $titre);
+            foreach ($liste as $i => $v) {
+                $listes->setCellValue($col.($i + 2), $v);
+            }
+            $listes->getColumnDimension($col)->setWidth(26);
+        }
+        $this->styleEntete($listes, 'D1:G1');
+        foreach (['O' => ['D', 'Statut'], 'P' => ['E', 'Grade'], 'R' => ['F', 'Catégorie'], 'U' => ['G', 'Niveau d\'étude']] as $colonne => [$col, $titre]) {
+            $this->liste($feuille, "{$colonne}2:{$colonne}{$fin}", '=Listes!$'.$col.'$2:$'.$col.'$'.(count($valeurs[$col][1]) + 1), $titre, 'Choisissez dans la liste. Laissez vide si inconnu.');
+        }
+        $feuille->getStyle("W2:W{$fin}")->getNumberFormat()->setFormatCode('dd/mm/yyyy');
     }
 
     private function date(mixed $valeur): mixed

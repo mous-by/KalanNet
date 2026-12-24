@@ -4,13 +4,30 @@ namespace Tests\Unit;
 
 use App\Support\Modulaire\CalculModulaire as C;
 use App\Support\Modulaire\Mentions;
+use App\Support\Modulaire\ReglesModulaires as R;
 use App\Support\Modulaire\Rubriques;
 use PHPUnit\Framework\TestCase;
 
-/** Exemples tirés des captures du logiciel de l'IFP de Ségou et des réponses du Directeur des Études. */
+/** Exemples tirés des documents de l'IFP de Ségou et des réponses du Directeur des Études. */
 class CalculModulaireTest extends TestCase
 {
-    public function test_note_retenue_est_la_derniere_session(): void
+    public function test_note_retenue_par_defaut_est_la_meilleure_des_deux_colonnes(): void
+    {
+        $this->assertSame(55.0, C::noteRetenue([1 => 55, 2 => 40]));
+        $this->assertSame(64.0, C::noteRetenue([1 => 47, 2 => 64]));
+        // La 3e session écrase la colonne 2 ; la meilleure des deux colonnes reste retenue.
+        $this->assertSame(50.0, C::noteRetenue([1 => 50, 2 => 58, 3 => 45]));
+        $this->assertSame(70.0, C::noteRetenue([1 => 40, 2 => 52, 3 => 70]));
+        $this->assertSame(55.0, C::noteRetenue([1 => 55, 2 => null]));
+    }
+
+    public function test_note_retenue_derniere_session_si_l_ecole_le_choisit(): void
+    {
+        $this->assertSame(40.0, C::noteRetenue([1 => 55, 2 => 40], R::DERNIERE));
+        $this->assertSame(0.0, C::noteRetenue([1 => 55, 2 => null], R::DERNIERE));
+    }
+
+    public function test_note_retenue_cas_communs(): void
     {
         $this->assertSame(65.0, C::noteRetenue([1 => 65]));
         $this->assertSame(64.0, C::noteRetenue([1 => 47, 2 => 64]));
@@ -24,7 +41,7 @@ class CalculModulaireTest extends TestCase
     public function test_absent_vaut_zero(): void
     {
         $this->assertSame(0.0, C::noteRetenue([1 => ['note' => null, 'absent' => true]]));
-        $this->assertSame(0.0, C::noteRetenue([1 => 55, 2 => null]));
+        $this->assertSame(0.0, C::noteRetenue([1 => null]));
     }
 
     public function test_deux_colonnes_du_document(): void
@@ -66,8 +83,10 @@ class CalculModulaireTest extends TestCase
             ['note' => 50, 'coefficient' => 1.5, 'evalue' => true],
             ['note' => null, 'coefficient' => 3.0, 'evalue' => false],
         ];
-        // (80×3 + 50×1,5) ÷ 4,5 = 70
-        $this->assertSame(70.0, C::moyenne($modules));
+        // Par défaut, moyenne simple : (80 + 50) ÷ 2 = 65.
+        $this->assertSame(65.0, C::moyenne($modules));
+        // Pondérée si l'école le choisit : (80×3 + 50×1,5) ÷ 4,5 = 70.
+        $this->assertSame(70.0, C::moyenne($modules, true));
         $this->assertNull(C::moyenne([['note' => null, 'coefficient' => 3.0, 'evalue' => false]]));
     }
 
@@ -76,7 +95,19 @@ class CalculModulaireTest extends TestCase
         $this->assertSame(3.0, Rubriques::coefficient('particuliere'));
         $this->assertSame(1.5, Rubriques::coefficient('generale'));
         $this->assertSame(1.5, Rubriques::coefficient('transversale'));
+        $this->assertSame(1.5, Rubriques::coefficient('disciplinaire'));
         $this->assertSame(3.0, Rubriques::coefficient(null));
+    }
+
+    public function test_coefficients_reglables_par_ecole(): void
+    {
+        $r = new R(R::MEILLEURE, R::PONDEREE, ['particuliere' => 2, 'disciplinaire' => 1]);
+        $this->assertSame(2.0, $r->coefficient('particuliere'));
+        $this->assertSame(1.5, $r->coefficient('generale'));
+        $this->assertSame(1.5, $r->coefficient('transversale'));
+        $this->assertSame(1.0, $r->coefficient('disciplinaire'));
+        $this->assertFalse($r->parDefaut());
+        $this->assertTrue((new R())->parDefaut());
     }
 
     public function test_mentions_des_captures(): void
@@ -100,5 +131,15 @@ class CalculModulaireTest extends TestCase
         $this->assertSame('Mal', Mentions::pour(10.0));
         $this->assertSame('Nul', Mentions::pour(0.0));
         $this->assertNull(Mentions::pour(null));
+    }
+
+    public function test_frais_de_correction_par_copie_ponderee(): void
+    {
+        $f = \App\Support\Modulaire\FraisCorrection::class;
+        // 10 copies d'un module particulier (×3) à 475 F le point d'indice ; 10 copies disciplinaires (×1,5).
+        $this->assertSame(14250, $f::montant($f::INDICE, 475, 10, 3.0));
+        $this->assertSame(7125, $f::montant($f::INDICE, 475, 10, 1.5));
+        // Par copie simple : le coefficient ne compte pas.
+        $this->assertSame(4750, $f::montant($f::COPIE, 475, 10, 3.0));
     }
 }

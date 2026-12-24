@@ -11,6 +11,15 @@
                 <a href="{{ route('modulaire.frais') }}" class="btn btn-sm btn-light"><i class="bi bi-cash-coin me-1"></i>Frais de correction</a>
             @endif
             <a href="{{ route('modulaire.anciens') }}" class="btn btn-sm btn-light"><i class="bi bi-briefcase me-1"></i>Anciens apprenants</a>
+            @if(\App\Support\Modulaire\Acces::peutVoir())
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-file-earmark-excel me-1"></i>Tableaux du rapport</button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" href="{{ route('modulaire.rapport', 'rentree') }}">Rapport de rentrée</a></li>
+                        <li><a class="dropdown-item" href="{{ route('modulaire.rapport', 'fin') }}">Rapport de fin d'année</a></li>
+                    </ul>
+                </div>
+            @endif
             @if(\App\Support\Modulaire\Acces::peutParametrer())
                 <a href="{{ route('configuration.modulaire') }}#cohortes" class="btn btn-sm btn-light"><i class="bi bi-gear me-1"></i>Cycles, filières, modules et classes</a>
             @endif

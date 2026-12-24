@@ -155,6 +155,39 @@
                                 </div>
                             </div>
                             @endif
+
+                            @php $carriere = \App\Support\Modulaire\CarriereEnseignant::lire($enseignant->id_enseignant); @endphp
+                            @if($carriere)
+                                @php
+                                    $volumeNormal = \App\Support\Modulaire\CarriereEnseignant::volumeNormal($carriere, $enseignant);
+                                    $lignesCarriere = array_filter([
+                                        'Statut' => \App\Support\Modulaire\CarriereEnseignant::STATUTS[$carriere->statut_agent] ?? null,
+                                        'Grade' => $carriere->grade,
+                                        'Volume horaire normal' => $volumeNormal === null ? null : rtrim(rtrim(number_format($volumeNormal, 1, ',', ''), '0'), ',').' h/semaine',
+                                        'Corps' => $carriere->corps,
+                                        'Catégorie / classe / échelon' => trim(implode(' / ', array_filter([$carriere->categorie, $carriere->classe, $carriere->echelon], fn ($v) => $v !== null && $v !== ''))) ?: null,
+                                        'Niveau d\'étude' => $carriere->niveau_etude,
+                                        'Filière d\'origine' => $carriere->filiere,
+                                        'Année de recrutement' => $carriere->annee_recrutement,
+                                        'Prise de service' => $carriere->date_prise_service ? \Illuminate\Support\Carbon::parse($carriere->date_prise_service)->format('d/m/Y') : null,
+                                        'Décision de recrutement' => $carriere->decision_recrutement,
+                                        'Décision du grade' => $carriere->decision_grade,
+                                        'Dernier avancement' => $carriere->decision_avancement,
+                                        'Pays de naissance' => $carriere->pays_naissance,
+                                    ], fn ($v) => $v !== null && $v !== '');
+                                @endphp
+                                @if($lignesCarriere)
+                                    <h5 class="fw-bold mb-4 mt-5">Carrière</h5>
+                                    <div class="row g-4">
+                                        @foreach($lignesCarriere as $libelle => $valeur)
+                                            <div class="col-md-6">
+                                                <label class="text-muted small text-uppercase fw-bold d-block mb-1">{{ $libelle }}</label>
+                                                <p class="fw-bold text-dark mb-0">{{ $valeur }}</p>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            @endif
                         </div>
                         <div class="tab-pane fade" id="experience">
                             @php $experiences = \App\Http\Controllers\EnseignantExperienceController::experiences($enseignant->id_enseignant); @endphp
@@ -162,6 +195,7 @@
                                 <h5 class="fw-bold mb-0">Expérience professionnelle</h5>
                                 <div class="d-flex gap-2">
                                     <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ route('enseignants.fiche-actualisation', $enseignant->id_enseignant) }}"><i class="bi bi-file-earmark-pdf me-1"></i>Fiche d'actualisation</a>
+                                    <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ route('pedagogie.timetable.individuel', ['id' => $enseignant->id_enseignant, 'affichage' => 1]) }}"><i class="bi bi-calendar-week me-1"></i>Emploi du temps individuel</a>
                                     @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('enseignants_modification'))
                                         <form method="POST" action="{{ route('enseignants.actualiser', $enseignant->id_enseignant) }}">@csrf
                                             <button class="btn btn-sm btn-outline-success" title="La fiche signée a été reçue"><i class="bi bi-check2-circle me-1"></i>Fiche reçue</button></form>

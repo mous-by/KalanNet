@@ -13,7 +13,7 @@
         <div class="card-header theme-header d-flex align-items-center justify-content-between flex-wrap gap-2">
             <h5 class="mb-0 fw-bold"><i class="bi bi-pencil-square me-2"></i>Module {{ $module->numero }} – {{ $module->intitule }}</h5>
             <div class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="small">Seuil <strong>{{ $fmt($module->seuil) }}</strong>/100 · coef. {{ str_replace('.', ',', (string) $module->coefficient()) }}</span>
+                <span class="small">Seuil <strong>{{ $fmt($module->seuil) }}</strong>/100 · {{ \App\Support\Modulaire\Rubriques::LIBELLES[$module->rubrique] ?? $module->rubrique }}</span>
                 <a class="btn btn-sm btn-light" target="_blank" href="{{ route('modulaire.documents.module', [$classe->id_classe, $module->id_module]) }}"><i class="bi bi-printer me-1"></i>Résultat du module</a>
                 <a class="btn btn-sm btn-light" href="{{ route('modulaire.documents.module', [$classe->id_classe, $module->id_module]) }}?format=xlsx"><i class="bi bi-file-earmark-excel text-success"></i></a>
             </div>

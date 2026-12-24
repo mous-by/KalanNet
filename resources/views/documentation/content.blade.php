@@ -531,7 +531,7 @@
     <ol>
         <li><strong>Cycles</strong> (par exemple BT, CAP) avec leur durée et leur durée maximale.</li>
         <li><strong>Filières</strong> rattachées à un cycle, et leurs <strong>modules</strong> : numéro, intitulé,
-        rubrique (compétences particulières ×3, générales et transversales ×1,5), année de formation et seuil de
+        catégorie (compétence particulière, générale ou transversale, ou disciplinaire pour l’enseignement général), année de formation et seuil de
         validation (60 par défaut). Les modules se saisissent un par un, s'importent d'un fichier Excel ou se
         chargent d'un référentiel prêt à l'emploi.</li>
         <li><strong>Cohortes</strong> : une classe modulaire par filière et par promotion (et par groupe si besoin).
@@ -553,7 +553,8 @@
         <li>Quand la saisie est finie, cliquez sur <strong>Arrêter la session</strong> : les apprenants sans note
         sont notés absents, les frais de correction sont comptés et les parents sont avisés.</li>
         <li>Les apprenants sous le seuil repassent le module : <strong>Ouvrir la session 2 (rattrapage)</strong>, puis 3, etc., ouvre un rattrapage
-        pour eux seuls, autant de fois que nécessaire. La note retenue est celle de la dernière session.</li>
+        pour eux seuls, autant de fois que nécessaire. Par défaut, la note retenue est la meilleure entre la 1re session et
+        la dernière (réglable : dernière session).</li>
         <li>Après l'arrêt, une note ne se modifie qu'avec la permission prévue et un <strong>motif</strong> :
         chaque changement est tracé.</li>
     </ul>
@@ -561,8 +562,14 @@
     <h5 class="fw-bold mt-4">4. Documents</h5>
     <p>Depuis la cohorte : liste des apprenants, résultat d'un module, relevés de notes et de compétences (un par
     apprenant ou toute la cohorte), tableau des résultats des modules (PDF ou Excel) et liste des apprenants sans
-    et avec dette. Les relevés portent un code QR qui permet de vérifier leur authenticité. La moyenne est
-    pondérée par les coefficients ; la mention vient du relevé de compétences (sans l'enseignement général).</p>
+    et avec dette. Les relevés portent un code QR qui permet de vérifier leur authenticité. Par défaut, la
+    moyenne est la moyenne simple des modules évalués ; la mention vient du relevé de compétences. Les modules
+    <strong>disciplinaires</strong> (enseignement général : maths, français, EPS…) figurent sur le relevé de notes mais ne
+    comptent ni dans le relevé de compétences, ni dans la moyenne, ni dans les dettes et la condition du diplôme.</p>
+    <div class="doc-note">Chaque établissement, public ou privé, règle ses calculs dans Configuration → Formation
+    modulaire → <strong>Calcul et frais</strong> : note retenue (meilleure ou dernière session), moyenne (simple ou
+    pondérée), coefficients des trois catégories (particulière 3, générale 1,5, disciplinaire 1,5 par défaut) et mode des
+    frais de correction (par copie, par copie pondérée par la catégorie, forfait par module ou aucun).</div>
     <div class="doc-note">Le <strong>BT passe par le CAP</strong> en fin de 2e année : dans une cohorte de BT, le bloc
     <strong>« Palier CAP – modules des années 1 à 2 »</strong> donne les mêmes documents (relevés, résultats, listes sans
     et avec dette) limités aux modules des deux premières années. Le CAP reste aussi un cycle à part entière pour les
@@ -614,8 +621,40 @@
     <h5 class="fw-bold mt-4">9. Fiche élève et fiche enseignant</h5>
     <p>La fiche d'un apprenant en formation modulaire a une partie <strong>« Formation modulaire (ETP) »</strong> : lieu et
     numéro de place au DEF, réorientation ou transfert et établissement d'origine, CAP d'origine, exclusion (motif,
-    année). La fiche d'un enseignant a un onglet <strong>Expérience</strong> (employeurs et postes) et une
-    <strong>fiche d'actualisation</strong> à imprimer, faire vérifier et signer ; « Fiche reçue » note la date.</p>
+    année), prénom du père et nom de la mère. La fiche d'un enseignant a un onglet <strong>Expérience</strong> (employeurs
+    et postes) et une <strong>fiche d'actualisation</strong> à imprimer, faire vérifier et signer ; « Fiche reçue » note la date.</p>
+    <p>Le formulaire d'un enseignant a aussi une partie <strong>Carrière</strong> : statut, grade, corps, catégorie,
+    classe, échelon, niveau d'étude, recrutement, prise de service et numéros de décision. Pour saisir moins :</p>
+    <ul>
+        <li>le grade donne le <strong>volume horaire normal</strong> (agrégé 12 h, principal 16 h, titulaire 18 h, maître
+        principal 20 h, maître titulaire 23 h, maître auxiliaire 24 h ; à saisir pour un stagiaire), modifiable fiche par fiche ;</li>
+        <li>le statut est proposé d'après le type de contrat ;</li>
+        <li>l'ancienneté se calcule à partir de l'année de recrutement ;</li>
+        <li>corps, spécialité, diplôme et filière proposent les valeurs déjà saisies dans l'école.</li>
+    </ul>
+    <div class="doc-note"><strong>Imports en groupe.</strong> Le modèle Excel d'import des enseignants a des colonnes
+    Carrière (O à W), avec des listes déroulantes. Le modèle d'inscription en groupe des élèves a des colonnes ETP (K à Q) :
+    n° de place et lieu du DEF, établissement et CAP d'origine, réorientation, père, mère. Ces colonnes ne sont lues que
+    pour une cohorte modulaire.</div>
+
+    <h5 class="fw-bold mt-4">10. Emplois du temps, heures supplémentaires, maquette et rapport</h5>
+    <ul>
+        <li><strong>Emploi du temps de la cohorte</strong> : il montre la promotion, et la période (du… au…) choisie dans la fenêtre d'impression.</li>
+        <li><strong>Emploi du temps individuel</strong> : Pédagogie → Emploi du temps, ou depuis la fiche de l'enseignant (onglet
+        Expérience). Il contient tous ses cours, toutes classes confondues, et son <strong>nombre d'heures</strong> par semaine.</li>
+        <li><strong>Enseignants → Heures supplémentaires</strong> : volume exécuté (emploi du temps) moins le volume normal ;
+        un vacataire n'a pas de volume normal, toutes ses heures comptent. Elle donne la liste PDF de la période, et en option
+        les emplois du temps individuels des enseignants concernés.</li>
+        <li><strong>Maquette pour les attestations</strong> (onglet Documents de la cohorte) : fichier Excel (17 colonnes)
+        des apprenants qui ont validé tous leurs modules de compétence. Comme les attestations arrivent tard, la direction peut
+        y ajouter des apprenants qui ont encore des modules à valider : rien ne les distingue dans le fichier, mais le
+        <strong>suivi des attestations</strong> garde leur attestation à l'établissement jusqu'à ce qu'ils aient tout validé.
+        « Attestations reçues » note l'arrivée ; « Remettre » note la remise, refusée tant qu'un module reste à valider.</li>
+        <li><strong>Tableaux du rapport</strong> (rentrée ou fin d'année, page des classes de la formation modulaire) :
+        fichier Excel calculé à partir des cohortes et des fiches. Il contient les effectifs par filière et par niveau
+        (Tertiaire ou Industrie, selon le secteur de la filière), les professeurs par statut et par discipline, la
+        décision de maintien et les annexes. Les salles, les besoins et les départs restent à compléter.</li>
+    </ul>
     <div class="doc-note">École mixte : une cohorte modulaire n'apparaît ni dans Notes &amp; Évaluations ni dans Générer
     Bulletins ; ses relevés remplacent le bulletin.</div>
     @endif

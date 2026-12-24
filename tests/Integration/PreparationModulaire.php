@@ -44,7 +44,7 @@ trait PreparationModulaire
             'rubrique' => $rubrique, 'enseignement_general' => $general, 'annee_formation' => $annee, 'seuil' => 60, 'actif' => true,
         ]);
         $this->m1 = $module(1, 'particuliere');
-        $this->m2 = $module(2, 'generale', true);
+        $this->m2 = $module(2, 'disciplinaire');
         $this->m3 = $module(3, 'particuliere', false, 2);
 
         $this->classe = Classe::withoutGlobalScopes()->create([

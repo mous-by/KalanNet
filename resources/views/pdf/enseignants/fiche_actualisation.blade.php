@@ -29,6 +29,17 @@
         <tr><td class="l">Contrat</td><td>{{ $enseignant->type_contrat_enseignant }}</td></tr>
         <tr><td class="l">Service employeur</td><td>{{ $enseignant->service_employeur }}</td></tr>
         <tr><td class="l">Ancienneté</td><td>{{ $enseignant->anciennete_annees }} an(s)</td></tr>
+        @if($carriere = \App\Support\Modulaire\CarriereEnseignant::lire($enseignant->id_enseignant))
+            <tr><th colspan="2">Carrière</th></tr>
+            <tr><td class="l">Statut</td><td>{{ \App\Support\Modulaire\CarriereEnseignant::STATUTS[$carriere->statut_agent] ?? '' }}</td></tr>
+            <tr><td class="l">Grade</td><td>{{ $carriere->grade }}</td></tr>
+            <tr><td class="l">Corps</td><td>{{ $carriere->corps }}</td></tr>
+            <tr><td class="l">Catégorie · classe · échelon</td><td>{{ $carriere->categorie }} · {{ $carriere->classe }} · {{ $carriere->echelon }}</td></tr>
+            <tr><td class="l">Niveau d'étude · filière</td><td>{{ $carriere->niveau_etude }}@if($carriere->filiere) · {{ $carriere->filiere }}@endif</td></tr>
+            <tr><td class="l">Recrutement · prise de service</td><td>{{ $carriere->annee_recrutement }}@if($carriere->date_prise_service) · {{ \Illuminate\Support\Carbon::parse($carriere->date_prise_service)->format('d/m/Y') }}@endif</td></tr>
+            <tr><td class="l">N° décisions (recrutement · grade · avancement)</td><td>{{ $carriere->decision_recrutement }} · {{ $carriere->decision_grade }} · {{ $carriere->decision_avancement }}</td></tr>
+            <tr><td class="l">Pays de naissance</td><td>{{ $carriere->pays_naissance }}</td></tr>
+        @endif
     </table>
     <table>
         <tr><th>Expérience professionnelle : employeur</th><th>Poste</th><th style="width:20%">Période</th></tr>
