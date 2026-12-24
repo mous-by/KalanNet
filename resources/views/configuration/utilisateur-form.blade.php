@@ -81,7 +81,7 @@
                                     <input type="search" class="form-control form-control-sm mb-2 js-recherche-personne" data-type="enseignant" data-cible="id_enseignant"
                                            placeholder="Rechercher : 2 lettres du nom ou début du téléphone" autocomplete="off">
                                 @endunless
-                                <select name="id_enseignant" id="id_enseignant" class="form-select" @disabled($isEdit)>
+                                <select name="id_enseignant" id="id_enseignant" class="form-select" @disabled($isEdit) @unless($isEdit) data-sans-recherche @endunless>
                                     <option value="">{{ __('configuration.uf_choisir_enseignant') }}</option>
                                     @foreach($enseignants as $enseignant)
                                         <option value="{{ $enseignant->id_enseignant }}" data-email="{{ $enseignant->email_enseignant }}" data-contact="{{ $enseignant->telephone_enseignant }}" @selected(old('id_enseignant', $utilisateur->id_enseignant ?? null) == $enseignant->id_enseignant)>
@@ -97,7 +97,7 @@
                                     <input type="search" class="form-control form-control-sm mb-2 js-recherche-personne" data-type="parent" data-cible="id_parent"
                                            placeholder="Rechercher : 2 lettres du nom ou début du téléphone" autocomplete="off">
                                 @endunless
-                                <select name="id_parent" id="id_parent" class="form-select" @disabled($isEdit)>
+                                <select name="id_parent" id="id_parent" class="form-select" @disabled($isEdit) @unless($isEdit) data-sans-recherche @endunless>
                                     <option value="">{{ __('configuration.uf_choisir_parent') }}</option>
                                     @foreach($parents as $parent)
                                         <option value="{{ $parent->id_parent }}" data-email="{{ $parent->email_parent }}" data-contact="{{ $parent->telephone_parent }}" @selected(old('id_parent', $utilisateur->id_parent ?? null) == $parent->id_parent)>
@@ -262,9 +262,45 @@
             // Recherche à la frappe : la liste ne contient que les 20 fiches trouvées.
             // Adresse relative : la recherche part toujours vers le site affiché (localhost ou 127.0.0.1), avec la session.
             const urlRecherche = @json(route('configuration.utilisateurs.recherche-personnes', [], false));
+            const remplirContact = function (email, contact) {
+                document.getElementById('email_utilisateurs').value = email || '';
+                document.getElementById('contact_utilisateur').value = contact || '';
+            };
+            const libelle = function (p) { return p.nom + (p.ecole ? ' — ' + p.ecole : '') + (p.contact ? ' (' + p.contact + ')' : ''); };
             document.querySelectorAll('.js-recherche-personne').forEach(function (champ) {
                 const select = document.getElementById(champ.dataset.cible);
                 const premiere = select.options[0].cloneNode(true);
+                // Liste avec recherche (Select2) : on tape directement dans la liste, la recherche se fait sur le serveur.
+                if (window.jQuery && jQuery.fn.select2) {
+                    champ.classList.add('d-none');
+                    jQuery(select).select2({
+                        theme: 'bootstrap4', width: '100%', placeholder: premiere.textContent.trim(), allowClear: true,
+                        minimumInputLength: 2, dropdownParent: jQuery(document.body),
+                        language: {
+                            inputTooShort: function () { return 'Tapez au moins 2 lettres du nom, ou le début du téléphone'; },
+                            noResults: function () { return 'Aucune fiche trouvée'; },
+                            searching: function () { return 'Recherche…'; },
+                            errorLoading: function () { return 'Recherche impossible : rechargez la page (session expirée ?)'; }
+                        },
+                        ajax: {
+                            url: urlRecherche, dataType: 'json', delay: 300,
+                            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                            data: function (params) {
+                                const d = { type: champ.dataset.type, q: (params.term || '').trim() };
+                                if (schoolSelect && schoolSelect.value) d.idEcole = schoolSelect.value;
+                                return d;
+                            },
+                            processResults: function (liste) {
+                                return { results: liste.map(function (p) { return { id: p.id, text: libelle(p), email: p.email, contact: p.contact }; }) };
+                            }
+                        }
+                    }).on('select2:select', function (e) {
+                        remplirContact(e.params.data.email, e.params.data.contact);
+                    }).on('select2:clear', function () {
+                        remplirContact('', '');
+                    });
+                    return;
+                }
                 let minuteur = null;
                 let derniere = 0;
                 champ.addEventListener('input', function () {
@@ -285,7 +321,7 @@
                                 select.replaceChildren(premiere.cloneNode(true));
                                 select.options[0].textContent = liste.length ? (liste.length + ' fiche(s) trouvée(s) : choisissez') : 'Aucune fiche trouvée';
                                 liste.forEach(function (p) {
-                                    const o = new Option(p.nom + (p.ecole ? ' — ' + p.ecole : '') + (p.contact ? ' (' + p.contact + ')' : ''), p.id);
+                                    const o = new Option(libelle(p), p.id);
                                     o.dataset.email = p.email || '';
                                     o.dataset.contact = p.contact || '';
                                     select.add(o);
