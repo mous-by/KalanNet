@@ -52,6 +52,8 @@ class TimetableController extends Controller
             ->when($user->droit !== 'SupAdmin', fn ($query) => $query->where('idEcole', $idEcole))
             ->orderBy('nom_classe')
             ->get();
+        // Cohortes modulaires de l'année de la grille seulement (pas les promotions sorties).
+        $classes = \App\Support\ClassesAnnee::pourListe($classes, $id_classe, $id_annee);
         $annees = AnneeScolaire::orderByDesc('date_debut')->get();
         // Seulement les matières des classes de l'école (catalogue franco-arabe,
         // classique ou École de Santé selon l'école).

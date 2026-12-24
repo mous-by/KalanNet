@@ -48,6 +48,7 @@ class InscriptionController extends Controller
         $reinscriptionFilters = $activeTab === 'reinscription' ? $this->defaultReinscriptionFilters($annees) : [];
         $reinscriptionPreview = null;
         $examenFinalGrade = ExamenNational::final(session('idEcole'))['grade'] ?? null;
+        $classes = \App\Support\ClassesAnnee::pourListe($classes, null, AnneeScolaire::enCours((int) session('idEcole')));
 
         return view('pedagogie.inscriptions.index', compact('classes', 'annees', 'parents', 'planifications', 'planificationRequired', 'planificationLabel', 'matieresLv2', 'eleves', 'activeTab', 'reinscriptionFilters', 'reinscriptionPreview', 'examenFinalGrade'));
     }

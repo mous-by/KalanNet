@@ -82,6 +82,43 @@ class ClassesAnnee
         })->values();
     }
 
+    /**
+     * Classes proposées dans une liste déroulante : celles de l'année affichée (barre du haut). Seules les cohortes
+     * modulaires hors de l'année (promotion sortie ou pas encore entrée) sont retirées ; les classes classiques et
+     * celles déjà choisies ($garder) restent toujours. Accepte des modèles ou de simples lignes de requête.
+     *
+     * $annee : l'année choisie dans le filtre de la page (modèle ou id) ; vide = année affichée.
+     *
+     * @param  Collection<int, object>  $classes
+     */
+    public static function pourListe(Collection $classes, mixed $garder = null, mixed $annee = null): Collection
+    {
+        $modulaires = $classes->filter(fn ($c) => ($c->mode_evaluation ?? null) === Classe::MODE_MODULAIRE);
+        if ($modulaires->isEmpty()) {
+            return $classes;
+        }
+        if (!$annee instanceof AnneeScolaire) {
+            $annee = is_scalar($annee) && (int) $annee > 0 ? AnneeScolaire::query()->find((int) $annee) : null;
+        }
+        $annee ??= AnneeAffichee::annee((int) ($modulaires->first()->idEcole ?? 0) ?: null);
+        if (!$annee) {
+            return $classes;
+        }
+        $debut = self::debut($annee);
+        $durees = DB::table('cycles_formation')->whereIn('id_cycle', $modulaires->pluck('id_cycle')->filter()->unique())->pluck('duree_annees', 'id_cycle');
+        $peuplees = DB::table('eleve')->whereIn('id_classe', $modulaires->pluck('id_classe'))->distinct()->pluck('id_classe')->flip();
+        $gardees = collect(is_iterable($garder) ? $garder : [$garder])->filter()->map(fn ($v) => (int) $v)->flip();
+
+        return $classes->filter(function ($c) use ($debut, $durees, $peuplees, $gardees) {
+            if (($c->mode_evaluation ?? null) !== Classe::MODE_MODULAIRE || isset($gardees[(int) $c->id_classe]) || empty($c->promotion) || !isset($peuplees[$c->id_classe])) {
+                return true;
+            }
+            $duree = max(1, (int) ($durees[$c->id_cycle] ?? 1));
+
+            return (int) $c->promotion <= $debut && (int) $c->promotion + $duree - 1 >= $debut;
+        })->values();
+    }
+
     /** Effectifs des classes classiques pour une année : élèves actifs (année en cours) ou inscrits cette année-là. */
     private static function effectifsClassiques(array $ids, AnneeScolaire $annee, bool $courante): Collection
     {

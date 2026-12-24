@@ -73,7 +73,7 @@ class EmargementController extends Controller
         return view('enseignants.emargements', [
             'emargements' => $emargements,
             'enseignants' => $this->enseignantsForUser($user, $idEcole)->orderBy('nom_prenom_enseignant')->get(),
-            'classes' => $this->classesForUser($user, $idEcole)->orderBy('nom_classe')->get(),
+            'classes' => \App\Support\ClassesAnnee::pourListe($this->classesForUser($user, $idEcole)->orderBy('nom_classe')->get(), $request->input('id_classe'), $anneeFiltre),
             'matieres' => $this->matieresForUser($user, $idEcole)->orderBy('nom_matiere')->get(),
             'trimestres' => Trimestre::orderBy('id_trimestre')->get(),
             'annees' => AnneeScolaire::orderByDesc('date_debut')->orderByDesc('id_anneeScolaire')->get(),

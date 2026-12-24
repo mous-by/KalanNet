@@ -123,7 +123,7 @@ class EleveController extends Controller
         }
 
         $idEcole = session('idEcole');
-        $classes = Classe::where('idEcole', $idEcole)->orderBy('nom_classe')->get();
+        $classes = \App\Support\ClassesAnnee::pourListe(Classe::where('idEcole', $idEcole)->orderBy('nom_classe')->get(), $request->input('id_classe'), $request->input('id_annee'));
         $annees = AnneeScolaire::orderByDesc('id_anneeScolaire')->get();
         $status = $request->get('status', 'actifs');
         $showList = $request->filled('id_classe') && $request->filled('id_annee');
@@ -174,7 +174,7 @@ class EleveController extends Controller
     {
         $this->authorizePermission('eleves_modification');
         $eleve = Eleve::where('id_ecole', session('idEcole'))->findOrFail($id);
-        $classes = Classe::where('idEcole', session('idEcole'))->orderBy('nom_classe')->get();
+        $classes = \App\Support\ClassesAnnee::pourListe(Classe::where('idEcole', session('idEcole'))->orderBy('nom_classe')->get(), $eleve->id_classe);
         $annees = AnneeScolaire::orderByDesc('id_anneeScolaire')->get();
         $matieresLv2 = \App\Models\Matiere::lv2()->with('ordres')->orderBy('nom_matiere')->get();
         $ecolePublique = (bool) \App\Models\Ecole::find(session('idEcole'))?->estPublique();
@@ -503,7 +503,7 @@ class EleveController extends Controller
     public function cartes(Request $request)
     {
         $idEcole = session('idEcole');
-        $classes = Classe::where('idEcole', $idEcole)->orderBy('nom_classe')->get();
+        $classes = \App\Support\ClassesAnnee::pourListe(Classe::where('idEcole', $idEcole)->orderBy('nom_classe')->get(), $request->input('id_classe'), $request->input('id_annee'));
         $annees = AnneeScolaire::orderByDesc('id_anneeScolaire')->get();
         $showList = $request->filled('id_classe') && $request->filled('id_annee');
         $eleves = collect();

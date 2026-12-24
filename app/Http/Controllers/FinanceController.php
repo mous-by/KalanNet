@@ -87,7 +87,7 @@ class FinanceController extends Controller
             ->orderBy('date_paiement', 'desc')
             ->paginate(20);
 
-        $classes = Classe::where('idEcole', $idEcole)->orderBy('nom_classe')->get();
+        $classes = \App\Support\ClassesAnnee::pourListe(Classe::where('idEcole', $idEcole)->orderBy('nom_classe')->get(), $filters['id_classe'] ?? null, $filters['id_annee'] ?? null);
         $annees = AnneeScolaire::orderByDesc('id_anneeScolaire')->get();
         $trimestres = Trimestre::withoutGlobalScopes()
             ->where(function ($query) use ($idEcole) {
@@ -179,7 +179,7 @@ class FinanceController extends Controller
         $idEcole = (int) session('idEcole');
         $this->ensurePermission('finances_planifications_apercu');
 
-        $classes = Classe::where('idEcole', $idEcole)->orderBy('nom_classe')->get();
+        $classes = \App\Support\ClassesAnnee::pourListe(Classe::where('idEcole', $idEcole)->orderBy('nom_classe')->get(), $request->input('id_classe'), $request->input('id_annee'));
         $annees = AnneeScolaire::orderByDesc('id_anneeScolaire')->get();
         $ecole = Ecole::find($idEcole);
         $isPublicSchool = $this->isPublicSchool($ecole);
@@ -211,7 +211,7 @@ class FinanceController extends Controller
         $idEcole = (int) session('idEcole');
         $this->ensureAnyPermission(['finances_planifications_creation', 'paiements_faire']);
 
-        $classes = Classe::where('idEcole', $idEcole)->orderBy('nom_classe')->get();
+        $classes = \App\Support\ClassesAnnee::pourListe(Classe::where('idEcole', $idEcole)->orderBy('nom_classe')->get(), request('id_classe'), request('id_annee'));
         $ecole = Ecole::find($idEcole);
         $isPublicSchool = $this->isPublicSchool($ecole);
         $annees = AnneeScolaire::query()
@@ -643,6 +643,7 @@ class FinanceController extends Controller
         $annees = AnneeScolaire::orderByDesc('date_debut')->orderByDesc('id_anneeScolaire')->get();
         $idClasse = (int) $request->query('id_classe');
         $idAnnee = (int) ($request->query('id_annee') ?: \App\Support\AnneeAffichee::id($idEcole));
+        $classes = \App\Support\ClassesAnnee::pourListe($classes, $idClasse, $idAnnee);
         $isPublicSchool = $this->isPublicSchool(Ecole::find($idEcole));
 
         $formules = collect();
@@ -1763,7 +1764,7 @@ class FinanceController extends Controller
         $paiements = $this->reportService->legacyHistoryQuery($idEcole, $filters)
             ->paginate(25);
 
-        $classes = Classe::where('idEcole', $idEcole)->orderBy('nom_classe')->get();
+        $classes = \App\Support\ClassesAnnee::pourListe(Classe::where('idEcole', $idEcole)->orderBy('nom_classe')->get(), $filters['classe_id'] ?? null, $filters['annee_scolaire_id'] ?? null);
         $annees = AnneeScolaire::orderByDesc('id_anneeScolaire')->get();
 
         return view('finances.paiements.historique', compact('paiements', 'classes', 'annees', 'filters'));

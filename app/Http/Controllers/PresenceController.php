@@ -50,7 +50,7 @@ class PresenceController extends Controller
         return view('enseignants.presences', [
             'presences' => $presences,
             'enseignants' => $this->enseignantsForUser($user, $idEcole)->orderBy('nom_prenom_enseignant')->get(),
-            'classes' => $this->classesForUser($user, $idEcole)->orderBy('nom_classe')->get(),
+            'classes' => \App\Support\ClassesAnnee::pourListe($this->classesForUser($user, $idEcole)->orderBy('nom_classe')->get(), $request->input('id_classe'), $anneeFiltre),
             'trimestres' => Trimestre::orderBy('id_trimestre')->get(),
             'annees' => AnneeScolaire::orderByDesc('date_debut')->orderByDesc('id_anneeScolaire')->get(),
             'anneeFiltre' => $anneeFiltre,

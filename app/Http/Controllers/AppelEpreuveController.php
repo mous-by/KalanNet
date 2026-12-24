@@ -167,6 +167,7 @@ class AppelEpreuveController extends Controller
             })
             ->orderBy('nom_classe')
             ->get();
+        $classes = \App\Support\ClassesAnnee::pourListe($classes, request('id_classe'));
 
         $matieres = Matiere::query()
             ->when($user->droit === 'enseignant', function ($query) use ($user) {

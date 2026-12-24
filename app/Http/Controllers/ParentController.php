@@ -24,9 +24,9 @@ class ParentController extends Controller
         $search = $request->get('search');
         $classeId = $request->get('id_classe');
 
-        $classes = Classe::where('idEcole', $idEcole)
+        $classes = \App\Support\ClassesAnnee::pourListe(Classe::where('idEcole', $idEcole)
             ->orderBy('nom_classe')
-            ->get();
+            ->get(), $classeId);
 
         $parents = ParentModel::with('eleves.classe')
             ->where('idEcole', $idEcole)
@@ -68,7 +68,7 @@ class ParentController extends Controller
     {
         $this->authorizePermission('parents_creation');
 
-        $classes = Classe::where('idEcole', session('idEcole'))->orderBy('nom_classe')->get();
+        $classes = \App\Support\ClassesAnnee::pourListe(Classe::where('idEcole', session('idEcole'))->orderBy('nom_classe')->get());
 
         return view('pedagogie.parents_form', [
             'parent'       => new ParentModel(),
@@ -108,7 +108,7 @@ class ParentController extends Controller
         $this->authorizePermission('parents_modification');
 
         $parent = ParentModel::with('eleves.classe')->where('idEcole', session('idEcole'))->findOrFail($id);
-        $classes = Classe::where('idEcole', session('idEcole'))->orderBy('nom_classe')->get();
+        $classes = \App\Support\ClassesAnnee::pourListe(Classe::where('idEcole', session('idEcole'))->orderBy('nom_classe')->get(), $parent->eleves->pluck('id_classe'));
 
         $selectedRows = old('id_eleve')
             ? $this->selectedRowsFromOldInput()
