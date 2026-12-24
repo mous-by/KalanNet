@@ -51,6 +51,10 @@ class ListerPresencesTool extends AbstractKalanbotTool
 
     public function authorize(User $user): bool
     {
+        if (\App\Support\ProfilEcole::exclut('presences', $user)) {
+            return false;
+        }
+
         return $user->droit === 'SupAdmin' || $user->droit === 'enseignant' || $user->userHasPermission('presence_apercu');
     }
 

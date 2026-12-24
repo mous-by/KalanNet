@@ -512,7 +512,7 @@
 
     <h5 class="fw-bold mt-4">Un KalanNet adapté à l'établissement</h5>
     <p>Une école <strong>entièrement modulaire</strong> (aucune classe classique) ne voit plus les écrans de
-    l'évaluation classique : Notes &amp; Évaluations, Générer Bulletins, Appel de Présence, Résultats nationaux,
+    l'évaluation classique : Notes &amp; Évaluations, Générer Bulletins, Appel de Présence, Cahier de présence (les heures passent par l’émargement), Résultats nationaux,
     Programmes officiels, Évaluations communes, Matières, et, dans la Configuration, Types de notes, Classes
     officielles et Statuts des contrôles. Ces pages sont aussi refusées si on tape leur adresse, sur le site comme
     dans l'application mobile. Une école qui garde des classes classiques garde tous ses menus.</p>
@@ -578,13 +578,15 @@
     <div class="doc-note">Le tarif est retenu le jour de l'arrêt : changer le tarif ne modifie pas les sessions
     déjà arrêtées. Une note ajoutée après l'arrêt compte une copie de plus, au tarif retenu.</div>
 
-    <h5 class="fw-bold mt-4">6. Émargement, cahier de présence et emploi du temps</h5>
+    <h5 class="fw-bold mt-4">6. Émargement et emploi du temps</h5>
     <ul>
         <li><strong>Émargement</strong> : pour une cohorte, la liste « Matière ou module » propose les modules dont
         l'enseignant est le formateur. Il n'y a ni leçon du programme officiel ni trimestre : notez le
         <strong>contenu de la séance</strong>.</li>
-        <li><strong>Cahier de présence</strong> : pour une cohorte, choisissez le <strong>module</strong> (à la place du
-        trimestre).</li>
+        <li><strong>Pas de cahier de présence</strong> : dans un établissement entièrement modulaire, les heures des
+        formateurs se déclarent uniquement par l'émargement. Le cahier de présence disparaît du menu, du tableau de bord,
+        de l'application et des salaires (source « Émargements » seule). Une école mixte le garde pour ses classes
+        classiques.</li>
         <li><strong>Emploi du temps</strong> : la grille d'une cohorte propose ses modules, avec leur formateur comme
         enseignant ; un enseignant n'y voit que ses modules. Le PDF affiche le nom des modules.</li>
     </ul>

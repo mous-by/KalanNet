@@ -75,6 +75,7 @@
     </div>
 </div>
 
+@unless(\App\Support\ProfilEcole::exclut('presences'))
 <div class="row g-4 mb-4">
     <div class="col-12">
         <div class="card theme-card shadow-sm">
@@ -121,6 +122,7 @@
         </div>
     </div>
 </div>
+@endunless
 
 <div class="row g-4">
     <div class="col-lg-8">

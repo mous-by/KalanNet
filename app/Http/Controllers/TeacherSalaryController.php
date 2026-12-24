@@ -763,6 +763,12 @@ class TeacherSalaryController extends Controller
             ->filter(fn ($label, $source) => $user->userHasAnyPermission($permissionBySource[$source]))
             ->all();
 
+        // École modulaire : pas de cahier de présence, les heures viennent des émargements.
+        if (\App\Support\ProfilEcole::exclut('presences', $user)) {
+            unset($available['presence']);
+            $available = $available ?: ['emargement' => $this->sources()['emargement']];
+        }
+
         if (!empty($available)) {
             return $available;
         }

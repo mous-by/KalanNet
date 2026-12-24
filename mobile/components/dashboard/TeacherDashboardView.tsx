@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useAuth } from '@/context/AuthContext';
 import { StyleSheet, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 
@@ -72,6 +73,9 @@ function formatDate(value: string | null): string {
 }
 
 export default function TeacherDashboardView({ data }: { data: TeacherDashboardData }) {
+  const { user } = useAuth();
+  // École modulaire : pas de cahier de présence (les heures passent par l'émargement).
+  const avecCahierPresence = !(user?.ecole?.fonctions_sans_objet ?? []).includes('presences');
   const links = [
     data.teacherPermissions.emargement && { label: 'Émargements', href: '/plus/emargements', icon: 'pencil-square' },
     data.teacherPermissions.presence && { label: 'Cahier de présence', href: '/plus/presences', icon: 'clipboard-check' },
@@ -102,26 +106,30 @@ export default function TeacherDashboardView({ data }: { data: TeacherDashboardD
         </View>
       </View>
 
-      <Text style={styles.sectionTitle}>Progression du cahier de présence</Text>
-      {data.teacherPresenceProgressRows.length === 0 ? (
-        <Text style={styles.muted}>Aucune progression de présence validée pour le moment.</Text>
-      ) : (
-        data.teacherPresenceProgressRows.map((row, index) => (
-          <View key={`${row.classe}-${row.titre}-${index}`} style={styles.progressRow}>
-            <View style={styles.progressHeader}>
-              <Text style={styles.progressClasse}>{row.classe}</Text>
-              <Text style={styles.progressHours}>{row.hours.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} h</Text>
-            </View>
-            <Text style={styles.progressTitre}>{row.titre}</Text>
-            <View style={styles.progressBarTrack}>
-              <View style={[styles.progressBarFill, { width: `${Math.min(100, Math.max(0, row.percent))}%` }]} />
-            </View>
-            <View style={styles.progressFooter}>
-              <Text style={styles.muted}>{formatDate(row.date)}</Text>
-              <Text style={styles.progressPercent}>{Math.round(row.percent)}%</Text>
-            </View>
-          </View>
-        ))
+      {avecCahierPresence && (
+        <>
+          <Text style={styles.sectionTitle}>Progression du cahier de présence</Text>
+          {data.teacherPresenceProgressRows.length === 0 ? (
+            <Text style={styles.muted}>Aucune progression de présence validée pour le moment.</Text>
+          ) : (
+            data.teacherPresenceProgressRows.map((row, index) => (
+              <View key={`${row.classe}-${row.titre}-${index}`} style={styles.progressRow}>
+                <View style={styles.progressHeader}>
+                  <Text style={styles.progressClasse}>{row.classe}</Text>
+                  <Text style={styles.progressHours}>{row.hours.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} h</Text>
+                </View>
+                <Text style={styles.progressTitre}>{row.titre}</Text>
+                <View style={styles.progressBarTrack}>
+                  <View style={[styles.progressBarFill, { width: `${Math.min(100, Math.max(0, row.percent))}%` }]} />
+                </View>
+                <View style={styles.progressFooter}>
+                  <Text style={styles.muted}>{formatDate(row.date)}</Text>
+                  <Text style={styles.progressPercent}>{Math.round(row.percent)}%</Text>
+                </View>
+              </View>
+            ))
+          )}
+        </>
       )}
 
       <Text style={styles.sectionTitle}>Mes affectations</Text>

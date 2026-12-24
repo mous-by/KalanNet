@@ -33,7 +33,7 @@ export interface AdminDashboardData {
 const QUICK_LINKS: { icon: keyof typeof MaterialCommunityIcons.glyphMap; color: string; label: string; href: string; fonction?: string }[] = [
   { icon: 'account-group', color: '#16a34a', label: 'Élèves', href: '/eleves' },
   { icon: 'clipboard-text', color: '#2563eb', label: 'Notes', href: '/plus/evaluations', fonction: 'evaluations' },
-  { icon: 'calendar-check', color: '#d97706', label: 'Présences', href: '/plus/presences' },
+  { icon: 'calendar-check', color: '#d97706', label: 'Présences', href: '/plus/presences', fonction: 'presences' },
   { icon: 'cash-multiple', color: '#7c3aed', label: 'Finances', href: '/plus/finances' },
 ];
 

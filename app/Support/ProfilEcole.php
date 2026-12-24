@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
  * l'application mobile et le verrou des routes (middleware « profil ») lisent les mêmes règles.
  *
  *  - École entièrement modulaire (ETP, aucune classe classique) : pas de notes par matière, de bulletins,
- *    d'appels d'épreuve, d'examens DEF/BAC, de programmes ni de référentiels de l'évaluation classique.
+ *    de cahier de présence (les heures se déclarent par l'émargement), d'appels d'épreuve, d'examens DEF/BAC, de programmes ni de référentiels de l'évaluation classique.
  *  - École de Santé (filière / année) : pas d'examen national DEF/BAC, pas d'évaluation commune d'académie,
  *    pas de programme ni de classe officiels de l'Éducation nationale.
  *  - École hors Mali : pas de programme ni de classe officiels (seul le référentiel malien est modélisé).
@@ -31,6 +31,7 @@ class ProfilEcole
     public const TYPES_NOTES = 'types_notes';
     public const CLASSES_OFFICIELLES = 'classes_officielles';
     public const STATUTS_CONTROLES = 'statuts_controles';
+    public const PRESENCES = 'presences';
 
     public const LIBELLES = [
         self::EVALUATIONS => 'Notes & Évaluations',
@@ -43,11 +44,13 @@ class ProfilEcole
         self::TYPES_NOTES => 'Types de notes',
         self::CLASSES_OFFICIELLES => 'Classes officielles',
         self::STATUTS_CONTROLES => 'Statuts des contrôles',
+        self::PRESENCES => 'Cahier de présence',
     ];
 
     private const MODULAIRE = [
         self::EVALUATIONS, self::BULLETINS, self::APPELS_EPREUVES, self::RESULTATS_NATIONAUX, self::PROGRAMMES,
         self::EVALUATIONS_COMMUNES, self::MATIERES, self::TYPES_NOTES, self::CLASSES_OFFICIELLES, self::STATUTS_CONTROLES,
+        self::PRESENCES,
     ];
 
     private const SANTE = [self::RESULTATS_NATIONAUX, self::EVALUATIONS_COMMUNES, self::PROGRAMMES, self::CLASSES_OFFICIELLES];

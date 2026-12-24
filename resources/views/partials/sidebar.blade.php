@@ -264,7 +264,7 @@
                 @if ($user->droit === 'SupAdmin' || $user->userHasPermission('emargement_faire'))
                     <li><a href="{{ route('enseignants.emargements') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.emargements') }}</a></li>
                 @endif
-                @if ($user->droit === 'SupAdmin' || $user->userHasPermission('presence_apercu'))
+                @if (($user->droit === 'SupAdmin' || $user->userHasPermission('presence_apercu')) && !$sansObjet('presences'))
                     <li><a href="{{ route('enseignants.presences') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.attendance_book') }}</a></li>
                 @endif
                 @if ($user->droit === 'SupAdmin' || $user->userHasAnyPermission(['emargement_paiement enseignant', 'presence_paiement enseignant', 'paiements_faire']))

@@ -208,6 +208,7 @@
 
 @endunless
 
+@unless(\App\Support\ProfilEcole::exclut('presences'))
 <div class="row g-4 mb-4">
     <div class="col-12">
         <div class="card border-0 shadow-sm rounded-4 bg-card">
@@ -256,6 +257,7 @@
         </div>
     </div>
 </div>
+@endunless
 
 <div class="row g-4">
     <!-- Indicateurs Pédagogiques & Effectifs -->

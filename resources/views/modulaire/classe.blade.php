@@ -207,6 +207,8 @@
                 {{-- Changement de groupe ou de promotion : les modules validés restent acquis --}}
                 @if($changer)
                     <div class="tab-pane fade" id="changement" role="tabpanel">
+                        <h6 class="fw-bold mb-1">Changer un apprenant de groupe ou de promotion</h6>
+                        <p class="small text-muted mb-3">Les modules déjà validés le suivent dans sa nouvelle cohorte (acquis antérieurs).</p>
                         <form method="POST" action="{{ route('modulaire.changer-cohorte', $classe->id_classe) }}" class="row g-2 align-items-end"
                               onsubmit="return confirm('Changer cet apprenant de cohorte ?');">
                             @csrf

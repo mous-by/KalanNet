@@ -36,9 +36,15 @@ class MenusModulairesTest extends IntegrationTestCase
         $this->assertTrue(Acces::ecoleToutModulaire());
 
         $page = $this->get('/modulaire/classes')->assertOk();
-        foreach (['pedagogie.bulletins.classes', 'evaluations.index', 'appels-epreuves.index', 'pedagogie.resultats-nationaux.index', 'programmes.index'] as $route) {
+        foreach (['pedagogie.bulletins.classes', 'evaluations.index', 'appels-epreuves.index', 'pedagogie.resultats-nationaux.index', 'programmes.index', 'enseignants.presences'] as $route) {
             $page->assertDontSee(route($route).'"', false);
         }
+        // Pas de cahier de présence : les heures passent par l'émargement, qui reste.
+        $page->assertSee(route('enseignants.emargements'), false);
+        $this->get('/enseignants/presences')->assertRedirect();
+        $this->getJson('/api/v1/presences')->assertForbidden();
+        $this->assertSame(['emargement'], array_keys((fn () => $this->availableSources(auth()->user(), null, 'pay'))->call(app(\App\Http\Controllers\TeacherSalaryController::class))));
+
         // Ce qui sert toujours reste.
         $page->assertSee(route('modulaire.index'), false)->assertSee(route('classes.index'), false)->assertSee(route('pedagogie.timetable'), false);
 

@@ -134,12 +134,12 @@ Route::middleware(['auth'])->group(function () {
     Route::put('/enseignants/emargements/{id}', [EmargementController::class, 'update'])->name('enseignants.emargements.update');
     Route::patch('/enseignants/emargements/{id}/validate', [EmargementController::class, 'validateEmargement'])->name('enseignants.emargements.validate');
     Route::delete('/enseignants/emargements/{id}', [EmargementController::class, 'destroy'])->name('enseignants.emargements.destroy');
-    Route::get('/enseignants/presences', [PresenceController::class, 'index'])->name('enseignants.presences');
-    Route::post('/enseignants/presences/filter', [PresenceController::class, 'index'])->name('enseignants.presences.filter');
-    Route::post('/enseignants/presences', [PresenceController::class, 'store'])->name('enseignants.presences.store');
-    Route::put('/enseignants/presences/{id}', [PresenceController::class, 'update'])->name('enseignants.presences.update');
-    Route::patch('/enseignants/presences/{id}/validate', [PresenceController::class, 'validatePresence'])->name('enseignants.presences.validate');
-    Route::delete('/enseignants/presences/{id}', [PresenceController::class, 'destroy'])->name('enseignants.presences.destroy');
+    Route::get('/enseignants/presences', [PresenceController::class, 'index'])->name('enseignants.presences')->middleware('profil:presences');
+    Route::post('/enseignants/presences/filter', [PresenceController::class, 'index'])->name('enseignants.presences.filter')->middleware('profil:presences');
+    Route::post('/enseignants/presences', [PresenceController::class, 'store'])->name('enseignants.presences.store')->middleware('profil:presences');
+    Route::put('/enseignants/presences/{id}', [PresenceController::class, 'update'])->name('enseignants.presences.update')->middleware('profil:presences');
+    Route::patch('/enseignants/presences/{id}/validate', [PresenceController::class, 'validatePresence'])->name('enseignants.presences.validate')->middleware('profil:presences');
+    Route::delete('/enseignants/presences/{id}', [PresenceController::class, 'destroy'])->name('enseignants.presences.destroy')->middleware('profil:presences');
     Route::get('/enseignants/salaires', [TeacherSalaryController::class, 'index'])->name('enseignants.salaires');
     Route::get('/enseignants/salaires/etat', [TeacherSalaryController::class, 'etat'])->name('enseignants.salaires.etat');
     Route::get('/enseignants/salaires/etat/pdf', [TeacherSalaryController::class, 'etatPdf'])->name('enseignants.salaires.etat.pdf');

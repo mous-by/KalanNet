@@ -144,11 +144,11 @@ Route::prefix('v1')->group(function () {
         Route::post('/emargements/{id}/validate', [EmargementController::class, 'validateEmargement']);
         Route::delete('/emargements/{id}', [EmargementController::class, 'destroy']);
 
-        Route::get('/presences', [PresenceController::class, 'index']);
-        Route::post('/presences', [PresenceController::class, 'store']);
-        Route::put('/presences/{id}', [PresenceController::class, 'update']);
-        Route::post('/presences/{id}/validate', [PresenceController::class, 'validatePresence']);
-        Route::delete('/presences/{id}', [PresenceController::class, 'destroy']);
+        Route::get('/presences', [PresenceController::class, 'index'])->middleware('profil:presences');
+        Route::post('/presences', [PresenceController::class, 'store'])->middleware('profil:presences');
+        Route::put('/presences/{id}', [PresenceController::class, 'update'])->middleware('profil:presences');
+        Route::post('/presences/{id}/validate', [PresenceController::class, 'validatePresence'])->middleware('profil:presences');
+        Route::delete('/presences/{id}', [PresenceController::class, 'destroy'])->middleware('profil:presences');
 
         Route::get('/bulletins/classes', [BulletinController::class, 'classes'])->middleware('profil:bulletins');
         Route::get('/bulletins/classes/{idClasse}', [BulletinController::class, 'index'])->middleware('profil:bulletins');

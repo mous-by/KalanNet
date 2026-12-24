@@ -109,7 +109,7 @@ export const MENU_SECTIONS: MenuSection[] = [
         roles: ['Admin', 'Gestionnaire'],
       },
       { labelKey: 'plus.emargements', icon: 'notebook-check', href: '/plus/emargements', permissions: ['emargement_faire'] },
-      { labelKey: 'plus.presences', icon: 'account-check', href: '/plus/presences', permissions: ['presence_apercu'] },
+      { labelKey: 'plus.presences', icon: 'account-check', href: '/plus/presences', permissions: ['presence_apercu'], fonction: 'presences' },
       {
         labelKey: 'plus.bulletins',
         icon: 'file-document',

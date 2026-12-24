@@ -155,7 +155,7 @@ class DashboardController extends Controller
         $avancementCohortes = $modulaireSeul ? \App\Support\Modulaire\TableauDeBord::avancement((int) $schoolId) : collect();
         $sansProgrammes = \App\Support\ProfilEcole::exclut('programmes', $user);
         $teacherProgressRows = $sansProgrammes ? collect() : $this->schoolTeacherProgress($schoolId, $idAnnee);
-        $presenceProgressRows = $this->schoolPresenceProgress($schoolId, $idAnnee);
+        $presenceProgressRows = \App\Support\ProfilEcole::exclut('presences', $user) ? collect() : $this->schoolPresenceProgress($schoolId, $idAnnee);
         $subscriptionOverview = $user->droit === 'SupAdmin' ? $this->subscriptionOverview() : collect();
 
         return compact(
@@ -260,11 +260,11 @@ class DashboardController extends Controller
             ->get()
             ->unique('id_evaluation')
             ->values();
-        $teacherPresenceProgressRows = $this->schoolPresenceProgress($schoolId, null, $teacherId);
+        $teacherPresenceProgressRows = \App\Support\ProfilEcole::exclut('presences', $user) ? collect() : $this->schoolPresenceProgress($schoolId, null, $teacherId);
 
         $teacherPermissions = [
             'emargement' => $user->userHasPermission('emargement_faire'),
-            'presence' => $user->droit === 'enseignant' || $user->userHasPermission('presence_apercu'),
+            'presence' => ($user->droit === 'enseignant' || $user->userHasPermission('presence_apercu')) && !\App\Support\ProfilEcole::exclut('presences', $user),
             'evaluations' => $user->userHasPermission('evaluation_apercu') && !\App\Support\ProfilEcole::exclut('evaluations', $user),
             'programmes' => $user->userHasAnyPermission(['programmes_apercu', 'programmes_pdf', 'voir_pdf_programme']) && !\App\Support\ProfilEcole::exclut('programmes', $user),
             'timetable' => $user->droit === 'enseignant' || $user->userHasPermission('enseignants_emploi') || $user->userHasPermission('classes_apercu'),
