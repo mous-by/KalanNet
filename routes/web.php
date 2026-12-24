@@ -223,6 +223,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/liste', 'liste')->name('liste');
         Route::get('/modules/{module}', 'resultatModule')->whereNumber('module')->name('module');
         Route::get('/releves/{type}', 'releves')->whereIn('type', ['notes', 'competences'])->name('releves');
+        Route::get('/releves/{type}/apprenants', 'apprenants')->whereIn('type', ['notes', 'competences'])->name('apprenants');
         Route::get('/releves/{type}/{eleve}', 'releve')->whereIn('type', ['notes', 'competences'])->whereNumber('eleve')->name('releve');
         Route::get('/resultats', 'resultats')->name('resultats');
         Route::get('/dettes/{sorte}', 'dettes')->whereIn('sorte', ['sans', 'avec'])->name('dettes');

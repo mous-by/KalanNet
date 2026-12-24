@@ -62,17 +62,49 @@ class DocumentsModulairesController extends Controller
             $this->fichier($doc, ($competences ? 'releve-competences-' : 'releve-notes-').Str::slug($apprenant->nom_eleve.' '.$apprenant->prenom_eleve)));
     }
 
-    /** Tous les relevés de la cohorte en un seul PDF, un par page. */
-    public function releves(int $id, string $type)
+    /**
+     * Tous les relevés de la cohorte : générateur (comme les bulletins), un PDF par apprenant, plusieurs à la fois,
+     * puis un seul PDF ou un ZIP. ?format=pdf : l'ancien PDF unique, construit d'un coup par le serveur.
+     */
+    public function releves(Request $request, int $id, string $type)
     {
         $doc = $this->documents($id);
         $competences = $type === 'competences';
         abort_if($doc->apprenants->isEmpty(), 404);
 
+        if ($request->query('format') !== 'pdf') {
+            $libelle = $competences ? 'relevés de compétences' : 'relevés de notes';
+
+            return view('bulletins.generator', [
+                'classe' => $doc->classe,
+                'titreGenerateur' => 'Génération des '.$libelle.($doc->palier ? ' – '.$doc->cycle->palier_code : ''),
+                'studentsUrl' => route('modulaire.documents.apprenants', [$doc->classe->id_classe, $type]).($doc->palier ? '?palier=1' : ''),
+                'nomLot' => $competences ? 'Releves_competences' : 'Releves_notes',
+                'mots' => ['bulletins' => 'relevés', 'bulletin' => 'relevé', 'Bulletins' => 'Relevés', 'élèves' => 'apprenants', 'élève' => 'apprenant', 'Aucun élève' => 'Aucun apprenant'],
+                'deuxParFeuille' => false,
+                'id_annee' => '', 'id_trimestre' => '', 'mois' => '', 'ids' => '[]', 'fin_annee' => false,
+            ]);
+        }
+
         return $this->pdf('releves', $doc, [
             'releves' => $doc->apprenants->map(fn ($a) => $doc->releve($a, $competences))->all(),
             'competences' => $competences,
         ], $this->fichier($doc, $competences ? 'releves-competences' : 'releves-notes'));
+    }
+
+    /** Apprenants de la cohorte pour le générateur de relevés : nom et adresse du relevé de chacun. */
+    public function apprenants(int $id, string $type)
+    {
+        $doc = $this->documents($id);
+        $suffixe = $doc->palier ? '?palier=1' : '';
+
+        return response()->json($doc->apprenants->values()->map(fn ($a) => [
+            'id' => (int) $a->id_eleve,
+            'nom' => mb_strtoupper((string) $a->nom_eleve),
+            'prenom' => (string) $a->prenom_eleve,
+            'matricule' => $a->matricule,
+            'url' => route('modulaire.documents.releve', [$doc->classe->id_classe, $type, $a->id_eleve]).$suffixe,
+        ]));
     }
 
     public function resultats(Request $request, int $id)

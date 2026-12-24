@@ -60,8 +60,13 @@ class PalierCapTest extends IntegrationTestCase
         $this->assertSame([$this->m1->id_module], $doc->modulesEvalues()->pluck('id_module')->all());
         $this->assertSame(75.0, $doc->resultats->moyenne($this->eleves['Awa']));
 
-        foreach (['/releves/notes', '/releves/competences', '/releves/notes/'.$this->eleves['Awa'], '/resultats', '/dettes/sans', '/dettes/avec'] as $chemin) {
-            $this->get($this->base().$chemin.'?palier=1')->assertOk()->assertHeader('content-type', 'application/pdf');
+        foreach (['/releves/notes?format=pdf&', '/releves/competences?format=pdf&', '/releves/notes/'.$this->eleves['Awa'].'?', '/resultats?', '/dettes/sans?', '/dettes/avec?'] as $chemin) {
+            $this->get($this->base().$chemin.'palier=1')->assertOk()->assertHeader('content-type', 'application/pdf');
+        }
+        // Générateur du palier : chaque relevé est demandé pour le palier.
+        $this->get($this->base().'/releves/notes?palier=1')->assertOk()->assertSee('Génération des relevés de notes – CAP');
+        foreach ($this->getJson($this->base().'/releves/notes/apprenants?palier=1')->assertOk()->json() as $ligne) {
+            $this->assertStringEndsWith('?palier=1', $ligne['url']);
         }
 
         // Vérification par QR code : le document du palier se vérifie sur les mêmes modules.

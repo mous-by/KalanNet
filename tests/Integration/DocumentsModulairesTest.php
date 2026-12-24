@@ -51,8 +51,18 @@ class DocumentsModulairesTest extends IntegrationTestCase
 
         $pdf($this->base().'/liste');
         $pdf($this->base().'/modules/'.$this->m1->id_module);
-        $pdf($this->base().'/releves/notes');
-        $pdf($this->base().'/releves/competences');
+        $pdf($this->base().'/releves/notes?format=pdf');
+        $pdf($this->base().'/releves/competences?format=pdf');
+        // Générateur (comme les bulletins) : page, liste des apprenants avec l'adresse de leur relevé, relevé de chacun.
+        $this->get($this->base().'/releves/competences')->assertOk()->assertSee('Génération des relevés de compétences')
+            ->assertSee('Releves_competences')->assertDontSee('Génération des bulletins');
+        $liste = $this->getJson($this->base().'/releves/notes/apprenants')->assertOk()->json();
+        $this->assertCount(count($this->eleves), $liste);
+        $this->assertContains((int) $this->eleves['Awa'], array_column($liste, 'id'));
+        foreach ($liste as $ligne) {
+            $this->assertStringContainsString('/releves/notes/'.$ligne['id'], $ligne['url']);
+            $pdf(parse_url($ligne['url'], PHP_URL_PATH));
+        }
         $pdf($this->base().'/releves/notes/'.$this->eleves['Awa']);
         $pdf($this->base().'/releves/competences/'.$this->eleves['Awa']);
         $pdf($this->base().'/resultats');

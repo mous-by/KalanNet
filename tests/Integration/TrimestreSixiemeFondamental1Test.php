@@ -209,6 +209,9 @@ class TrimestreSixiemeFondamental1Test extends IntegrationTestCase
             $r->assertOk();
             $this->assertStringStartsWith('%PDF', $r->getContent(), $modele);
         }
+        // Générateur des bulletins (commun avec les relevés modulaires) : textes et fichiers des bulletins.
+        $this->get("/pedagogie/classes/{$this->sixieme->id_classe}/bulletin-generator?id_annee={$this->annee}&id_trimestre={$t1}")->assertOk()
+            ->assertSee('Génération des bulletins')->assertSee('"Bulletins"', false)->assertSee('EN_PARALLELE', false);
         CalculBulletin::oublier();
         $r = $this->get("/pedagogie/classes/{$this->sixieme->id_classe}/bulletins/tableau?id_annee={$this->annee}&id_trimestre={$t1}");
         $r->assertOk();

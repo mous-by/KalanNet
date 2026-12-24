@@ -1,10 +1,20 @@
+@php
+    // Générateur commun (bulletins, relevés de la formation modulaire…) : textes adaptés par $mots, liste des
+    // élèves lue sur $studentsUrl (chacun avec l'adresse de son PDF), fichiers nommés « <classe>_<$nomLot> ».
+    $mots = $mots ?? [];
+    $gt = fn (string $cle, array $p = []) => strtr(__($cle, $p), $mots);
+    $titreGenerateur = $titreGenerateur ?? $gt('bulletins.gen_header_title');
+    $studentsUrl = $studentsUrl ?? route('pedagogie.bulletins.students', $classe->id_classe);
+    $nomLot = $nomLot ?? 'Bulletins';
+    $deuxParFeuille = $deuxParFeuille ?? (isset($modele) && \App\Support\ModelesBulletin::format($modele) === 'A5');
+@endphp
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ __('bulletins.gen_window_title') }}</title>
+    <title>{{ $gt('bulletins.gen_window_title') }}</title>
     <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
     <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
     <style>
@@ -422,7 +432,7 @@
     <header class="kn-header">
         <div class="kn-logo-mark">KN</div>
         <div class="kn-header-text">
-            <h1>{{ __('bulletins.gen_header_title') }}</h1>
+            <h1>{{ $titreGenerateur }}</h1>
             <p>{{ $classe->nom_classe }}</p>
         </div>
     </header>
@@ -447,12 +457,12 @@
             </svg>
         </div>
         <div class="kn-progress-info">
-            <div class="kn-progress-label" id="kn-label">{{ __('bulletins.gen_loading_students_label') }}</div>
+            <div class="kn-progress-label" id="kn-label">{{ $gt('bulletins.gen_loading_students_label') }}</div>
             <div class="kn-progress-track">
                 <div class="kn-progress-fill" id="kn-fill"></div>
             </div>
             <div class="kn-progress-stats">
-                <span id="kn-count">{{ __('bulletins.gen_count', ['done' => 0, 'total' => 0]) }}</span>
+                <span id="kn-count">{{ $gt('bulletins.gen_count', ['done' => 0, 'total' => 0]) }}</span>
                 <span id="kn-pct">0%</span>
             </div>
         </div>
@@ -464,13 +474,13 @@
         <!-- Colonne 1 : En attente -->
         <div class="kn-col kn-col-pending">
             <div class="kn-col-title">
-                {{ __('bulletins.gen_column_pending') }}
+                {{ $gt('bulletins.gen_column_pending') }}
                 <span class="kn-badge kn-badge-pending" id="kn-badge-pending">0</span>
             </div>
             <div class="kn-scroll" id="kn-pending-list">
                 <div class="kn-pending-item">
                     <div class="kn-status-dot spinning">⟳</div>
-                    <span class="kn-pname">{{ __('bulletins.gen_loading_generic') }}</span>
+                    <span class="kn-pname">{{ $gt('bulletins.gen_loading_generic') }}</span>
                 </div>
             </div>
         </div>
@@ -478,23 +488,23 @@
         <!-- Colonne 2 : Bulletins téléchargeables -->
         <div class="kn-col kn-col-done">
             <div class="kn-col-title">
-                {{ __('bulletins.gen_column_downloads') }}
+                {{ $gt('bulletins.gen_column_downloads') }}
                 <span class="kn-badge kn-badge-done" id="kn-badge-done">0</span>
             </div>
             <div class="kn-scroll" id="kn-done-list">
-                <div class="kn-empty" id="kn-done-empty">{!! __('bulletins.gen_done_empty') !!}</div>
+                <div class="kn-empty" id="kn-done-empty">{!! $gt('bulletins.gen_done_empty') !!}</div>
             </div>
         </div>
 
         <!-- Colonne 3 : Aperçu PDF -->
         <div class="kn-col kn-col-preview">
-            <div class="kn-col-title">{{ __('bulletins.gen_column_preview') }}</div>
+            <div class="kn-col-title">{{ $gt('bulletins.gen_column_preview') }}</div>
             <div class="kn-preview-wrap">
                 <div class="kn-preview-placeholder" id="kn-placeholder">
                     <span>📄</span>
-                    <p>{{ __('bulletins.gen_preview_hint') }}</p>
+                    <p>{{ $gt('bulletins.gen_preview_hint') }}</p>
                 </div>
-                <iframe id="kn-preview-iframe" title="{{ __('bulletins.gen_column_preview') }}"></iframe>
+                <iframe id="kn-preview-iframe" title="{{ $gt('bulletins.gen_column_preview') }}"></iframe>
             </div>
         </div>
 
@@ -502,20 +512,20 @@
 
     <!-- FOOTER -->
     <div class="kn-footer">
-        <div class="kn-footer-status" id="kn-status">{{ __('bulletins.gen_status_generating') }}</div>
+        <div class="kn-footer-status" id="kn-status">{{ $gt('bulletins.gen_status_generating') }}</div>
         <div class="kn-footer-actions">
-            @if(\App\Support\ModelesBulletin::format($modele) === 'A5')
+            @if($deuxParFeuille)
                 <button id="kn-btn-deux" class="kn-btn kn-btn-deux" disabled>
-                    {{ __('bulletins.gen_btn_deux_par_feuille') }}
+                    {{ $gt('bulletins.gen_btn_deux_par_feuille') }}
                 </button>
             @endif
             <button id="kn-btn-merge" class="kn-btn kn-btn-merge" disabled>
-                {{ __('bulletins.gen_btn_merge') }}
+                {{ $gt('bulletins.gen_btn_merge') }}
             </button>
             <button id="kn-btn-zip" class="kn-btn kn-btn-zip" disabled>
-                {{ __('bulletins.gen_btn_zip') }}
+                {{ $gt('bulletins.gen_btn_zip') }}
             </button>
-            <button onclick="window.close()" class="kn-btn kn-btn-close">{{ __('bulletins.gen_btn_close') }}</button>
+            <button onclick="window.close()" class="kn-btn kn-btn-close">{{ $gt('bulletins.gen_btn_close') }}</button>
         </div>
     </div>
 
@@ -523,7 +533,7 @@
     <div class="kn-overlay" id="kn-overlay">
         <div class="kn-overlay-box">
             <div class="kn-overlay-spinner"></div>
-            <h3 id="kn-overlay-title">{{ __('bulletins.gen_overlay_default_title') }}</h3>
+            <h3 id="kn-overlay-title">{{ $gt('bulletins.gen_overlay_default_title') }}</h3>
             <p id="kn-overlay-msg"></p>
             <div class="kn-overlay-progress">
                 <div class="kn-overlay-bar" id="kn-overlay-bar"></div>
@@ -533,35 +543,37 @@
 
 @php
     $genI18n = [
-        'downloadTitle' => __('bulletins.gen_download_title_attr'),
-        'previewTitle' => __('bulletins.gen_column_preview'),
-        'fusionTitle' => __('bulletins.gen_fusion_title'),
-        'fusionError' => __('bulletins.gen_fusion_error'),
-        'zipTitle' => __('bulletins.gen_zip_title'),
-        'zipError' => __('bulletins.gen_zip_error'),
-        'errorLoadingStudents' => __('bulletins.gen_error_loading_students'),
-        'errorLoadingStatus' => __('bulletins.gen_error_loading_status'),
-        'networkError' => __('bulletins.gen_network_error'),
-        'noStudentsFound' => __('bulletins.gen_no_students_found'),
-        'noBulletinsAvailable' => __('bulletins.gen_no_bulletins_available'),
-        'noStudent' => __('bulletins.gen_no_student'),
-        'preparing' => __('bulletins.gen_preparing'),
-        'generating' => __('bulletins.gen_generating'),
-        'finalizing' => __('bulletins.gen_finalizing'),
-        'successLabel' => __('bulletins.gen_success_label'),
-        'successStatus' => __('bulletins.gen_success_status'),
-        'partialLabel' => __('bulletins.gen_partial_label'),
-        'partialStatus' => __('bulletins.gen_partial_status'),
-        'allGenerated' => __('bulletins.gen_all_generated'),
-        'count' => __('bulletins.gen_count'),
-        'deuxParFeuilleTitle' => __('bulletins.gen_deux_par_feuille_title'),
+        'downloadTitle' => $gt('bulletins.gen_download_title_attr'),
+        'previewTitle' => $gt('bulletins.gen_column_preview'),
+        'fusionTitle' => $gt('bulletins.gen_fusion_title'),
+        'fusionError' => $gt('bulletins.gen_fusion_error'),
+        'zipTitle' => $gt('bulletins.gen_zip_title'),
+        'zipError' => $gt('bulletins.gen_zip_error'),
+        'errorLoadingStudents' => $gt('bulletins.gen_error_loading_students'),
+        'errorLoadingStatus' => $gt('bulletins.gen_error_loading_status'),
+        'networkError' => $gt('bulletins.gen_network_error'),
+        'noStudentsFound' => $gt('bulletins.gen_no_students_found'),
+        'noBulletinsAvailable' => $gt('bulletins.gen_no_bulletins_available'),
+        'noStudent' => $gt('bulletins.gen_no_student'),
+        'preparing' => $gt('bulletins.gen_preparing'),
+        'generating' => $gt('bulletins.gen_generating'),
+        'finalizing' => $gt('bulletins.gen_finalizing'),
+        'successLabel' => $gt('bulletins.gen_success_label'),
+        'successStatus' => $gt('bulletins.gen_success_status'),
+        'partialLabel' => $gt('bulletins.gen_partial_label'),
+        'partialStatus' => $gt('bulletins.gen_partial_status'),
+        'allGenerated' => $gt('bulletins.gen_all_generated'),
+        'count' => $gt('bulletins.gen_count'),
+        'deuxParFeuilleTitle' => $gt('bulletins.gen_deux_par_feuille_title'),
     ];
 @endphp
 <script>
 (function () {
     const I18N = @json($genI18n);
     const CLASS_NAME    = @json($classe->nom_classe);
-    const STUDENTS_URL  = @json(route('pedagogie.bulletins.students', $classe->id_classe));
+    const STUDENTS_URL  = @json($studentsUrl);
+    const NOM_LOT       = @json($nomLot);
+    const EN_PARALLELE  = 4; // documents générés en même temps
     const PARAMS = {
         id_annee:     @json($id_annee),
         id_trimestre: @json($id_trimestre),
@@ -594,7 +606,8 @@
     let doneCount  = 0;
     let total      = 0;
     let remaining  = 0;
-    const blobs    = [];   // {name, blob} pour le ZIP
+    const resultats = [];  // {name, blob} à la position de l'élève (ordre de la liste gardé pour la fusion)
+    const lesBlobs = () => resultats.filter(Boolean);
 
     // ── Progress ──────────────────────────────────────────────
     function setProgress(done, tot, labelText) {
@@ -737,8 +750,9 @@
     // ── Fusion PDF client-side (pdf-lib) ───────────────────────
     // ── 2 bulletins A5 par feuille A4 (paysage), avec trait de coupe ──
     async function deuxParFeuille() {
+        const blobs = lesBlobs();
         if (!blobs.length) return;
-        const fname = safeName(CLASS_NAME) + '_Bulletins_2_par_feuille.pdf';
+        const fname = safeName(CLASS_NAME) + '_' + NOM_LOT + '_2_par_feuille.pdf';
         showOverlay(I18N.deuxParFeuilleTitle, fname, 0);
         try {
             const { PDFDocument, rgb } = PDFLib;
@@ -776,8 +790,9 @@
     }
 
     async function mergePDF() {
+        const blobs = lesBlobs();
         if (!blobs.length) return;
-        const fname = safeName(CLASS_NAME) + '_Bulletins.pdf';
+        const fname = safeName(CLASS_NAME) + '_' + NOM_LOT + '.pdf';
         showOverlay(I18N.fusionTitle, fname, 0);
         try {
             const { PDFDocument } = PDFLib;
@@ -803,12 +818,13 @@
 
     // ── ZIP download ───────────────────────────────────────────
     async function downloadZip() {
+        const blobs = lesBlobs();
         if (!blobs.length) return;
-        const fname = safeName(CLASS_NAME) + '_Bulletins.zip';
+        const fname = safeName(CLASS_NAME) + '_' + NOM_LOT + '.zip';
         showOverlay(I18N.zipTitle, fname, 0);
         try {
             const zip    = new JSZip();
-            const folder = zip.folder(safeName(CLASS_NAME) + '_Bulletins');
+            const folder = zip.folder(safeName(CLASS_NAME) + '_' + NOM_LOT);
             blobs.forEach(({ name, blob }) => folder.file(name, blob));
             const zipBlob = await zip.generateAsync(
                 { type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } },
@@ -873,39 +889,35 @@
         elPendingList.innerHTML = '';
         students.forEach(s => elPendingList.appendChild(buildPendingRow(s)));
 
-        // Générer un par un
-        for (let i = 0; i < students.length; i++) {
+        // Générer plusieurs documents à la fois (EN_PARALLELE), l'ordre de la liste est gardé pour la fusion.
+        let suivant = 0;
+        const generer = async (i) => {
             const s = students[i];
             setPendingStatus(s.id, 'spinning');
             setProgress(doneCount, total, I18N.generating.replace(':name', s.prenom + ' ' + s.nom));
-
             try {
                 const blob    = await fetchBlob(s.url);
                 const blobUrl = URL.createObjectURL(blob);
-
-                // Stocker pour ZIP
-                blobs.push({ name: safeName(s.prenom + '_' + s.nom) + '.pdf', blob });
-
+                resultats[i] = { name: String(i + 1).padStart(3, '0') + '_' + safeName(s.prenom + '_' + s.nom) + '.pdf', blob };
                 setPendingStatus(s.id, 'done');
                 addDoneItem(s, blobUrl, false);
-
-                // Auto-aperçu du dernier bulletin généré
                 showPreview(blobUrl);
             } catch (err) {
                 setPendingStatus(s.id, 'error');
                 addDoneItem(s, null, true);
             }
-
-            setProgress(doneCount, total,
-                i + 1 < students.length
-                    ? I18N.generating.replace(':name', students[i + 1].prenom + ' ' + students[i + 1].nom)
-                    : I18N.finalizing
-            );
-        }
+            setProgress(doneCount, total, doneCount < total ? null : I18N.finalizing);
+        };
+        const ouvrier = async () => {
+            while (suivant < students.length) {
+                await generer(suivant++);
+            }
+        };
+        await Promise.all(Array.from({ length: Math.min(EN_PARALLELE, students.length) }, ouvrier));
 
         // Terminé
         setProgress(doneCount, total);
-        if (blobs.length > 0) {
+        if (lesBlobs().length > 0) {
             elBtnMerge.disabled = false;
             elBtnZip.disabled   = false;
             if (elBtnDeux) elBtnDeux.disabled = false;
