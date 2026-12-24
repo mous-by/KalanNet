@@ -206,8 +206,9 @@ class EvaluationController extends Controller
         $matiere = $firstLine?->matiere ?? new Matiere(['nom_matiere' => 'Non renseignée']);
         $classe = $firstLine?->classe ?? new Classe(['nom_classe' => 'Non renseignée']);
         $this->authorizeClasse($classe);
+        $maxNote = $this->maxNoteFor($firstLine?->noteType, $firstLine?->classe, $firstLine?->mois);
 
-        return view('evaluations.show', compact('evaluation', 'details', 'matiere', 'classe'));
+        return view('evaluations.show', compact('evaluation', 'details', 'matiere', 'classe', 'maxNote'));
     }
 
     public function downloadNotesPdf($id)
@@ -398,8 +399,14 @@ class EvaluationController extends Controller
         $this->authorizeEvaluationLines($details);
         $this->authorizeClasse($details->first()->classe);
         $noteClasse = $this->noteClasseInfo($evaluation, $details->first());
+        $premiere = $details->first();
+        $maxNote = $this->maxNoteFor($premiere->noteType, $premiere->classe, $premiere->mois);
+        // Trimestre de 6e (Fondamental I) : notes sur 10, coefficient appliqué au calcul (fenêtre d'aide à la saisie).
+        $aideSurDix = TrimestreFondamental1::trimestre($premiere->classe, $premiere->mois) && TrimestreFondamental1::concerne($premiere->classe)
+            ? ['matiere' => $premiere->matiere?->nom_matiere, 'coef' => TrimestreFondamental1::coefficients((int) $premiere->id_classe)[(int) $premiere->id_matiere] ?? 1.0]
+            : null;
 
-        return view('evaluations.edit', compact('evaluation', 'details', 'noteClasse'));
+        return view('evaluations.edit', compact('evaluation', 'details', 'noteClasse', 'maxNote', 'aideSurDix'));
     }
 
     public function editProgramme(int $id)

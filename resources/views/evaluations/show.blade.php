@@ -3,7 +3,7 @@
     @section('content')
     @php
         $first = $details->first();
-        $maxNote = (float) ($first?->noteType?->valeur ?? 20);
+        $maxNote = (float) ($maxNote ?? ($first?->noteType?->valeur ?? 20));
         $maxNote = $maxNote > 0 ? $maxNote : 20;
         $passMark = $maxNote / 2;
         $validationStatus = $first->validation_status ?? 'valide';

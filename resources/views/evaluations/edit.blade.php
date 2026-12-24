@@ -3,7 +3,7 @@
 @section('content')
     @php
         $first = $details->first();
-        $maxNote = (float) ($first->noteType->valeur ?? 20);
+        $maxNote = (float) ($maxNote ?? ($first->noteType->valeur ?? 20));
         $maxNote = $maxNote > 0 ? $maxNote : 20;
         $moisOptions = [1 => 'Janvier', 2 => 'Février', 3 => 'Mars', 4 => 'Avril', 5 => 'Mai', 6 => 'Juin', 9 => 'Septembre', 10 => 'Octobre', 11 => 'Novembre', 12 => 'Décembre'];
         $validationStatus = $first->validation_status ?? 'valide';
@@ -154,6 +154,7 @@
 @endsection
 
 @push('scripts')
+    @include('evaluations.partials.aide-sur-dix')
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const inputs = document.querySelectorAll('.evaluation-note-input');
@@ -178,6 +179,21 @@
 
             inputs.forEach((input) => input.addEventListener('input', validateNotes));
             validateNotes();
+
+            // Trimestre de 6e (Fondamental I) : rappel « sur 10 » et coefficient si la note dépasse 10.
+            const aideSurDix = @json($aideSurDix ?? null);
+            if (aideSurDix && window.KalanAideSurDix) {
+                inputs.forEach((input) => input.addEventListener('change', () => {
+                    const valeur = Number(String(input.value).replace(',', '.'));
+                    if (input.value === '' || Number.isNaN(valeur) || valeur <= 10) return;
+                    window.KalanAideSurDix({ valeur, matiere: aideSurDix.matiere, coef: aideSurDix.coef, convertir: (note) => {
+                        if (note !== null) input.value = note;
+                        validateNotes();
+                        input.focus();
+                        input.select();
+                    } });
+                }));
+            }
         });
     </script>
 @endpush

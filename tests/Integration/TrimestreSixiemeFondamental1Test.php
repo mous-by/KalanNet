@@ -180,6 +180,15 @@ class TrimestreSixiemeFondamental1Test extends IntegrationTestCase
         $this->evaluer($calcul, 'composition', ['id_trimestre' => $t2], 9);
         $this->evaluer($francais, 'composition', ['id_trimestre' => $t2], 9);
 
+        // Saisie d'une composition du trimestre (type de note sur 20) : affichée sur 10, coefficient transmis à la fenêtre d'aide.
+        $idCompo = (int) DB::table('evaluation')->where('libeller', 'like', 'ZT composition '.$calcul.' %"id_trimestre":'.$t1.'%')->value('id_evaluation');
+        $this->get("/evaluations/{$idCompo}/edit")->assertOk()->assertSee('Note / 10')->assertSee('KalanAideSurDix', false)->assertSee('"coef":3', false);
+        $idMois = (int) DB::table('evaluation')->where('libeller', 'like', 'ZT NT10 '.$calcul.' %')->value('id_evaluation');
+        $this->get("/evaluations/{$idMois}/edit")->assertOk()->assertSee('const aideSurDix = null', false);
+        $json = $this->getJson('/evaluations/saisie-rapide/charger?'.http_build_query(['id_classe' => $this->sixieme->id_classe, 'id_annee_scolaire' => $this->annee, 'id_note' => $this->types['composition'], 'periode' => 't'.$t1]))->assertOk()->json();
+        $this->assertSame(10, (int) $json['sur']);
+        $this->assertEquals([$calcul => 3.0, $francais => 1.0], collect($json['matieres'])->mapWithKeys(fn ($m) => [$m['id_matiere'] => $m['coef_trimestre']])->all());
+
         // Mois : toujours sans coefficient.
         $this->assertEqualsWithDelta(7.0, $this->bulletin(null, 11)['moyenne_periode'], 0.001, 'mois : (6 + 7 + 8) / 3');
         // Trimestre 1 : (8 × 3 + 4 × 1) / 4 = 7.
@@ -204,5 +213,33 @@ class TrimestreSixiemeFondamental1Test extends IntegrationTestCase
         $r = $this->get("/pedagogie/classes/{$this->sixieme->id_classe}/bulletins/tableau?id_annee={$this->annee}&id_trimestre={$t1}");
         $r->assertOk();
         $this->assertStringStartsWith('%PDF', $r->getContent());
+    }
+
+    public function test_correction_des_notes_de_trimestre_au_dessus_de_10(): void
+    {
+        [$calcul] = $this->matieres;
+        $t1 = $this->trimestres[0];
+        // Notes saisies sur 20 avant la limite à 10 (composition, type de note sur 20).
+        $this->evaluer($calcul, 'composition', ['id_trimestre' => $t1], 8);
+        $id = (int) DB::table('evaluation')->where('libeller', 'like', 'ZT composition '.$calcul.' %')->value('id_evaluation');
+        $lignes = DB::table('ligne_evaluation')->where('id_evaluation', $id)->orderBy('id_ligneEvaluation')->pluck('id_ligneEvaluation')->all();
+        DB::table('ligne_evaluation')->where('id_ligneEvaluation', $lignes[0])->update(['note' => 16]);
+        DB::table('ligne_evaluation')->where('id_ligneEvaluation', $lignes[1])->update(['note' => 9]);
+
+        $this->artisan('kalannet:notes-trimestre-6e', ['--ecole' => $this->ecole])->expectsOutputToContain('Simulation')->assertSuccessful();
+        $this->assertEquals(16.0, (float) DB::table('ligne_evaluation')->where('id_ligneEvaluation', $lignes[0])->value('note'));
+
+        $avant = \Illuminate\Support\Facades\Storage::disk('local')->files('sauvegardes');
+        $this->artisan('kalannet:notes-trimestre-6e', ['--ecole' => $this->ecole, '--appliquer' => true])->expectsOutputToContain('ramenées sur 10')->assertSuccessful();
+        $this->assertEquals(8.0, (float) DB::table('ligne_evaluation')->where('id_ligneEvaluation', $lignes[0])->value('note'), '16/20 -> 8/10');
+        $this->assertEquals(4.5, (float) DB::table('ligne_evaluation')->where('id_ligneEvaluation', $lignes[1])->value('note'), '9/20 -> 4,5/10');
+        $nouveaux = array_diff(\Illuminate\Support\Facades\Storage::disk('local')->files('sauvegardes'), $avant);
+        $this->assertCount(1, $nouveaux);
+        $sauvegarde = json_decode(\Illuminate\Support\Facades\Storage::disk('local')->get(reset($nouveaux)), true);
+        $this->assertEquals(16, (float) $sauvegarde[$id]['notes'][$lignes[0]]);
+        \Illuminate\Support\Facades\Storage::disk('local')->delete($nouveaux);
+
+        // Plus rien à corriger.
+        $this->artisan('kalannet:notes-trimestre-6e', ['--ecole' => $this->ecole])->expectsOutputToContain('Aucune note')->assertSuccessful();
     }
 }

@@ -118,7 +118,10 @@ class SaisieRapideNotesController extends EvaluationController
         $this->autoriser();
         $c = $this->choix($request);
 
-        $matieres = $this->matieresDeLaSaisie($c)->map(function (LigneClasse $ligne) use ($c) {
+        // Trimestre de 6e (Fondamental I) : coefficient de chaque matière, rappelé si une note dépasse 10.
+        $coefsF1 = \App\Support\TrimestreFondamental1::trimestre($c['classe'], $c['mois']) && \App\Support\TrimestreFondamental1::concerne($c['classe'])
+            ? \App\Support\TrimestreFondamental1::coefficients((int) $c['classe']->id_classe) : null;
+        $matieres = $this->matieresDeLaSaisie($c)->map(function (LigneClasse $ligne) use ($c, $coefsF1) {
             $idEvaluation = $this->evaluationExistante($c, (int) $ligne->id_matiere);
             $notes = $idEvaluation
                 ? LigneEvaluation::where('id_evaluation', $idEvaluation)->pluck('note', 'id_eleve')
@@ -128,6 +131,7 @@ class SaisieRapideNotesController extends EvaluationController
                 'id_matiere' => (int) $ligne->id_matiere,
                 'nom' => $ligne->matiere->nom_matiere,
                 'enseignant' => $ligne->enseignant?->nom_prenom_enseignant,
+                'coef_trimestre' => $coefsF1 === null ? null : (float) ($coefsF1[(int) $ligne->id_matiere] ?? 1),
                 'id_evaluation' => $idEvaluation,
                 'eleves' => $this->studentsForEvaluation($c['classe']->id_classe, $c['annee']->id_anneeScolaire, (int) $ligne->id_matiere)
                     ->map(fn ($e) => [

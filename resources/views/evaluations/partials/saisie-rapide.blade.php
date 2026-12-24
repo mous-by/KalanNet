@@ -162,6 +162,7 @@
 </style>
 
 @push('scripts')
+@include('evaluations.partials.aide-sur-dix')
 <script>
 (function () {
     const modal = document.getElementById('saisieRapideModal');
@@ -279,7 +280,7 @@
                     <thead><tr><th style="width:48px">N°</th><th>Élève</th><th class="text-center" style="width:140px">Note / ${sur}</th></tr></thead>
                     <tbody>${m.eleves.map((e, i) => `
                         <tr><td class="text-muted">${i + 1}</td><td>${texte(e.nom)}${e.matricule ? ` <small class="text-muted">${texte(e.matricule)}</small>` : ''}</td>
-                        <td class="text-center"><input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm saisie-rapide-note mx-auto" data-matiere="${m.id_matiere}" data-eleve="${e.id_eleve}" value="${texte(e.note)}" aria-label="Note de ${texte(e.nom)} en ${texte(m.nom)}"></td></tr>`).join('')}
+                        <td class="text-center"><input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm saisie-rapide-note mx-auto" data-matiere="${m.id_matiere}" data-eleve="${e.id_eleve}" ${m.coef_trimestre !== null && m.coef_trimestre !== undefined ? `data-coef="${m.coef_trimestre}" data-nom-matiere="${texte(m.nom)}"` : ''} value="${texte(e.note)}" aria-label="Note de ${texte(e.nom)} en ${texte(m.nom)}"></td></tr>`).join('')}
                     </tbody>
                 </table>
             </section>`).join('');
@@ -325,6 +326,18 @@
     $('[data-sr-grille]').addEventListener('input', (e) => {
         if (!e.target.classList.contains('saisie-rapide-note')) return;
         modifie = true; valider(e.target); compter();
+    });
+    // Trimestre de 6e (Fondamental I) : rappel « sur 10 » et coefficient de la matière si la note dépasse 10.
+    $('[data-sr-grille]').addEventListener('change', (e) => {
+        const champ = e.target;
+        if (!champ.classList.contains('saisie-rapide-note') || champ.dataset.coef === undefined || !window.KalanAideSurDix) return;
+        const valeur = Number(champ.value.trim().replace(',', '.'));
+        if (champ.value.trim() === '' || Number.isNaN(valeur) || valeur <= 10) return;
+        window.KalanAideSurDix({ valeur, matiere: champ.dataset.nomMatiere, coef: champ.dataset.coef, cible: modal, convertir: (note) => {
+            if (note !== null) champ.value = String(note).replace('.', ',');
+            valider(champ); compter();
+            champ.focus(); champ.select();
+        } });
     });
     function allerA(bloc) {
         if (!bloc) return;
