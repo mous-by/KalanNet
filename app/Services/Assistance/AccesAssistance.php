@@ -82,7 +82,7 @@ class AccesAssistance
         $id = DB::table('acces_assistance')->insertGetId([
             'id_superviseur' => $superviseur->idUtilisateur, 'id_utilisateur' => $cible->idUtilisateur, 'id_ecole' => $idEcole,
             'motif' => $motif, 'statut' => 'en_attente', 'expire_demande_at' => now()->addSeconds(self::DUREE_DEMANDE_SECONDES),
-            'ip' => $request->ip(), 'debut_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            'ip' => \App\Support\IpFiable::de($request), 'debut_at' => now(), 'created_at' => now(), 'updated_at' => now(),
         ]);
 
         foreach (self::approbateurs($idEcole) as $idAdmin) {

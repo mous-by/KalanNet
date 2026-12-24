@@ -32,10 +32,14 @@ class AuthController extends Controller
 
         $throttleKey = $this->throttleKey($request);
 
-        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+        $cleIp = $this->throttleKeyIp($request);
+        $cleCompte = $this->throttleKeyCompte($request);
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5) || RateLimiter::tooManyAttempts($cleIp, self::ECHECS_PAR_IP)
+            || RateLimiter::tooManyAttempts($cleCompte, self::ECHECS_PAR_COMPTE)) {
             return response()->json([
                 'message' => 'Trop de tentatives. Réessayez plus tard.',
-                'retry_after' => RateLimiter::availableIn($throttleKey),
+                'retry_after' => max(RateLimiter::availableIn($throttleKey), RateLimiter::availableIn($cleIp), RateLimiter::availableIn($cleCompte)),
             ], 429);
         }
 
@@ -55,6 +59,8 @@ class AuthController extends Controller
 
         if ($users->isEmpty()) {
             RateLimiter::hit($throttleKey, 180);
+            RateLimiter::hit($cleIp, 900);
+            RateLimiter::hit($cleCompte, 900);
 
             return response()->json([
                 'message' => 'Identifiant ou mot de passe incorrect.',
@@ -266,11 +272,29 @@ class AuthController extends Controller
         ]);
     }
 
+    /** Échecs tolérés par adresse IP en 15 minutes, tous identifiants confondus (contre l'essai d'un mot de passe sur de nombreux comptes). */
+    private const ECHECS_PAR_IP = 30;
+
+    /** Échecs tolérés sur un même compte en 15 minutes, quelle que soit l'adresse IP. */
+    private const ECHECS_PAR_COMPTE = 10;
+
+    private function throttleKeyCompte(Request $request): string
+    {
+        $identifier = strtolower(trim((string) $request->input('identifier', '')));
+
+        return 'api-login-compte:' . (filter_var($identifier, FILTER_VALIDATE_EMAIL) ? $identifier : Telephone::normalize($identifier));
+    }
+
+    private function throttleKeyIp(Request $request): string
+    {
+        return 'api-login-ip:' . \App\Support\IpFiable::de($request);
+    }
+
     private function throttleKey(Request $request): string
     {
         $identifier = strtolower(trim((string) $request->input('identifier', '')));
         $normalized = filter_var($identifier, FILTER_VALIDATE_EMAIL) ? $identifier : Telephone::normalize($identifier);
 
-        return 'api-login:' . $normalized . '|' . $request->ip();
+        return 'api-login:' . $normalized . '|' . \App\Support\IpFiable::de($request);
     }
 }

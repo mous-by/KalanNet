@@ -25,9 +25,25 @@ class AuthController extends Controller
         ]);
     }
 
+    /** Échecs tolérés par adresse IP en 15 minutes, tous identifiants confondus (contre l'essai d'un mot de passe sur de nombreux comptes). */
+    private const ECHECS_PAR_IP = 30;
+
+    /** Échecs tolérés sur un même compte en 15 minutes, quelle que soit l'adresse IP. */
+    private const ECHECS_PAR_COMPTE = 10;
+
+    private function throttleKeyCompte(Request $request): string
+    {
+        return 'login-compte:' . $this->normalizedLoginIdentifier((string) $request->input('identifier', ''));
+    }
+
+    private function throttleKeyIp(Request $request): string
+    {
+        return 'login-ip:' . \App\Support\IpFiable::de($request);
+    }
+
     private function throttleKey(Request $request): string
     {
-        return 'login:' . $this->normalizedLoginIdentifier((string) $request->input('identifier', '')) . '|' . $request->ip();
+        return 'login:' . $this->normalizedLoginIdentifier((string) $request->input('identifier', '')) . '|' . \App\Support\IpFiable::de($request);
     }
 
     private function normalizedLoginIdentifier(string $identifier): string
@@ -53,8 +69,12 @@ class AuthController extends Controller
 
         $throttleKey = $this->throttleKey($request);
 
-        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
-            $seconds = RateLimiter::availableIn($throttleKey);
+        $cleIp = $this->throttleKeyIp($request);
+        $cleCompte = $this->throttleKeyCompte($request);
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5) || RateLimiter::tooManyAttempts($cleIp, self::ECHECS_PAR_IP)
+            || RateLimiter::tooManyAttempts($cleCompte, self::ECHECS_PAR_COMPTE)) {
+            $seconds = max(RateLimiter::availableIn($throttleKey), RateLimiter::availableIn($cleIp), RateLimiter::availableIn($cleCompte));
             return back()->withErrors([
                 'identifier' => __('messages.auth.too_many_attempts', ['seconds' => $seconds]),
             ])->with('login_retry_after', $seconds)->onlyInput('identifier');
@@ -75,6 +95,8 @@ class AuthController extends Controller
 
         if ($users->isEmpty()) {
             RateLimiter::hit($throttleKey, 180);
+            RateLimiter::hit($cleIp, 900);
+            RateLimiter::hit($cleCompte, 900);
             return back()->withErrors([
                 'identifier' => __('messages.auth.invalid_credentials'),
             ])->onlyInput('identifier');
@@ -84,6 +106,8 @@ class AuthController extends Controller
 
         if ($users->isEmpty()) {
             RateLimiter::hit($throttleKey, 180);
+            RateLimiter::hit($cleIp, 900);
+            RateLimiter::hit($cleCompte, 900);
             return back()->withErrors([
                 'identifier' => __('messages.auth.invalid_credentials'),
             ])->onlyInput('identifier');
@@ -167,6 +191,8 @@ class AuthController extends Controller
         $user->save();
 
         Auth::login($user);
+        // Nouvel identifiant de session et nouveau jeton CSRF : rien de la session anonyme ne survit à la connexion.
+        $request->session()->regenerate();
         \App\Support\AlerteConnexion::signaler($user, $request, 'web');
 
         $request->session()->put('show_pwa_install_modal', true);

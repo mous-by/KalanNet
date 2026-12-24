@@ -68,7 +68,7 @@ class AlerteConnexion
 
             DB::table('connexions_appareils')->updateOrInsert(
                 ['user_id' => $user->idUtilisateur, 'empreinte' => $info['empreinte']],
-                ['appareil' => $info['appareil'], 'canal' => $canal, 'ip' => $request->ip(), 'derniere_connexion_at' => now()]
+                ['appareil' => $info['appareil'], 'canal' => $canal, 'ip' => \App\Support\IpFiable::de($request), 'derniere_connexion_at' => now()]
                     + ($deja ? [] : ['premiere_connexion_at' => now()]),
             );
             if ($deja || $premier) {
@@ -78,13 +78,13 @@ class AlerteConnexion
             $quand = now();
             AppNotification::create([
                 'user_id' => $user->idUtilisateur, 'type' => 'securite_connexion', 'title' => 'Nouvelle connexion détectée',
-                'message' => 'Connexion depuis un nouvel appareil : '.$info['appareil'].' (IP '.$request->ip().'), le '.$quand->format('d/m/Y à H:i').' UTC. Ce n\'était pas vous ? Changez votre mot de passe.',
+                'message' => 'Connexion depuis un nouvel appareil : '.$info['appareil'].' (IP '.\App\Support\IpFiable::de($request).'), le '.$quand->format('d/m/Y à H:i').' UTC. Ce n\'était pas vous ? Changez votre mot de passe.',
                 'link' => route('profile.edit', [], false),
             ]);
 
             $email = trim((string) $user->email);
             if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                $mail = new NouvelleConnexion((string) $user->nomPrenom, $quand->format('d/m/Y H:i').' UTC', (string) $request->ip(), $info['appareil'], (string) $request->userAgent());
+                $mail = new NouvelleConnexion((string) $user->nomPrenom, $quand->format('d/m/Y H:i').' UTC', (string) \App\Support\IpFiable::de($request), $info['appareil'], (string) $request->userAgent());
                 // Envoyé une fois la page affichée : la connexion n'attend pas le serveur d'e-mails. Une seule fois,
                 // même si l'application traite d'autres requêtes ensuite.
                 $etat = new \stdClass;
