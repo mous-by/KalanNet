@@ -23,19 +23,28 @@ use Illuminate\Validation\Rule;
 
 class ClasseController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $this->authorizePermission('classes_apercu');
         $idEcole = session('idEcole');
         $user = Auth::user();
 
         if ($user->droit === 'SupAdmin') {
-            $classes = Classe::with(['ecole', 'classeOfficielle', 'filiere'])->withCount('eleves')->get();
+            $toutes = Classe::with(['ecole', 'classeOfficielle', 'filiere'])->get();
         } else {
-            $classes = Classe::with(['classeOfficielle', 'filiere'])->where('idEcole', $idEcole)->withCount('eleves')->get();
+            $toutes = Classe::with(['classeOfficielle', 'filiere'])->where('idEcole', $idEcole)->get();
         }
 
-        return view('classes.index', compact('classes'));
+        // Année en cours par défaut ; une autre année ou « toutes » au choix (cohortes sorties comprises).
+        $annee = \App\Support\ClassesAnnee::choisie($request->query('annee'), $idEcole ? (int) $idEcole : null);
+        $classes = \App\Support\ClassesAnnee::filtrer($toutes, $annee);
+
+        return view('classes.index', [
+            'classes' => $classes,
+            'annees' => \App\Support\ClassesAnnee::annees(),
+            'annee' => $annee,
+            'masquees' => $toutes->count() - $classes->count(),
+        ]);
     }
 
     public function create(Request $request)

@@ -46,6 +46,21 @@
                 <strong>{{ __('classes.info_prefix') }}</strong> {{ __('classes.info_text') }}
             </div>
 
+            {{-- Année en cours par défaut ; les autres années (et les promotions sorties) au choix. --}}
+            <form method="GET" class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <label for="filtre_annee" class="fw-semibold mb-0">{{ __('classes.filtre_annee') }}</label>
+                <select name="annee" id="filtre_annee" class="form-select form-select-sm w-auto" data-sans-recherche onchange="this.form.submit()">
+                    @foreach($annees as $a)
+                        <option value="{{ $a->id_anneeScolaire }}" @selected($annee && (int) $annee->id_anneeScolaire === (int) $a->id_anneeScolaire)>{{ $a->annee }}</option>
+                    @endforeach
+                    <option value="{{ \App\Support\ClassesAnnee::TOUTES }}" @selected(!$annee)>{{ __('classes.filtre_toutes') }}</option>
+                </select>
+                @if($masquees > 0)
+                    <span class="text-muted small">{{ trans_choice('classes.filtre_masquees', $masquees, ['n' => $masquees]) }}
+                        <a href="{{ route('classes.index', ['annee' => \App\Support\ClassesAnnee::TOUTES]) }}">{{ __('classes.filtre_voir_toutes') }}</a></span>
+                @endif
+            </form>
+
             <div class="table-responsive mt-3">
                 <table class="table table-actions-fixes table-striped table-bordered align-middle" style="width:100%">
                     <thead class="bg-light">
@@ -56,7 +71,7 @@
                                 <th>{{ __('classes.th_classe_officielle') }}</th>
                             @endif
                             <th>{{ __('classes.th_ordre') }}</th>
-                            <th>{{ __('classes.th_effectif') }}</th>
+                            <th>{{ __('classes.th_effectif') }}@if($annee) <span class="fw-normal text-muted small">{{ $annee->annee }}</span>@endif</th>
                             <th class="text-center dt-no-sorting">{{ __('classes.th_action') }}</th>
                         </tr>
                     </thead>
@@ -74,7 +89,7 @@
                                         {{ $classe->ordreEnseignement }}
                                     @endif
                                 </td>
-                                <td><span class="badge bg-light text-primary border border-primary-subtle rounded-pill">{{ $classe->eleves_count }} {{ __('classes.students_suffix') }}</span></td>
+                                <td><span class="badge bg-light text-primary border border-primary-subtle rounded-pill">{{ $classe->effectif_annee }} {{ __('classes.students_suffix') }}</span></td>
                                 <td class="text-center">
                                     <div class="dropdown">
                                         <a class="text-muted fs-5" href="#" data-bs-toggle="dropdown">
@@ -102,11 +117,11 @@
                                             @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('classes_reinitialiser_eleves'))
                                                 <li><hr class="dropdown-divider"></li>
                                                 <li>
-                                                    <form action="{{ route('classes.students.reset', $classe->id_classe) }}" method="POST" data-confirm-reset-class data-class-name="{{ $classe->nom_classe }}" data-student-count="{{ $classe->eleves_count }}">
+                                                    <form action="{{ route('classes.students.reset', $classe->id_classe) }}" method="POST" data-confirm-reset-class data-class-name="{{ $classe->nom_classe }}" data-student-count="{{ $classe->effectif_total }}">
                                                         @csrf
                                                         @method('DELETE')
                                                         <input type="hidden" name="confirmation_classe">
-                                                        <button type="submit" class="dropdown-item py-2 text-danger" @disabled($classe->eleves_count === 0)>
+                                                        <button type="submit" class="dropdown-item py-2 text-danger" @disabled($classe->effectif_total === 0)>
                                                             <i class="bi bi-arrow-counterclockwise me-2"></i>Réinitialiser la classe
                                                         </button>
                                                     </form>

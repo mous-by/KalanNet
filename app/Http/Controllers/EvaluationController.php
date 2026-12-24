@@ -36,7 +36,7 @@ class EvaluationController extends Controller
 
         // Par défaut : l'année en cours et les évaluations récentes ou à venir (« Toutes les années » reste possible).
         if (!$request->has('id_annee_scolaire')) {
-            $filters['id_annee_scolaire'] = AnneeScolaire::enCours($idEcole ? (int) $idEcole : null)?->id_anneeScolaire;
+            $filters['id_annee_scolaire'] = \App\Support\AnneeAffichee::id($idEcole ? (int) $idEcole : null);
         }
         $filters['periode'] = $this->periodeDemandee($request);
         // SupAdmin : l'école qu'il a choisie ; sans école, toutes les écoles mais seulement ce qui est en cours
@@ -253,7 +253,7 @@ class EvaluationController extends Controller
         $lignes = $classe ? $this->matieresPourFiches($classe) : collect();
 
         $choix = [
-            'id_annee_scolaire' => (int) ($request->query('id_annee_scolaire') ?: AnneeScolaire::enCours($idEcole ? (int) $idEcole : null)?->id_anneeScolaire),
+            'id_annee_scolaire' => (int) ($request->query('id_annee_scolaire') ?: \App\Support\AnneeAffichee::id($idEcole ? (int) $idEcole : null)),
             'periode' => (string) $request->query('periode', ''),
             'devoirs' => max(0, min(3, (int) $request->query('devoirs', 2))),
             'composition' => !$request->has('devoirs') || $request->boolean('composition'),

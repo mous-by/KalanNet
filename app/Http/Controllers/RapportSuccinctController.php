@@ -46,7 +46,7 @@ class RapportSuccinctController extends Controller
     {
         $annees = $this->annees();
         $choisie = $request->integer('annee') ? $annees->firstWhere('id_anneeScolaire', $request->integer('annee')) : null;
-        $annee = $choisie ?? AnneeScolaire::enCours((int) $ecole->idEcole);
+        $annee = $choisie ?? \App\Support\AnneeAffichee::annee((int) $ecole->idEcole);
         abort_unless($annee, 404, "Aucune année scolaire n'est disponible.");
 
         return $annee;

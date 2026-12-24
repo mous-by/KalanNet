@@ -48,6 +48,8 @@ return [
     ],
     'navbar' => [
         'school_year' => 'School Year',
+        'en_cours' => 'current',
+        'annee_chargement' => 'Loading the year’s data…',
         'notifications' => 'Notifications',
         'no_notifications' => 'No notifications',
         'mark_as_read' => 'Mark as read',

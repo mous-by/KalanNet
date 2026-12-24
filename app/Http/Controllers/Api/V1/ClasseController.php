@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class ClasseController extends WebClasseController
 {
-    public function index()
+    public function index(Request $request)
     {
         $this->authorizePermission('classes_apercu');
         $user = request()->user();

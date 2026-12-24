@@ -11,6 +11,7 @@ use App\Models\Filiere;
 use App\Models\ModuleFormation;
 use App\Models\NoteModule;
 use App\Models\SessionModule;
+use App\Support\ClassesAnnee;
 use App\Support\Modulaire\Acces;
 use App\Support\Modulaire\CalculModulaire;
 use App\Support\Modulaire\FraisCorrection;
@@ -28,13 +29,18 @@ use Illuminate\Validation\ValidationException;
  */
 class NotesModulairesController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $this->autoriser();
-        $cohortes = Classe::query()->where('mode_evaluation', Classe::MODE_MODULAIRE)
+        $toutes = Classe::query()->where('mode_evaluation', Classe::MODE_MODULAIRE)
             ->orderByDesc('promotion')->orderBy('nom_classe')->get();
-        $effectifs = DB::table('eleve')->whereIn('id_classe', $cohortes->pluck('id_classe'))->where('etat_dossier', 0)
-            ->groupBy('id_classe')->pluck(DB::raw('count(*)'), 'id_classe');
+        // Promotions en formation l'année en cours par défaut ; une autre année ou toutes au choix.
+        $idEcole = session('idEcole') ?: Auth::user()->idEcole;
+        $annee = ClassesAnnee::choisie($request->query('annee'), $idEcole ? (int) $idEcole : null);
+        $cohortes = ClassesAnnee::filtrer($toutes, $annee);
+        $effectifs = $cohortes->pluck('effectif_annee', 'id_classe');
+        $annees = ClassesAnnee::annees();
+        $masquees = $toutes->count() - $cohortes->count();
 
         $idEnseignant = Auth::user()->id_enseignant;
         $mesModules = $idEnseignant
@@ -42,7 +48,7 @@ class NotesModulairesController extends Controller
                 ->sortBy(fn ($a) => [$a->classe?->nom_classe, $a->module?->numero])->values()
             : collect();
 
-        return view('modulaire.index', compact('cohortes', 'effectifs', 'mesModules'));
+        return view('modulaire.index', compact('cohortes', 'effectifs', 'mesModules', 'annees', 'annee', 'masquees'));
     }
 
     /** Opérations sur une cohorte : modules évalués, en cours, pas encore commencés. */

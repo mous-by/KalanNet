@@ -96,4 +96,8 @@ return [
     'jardin_maitres' => 'Class teacher(s)',
     'jardin_aucun_enseignant' => 'No teacher registered for the school yet.',
     'jardin_maitre_ligne' => 'Class teacher (kindergarten)',
+    'filtre_annee' => 'School year',
+    'filtre_toutes' => 'All years',
+    'filtre_masquees' => '{1} :n cohort outside this year (graduated or not yet started).|[2,*] :n cohorts outside this year (graduated or not yet started).',
+    'filtre_voir_toutes' => 'Show all',
 ];

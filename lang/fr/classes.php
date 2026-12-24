@@ -96,4 +96,8 @@ return [
     'jardin_maitres' => 'Maître(s) de la classe',
     'jardin_aucun_enseignant' => "Aucun enseignant enregistré pour l'école.",
     'jardin_maitre_ligne' => 'Maître de la classe (Jardin)',
+    'filtre_annee' => 'Année scolaire',
+    'filtre_toutes' => 'Toutes les années',
+    'filtre_masquees' => '{1} :n cohorte hors de cette année (promotion sortie ou pas encore entrée).|[2,*] :n cohortes hors de cette année (promotions sorties ou pas encore entrées).',
+    'filtre_voir_toutes' => 'Tout afficher',
 ];

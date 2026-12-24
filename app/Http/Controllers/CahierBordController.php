@@ -45,7 +45,7 @@ class CahierBordController extends Controller
 
     private function annee(Request $request, Ecole $ecole): AnneeScolaire
     {
-        $annee = $this->annees()->firstWhere('id_anneeScolaire', $request->integer('annee')) ?? AnneeScolaire::enCours((int) $ecole->idEcole);
+        $annee = $this->annees()->firstWhere('id_anneeScolaire', $request->integer('annee')) ?? \App\Support\AnneeAffichee::annee((int) $ecole->idEcole);
         abort_unless($annee, 404, "Aucune année scolaire n'est disponible.");
 
         return $annee;

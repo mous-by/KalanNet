@@ -27,8 +27,19 @@ class EleveController extends Controller
         $this->authorizePermission('eleves_apercu');
         $idEcole = session('idEcole');
         
-        $classes = Classe::where('idEcole', $idEcole)->get();
-        $annees = AnneeScolaire::all();
+        $annees = AnneeScolaire::orderByDesc('date_debut')->orderByDesc('id_anneeScolaire')->get();
+        // Année affichée (barre du haut) présélectionnée ; les classes proposées sont celles de l'année choisie.
+        // Valeurs non numériques (tableau, texte) ignorées.
+        foreach (['id_annee', 'id_classe'] as $champ) {
+            if ($request->has($champ) && !is_scalar($request->input($champ))) {
+                $request->merge([$champ => null]);
+            }
+        }
+        if (!$request->has('id_annee')) {
+            $request->merge(['id_annee' => \App\Support\AnneeAffichee::id($idEcole ? (int) $idEcole : null)]);
+        }
+        $anneeChoisie = $request->filled('id_annee') ? $annees->firstWhere('id_anneeScolaire', (int) $request->id_annee) : null;
+        $classes = \App\Support\ClassesAnnee::filtrer(Classe::where('idEcole', $idEcole)->get(), $anneeChoisie);
 
         $showList = $request->filled('id_classe') && $request->filled('id_annee');
         $eleves = collect();

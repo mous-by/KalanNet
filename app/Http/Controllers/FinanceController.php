@@ -642,7 +642,7 @@ class FinanceController extends Controller
         $classes = Classe::where('idEcole', $idEcole)->orderBy('nom_classe')->get();
         $annees = AnneeScolaire::orderByDesc('date_debut')->orderByDesc('id_anneeScolaire')->get();
         $idClasse = (int) $request->query('id_classe');
-        $idAnnee = (int) ($request->query('id_annee') ?: AnneeScolaire::enCours($idEcole)?->id_anneeScolaire);
+        $idAnnee = (int) ($request->query('id_annee') ?: \App\Support\AnneeAffichee::id($idEcole));
         $isPublicSchool = $this->isPublicSchool(Ecole::find($idEcole));
 
         $formules = collect();

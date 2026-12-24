@@ -62,6 +62,10 @@ class DashboardController extends Controller
         $anneeEnCours = AnneeScolaire::when($schoolId, function ($query, $schoolId) {
             $query->where('id_ecole', $schoolId);
         })->whereDate('date_debut', '<=', now()->toDateString())->orderBy('id_anneeScolaire', 'desc')->first();
+        // Année choisie dans la barre du haut, s'il y en a une.
+        if (session(\App\Support\AnneeAffichee::CLE)) {
+            $anneeEnCours = \App\Support\AnneeAffichee::annee($schoolId ? (int) $schoolId : null) ?? $anneeEnCours;
+        }
         $idAnnee = $anneeEnCours ? $anneeEnCours->id_anneeScolaire : null;
 
         // General stats : actifs (0), abandons (2) et diplômés (3), filles et garçons, en une requête.
@@ -462,6 +466,9 @@ class DashboardController extends Controller
             ->whereDate('date_debut', '<=', now()->toDateString())
             ->orderByDesc('id_anneeScolaire')
             ->first();
+        if (session(\App\Support\AnneeAffichee::CLE)) {
+            $anneeEnCours = \App\Support\AnneeAffichee::annee($schoolId ? (int) $schoolId : null) ?? $anneeEnCours;
+        }
 
         $children = $parent->eleves()
             ->with(['classe', 'plansPaiement.echeances.paiements'])

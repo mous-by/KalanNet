@@ -96,4 +96,8 @@ return [
     'jardin_maitres' => 'معلّمو القسم',
     'jardin_aucun_enseignant' => 'لا يوجد معلّم مسجّل في المدرسة.',
     'jardin_maitre_ligne' => 'معلّم القسم (الروضة)',
+    'filtre_annee' => 'السنة الدراسية',
+    'filtre_toutes' => 'كل السنوات',
+    'filtre_masquees' => '{1} :n دفعة خارج هذه السنة (متخرجة أو لم تبدأ بعد).|[2,*] :n دفعات خارج هذه السنة (متخرجة أو لم تبدأ بعد).',
+    'filtre_voir_toutes' => 'عرض الكل',
 ];

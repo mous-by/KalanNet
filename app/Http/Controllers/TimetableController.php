@@ -42,7 +42,7 @@ class TimetableController extends Controller
         }
 
         $id_classe = session('timetable_id_classe');
-        $id_annee = session('timetable_id_annee');
+        $id_annee = session('timetable_id_annee') ?: \App\Support\AnneeAffichee::id();
 
         $classes = Classe::query()
             ->when($isTeacher, function ($query) use ($user) {
@@ -72,7 +72,7 @@ class TimetableController extends Controller
                 session(['timetable_id_classe' => $id_classe]);
             }
             if (!$id_annee && $annees->isNotEmpty()) {
-                $id_annee = (AnneeScolaire::enCours() ?? $annees->first())->id_anneeScolaire;
+                $id_annee = (\App\Support\AnneeAffichee::annee() ?? $annees->first())->id_anneeScolaire;
                 session(['timetable_id_annee' => $id_annee]);
             }
         }
@@ -236,7 +236,7 @@ class TimetableController extends Controller
         $this->ensureCanManageTimetable();
 
         $id_classe = session('timetable_id_classe');
-        $id_annee = session('timetable_id_annee');
+        $id_annee = session('timetable_id_annee') ?: \App\Support\AnneeAffichee::id();
 
         if (!$id_classe || !$id_annee) {
             return back()->with('error', 'Sélectionnez d\'abord une classe et une année scolaire.');
@@ -339,7 +339,7 @@ class TimetableController extends Controller
     public function downloadPDF(Request $request)
     {
         $id_classe = session('timetable_id_classe');
-        $id_annee = session('timetable_id_annee');
+        $id_annee = session('timetable_id_annee') ?: \App\Support\AnneeAffichee::id();
         
         if (!$id_classe || !$id_annee) {
             return back()->with('error', "Veuillez d'abord sélectionner une classe et une année scolaire.");
@@ -388,7 +388,7 @@ class TimetableController extends Controller
         abort_unless(in_array($user->droit, ['SupAdmin', 'Admin', 'Gestionnaire', 'enseignant'], true), 403, 'Permission insuffisante.');
         abort_if($user->droit === 'enseignant' && (int) $user->id_enseignant !== $id, 403, 'Permission insuffisante.');
         $enseignant = Enseignant::query()->when($user->droit !== 'SupAdmin', fn ($q) => $q->where('id_ecole', $idEcole))->findOrFail($id);
-        $idAnnee = (int) ($request->query('annee') ?: session('timetable_id_annee') ?: AnneeScolaire::enCours((int) $enseignant->id_ecole)?->id_anneeScolaire);
+        $idAnnee = (int) ($request->query('annee') ?: session('timetable_id_annee') ?: \App\Support\AnneeAffichee::id((int) $enseignant->id_ecole));
         $annee = AnneeScolaire::findOrFail($idAnnee);
         $ecole = Ecole::withoutGlobalScopes()->find($enseignant->id_ecole);
         $edt = new \App\Support\EmploiDuTempsIndividuel($enseignant, $idAnnee);

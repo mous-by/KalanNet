@@ -51,7 +51,7 @@ class HeuresSupplementairesController extends Controller
             'annee' => 'nullable|integer', 'du' => 'nullable|date', 'au' => 'nullable|date',
             'libelle' => 'nullable|string|max:80', 'signataire' => 'nullable|string|max:80',
         ]);
-        $annee = AnneeScolaire::find($request->integer('annee')) ?? AnneeScolaire::enCours((int) $ecole->idEcole) ?? abort(404);
+        $annee = AnneeScolaire::find($request->integer('annee')) ?? \App\Support\AnneeAffichee::annee((int) $ecole->idEcole) ?? abort(404);
 
         return [Ecole::withoutGlobalScopes()->with(['academieRef', 'pays'])->find($ecole->idEcole), $annee, [
             'du' => $request->query('du'), 'au' => $request->query('au'), 'tous' => $request->boolean('tous'),

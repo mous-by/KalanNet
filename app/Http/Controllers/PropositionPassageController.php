@@ -46,7 +46,7 @@ class PropositionPassageController extends Controller
     /** @return array{0: ?Classe, 1: AnneeScolaire} */
     private function contexte(Request $request, Ecole $ecole, $classes): array
     {
-        $annee = $this->annees()->firstWhere('id_anneeScolaire', $request->integer('annee')) ?? AnneeScolaire::enCours((int) $ecole->idEcole);
+        $annee = $this->annees()->firstWhere('id_anneeScolaire', $request->integer('annee')) ?? \App\Support\AnneeAffichee::annee((int) $ecole->idEcole);
         abort_unless($annee, 404, "Aucune année scolaire n'est disponible.");
 
         return [$classes->firstWhere('id_classe', $request->integer('classe')), $annee];

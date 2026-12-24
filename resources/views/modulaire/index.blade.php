@@ -41,8 +41,21 @@
                     </div>
                 </div>
             @endif
+            <form method="GET" action="{{ route('modulaire.index') }}" class="d-flex align-items-center flex-wrap gap-2 mb-3">
+                <label for="filtre_annee" class="small fw-bold text-muted text-uppercase mb-0">Année scolaire</label>
+                <select id="filtre_annee" name="annee" class="form-select form-select-sm w-auto" data-sans-recherche onchange="this.form.submit()">
+                    @foreach($annees as $a)
+                        <option value="{{ $a->id_anneeScolaire }}" @selected($annee && (int) $annee->id_anneeScolaire === (int) $a->id_anneeScolaire)>{{ $a->annee }}</option>
+                    @endforeach
+                    <option value="{{ \App\Support\ClassesAnnee::TOUTES }}" @selected(!$annee)>Toutes les années</option>
+                </select>
+                @if($annee && $masquees > 0)
+                    <span class="small text-muted">{{ $masquees }} promotion(s) sortie(s) ou pas encore entrée(s) masquée(s) ·
+                        <a href="{{ route('modulaire.index', ['annee' => \App\Support\ClassesAnnee::TOUTES]) }}">tout afficher</a></span>
+                @endif
+            </form>
             @if($cohortes->isEmpty())
-                <p class="text-muted text-center py-4 mb-0">Aucune classe modulaire. Créez-la dans Configuration › Formation modulaire.</p>
+                <p class="text-muted text-center py-4 mb-0">{{ $masquees > 0 ? 'Aucune classe en formation pour cette année.' : 'Aucune classe modulaire. Créez-la dans Configuration › Formation modulaire.' }}</p>
             @else
                 <div class="row g-3">
                     @foreach($cohortes as $cohorte)

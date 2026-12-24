@@ -530,5 +530,6 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/configuration/status-controles/{id}', [ConfigurationController::class, 'destroyStatusControle'])->name('configuration.status-controles.destroy')->middleware('profil:statuts_controles');
 });
 
+Route::post('/annee-affichee', [\App\Http\Controllers\AnneeAfficheeController::class, 'update'])->middleware('auth')->name('annee-affichee');
 Route::post('/theme/store', [ThemeController::class, 'store'])->name('theme.store');
 Route::post('/language/{locale}', [LocaleController::class, 'update'])->name('language.update');

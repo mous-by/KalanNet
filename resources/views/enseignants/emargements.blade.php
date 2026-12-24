@@ -91,6 +91,15 @@
             <form action="{{ route('enseignants.emargements.filter') }}" method="POST" class="row g-3" data-auto-filter="true">
                 @csrf
                 <div class="col-md-3">
+                    <label class="form-label small fw-bold text-muted text-uppercase">Année scolaire</label>
+                    <select name="id_annee" class="form-select" data-sans-recherche>
+                        <option value="">Toutes</option>
+                        @foreach($annees as $anneeOption)
+                            <option value="{{ $anneeOption->id_anneeScolaire }}" @selected((string) $anneeFiltre === (string) $anneeOption->id_anneeScolaire)>{{ $anneeOption->annee }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-3">
                     <label class="form-label small fw-bold text-muted text-uppercase">Enseignant</label>
                     <select name="id_enseignant" class="form-select" @disabled($isTeacher)>
                         <option value="">Tous</option>

@@ -49,7 +49,7 @@ class RapportSecondaireController extends Controller
     {
         $annee = $this->annees()->firstWhere('id_anneeScolaire', $request->integer('annee'))
             ?? ($type === 'fin' ? $this->anneeQuiSeTermine() : null)
-            ?? AnneeScolaire::enCours((int) $ecole->idEcole);
+            ?? \App\Support\AnneeAffichee::annee((int) $ecole->idEcole);
         abort_unless($annee, 404, "Aucune année scolaire n'est disponible.");
 
         return $annee;

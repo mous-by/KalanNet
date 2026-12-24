@@ -48,6 +48,8 @@ return [
     ],
     'navbar' => [
         'school_year' => 'السنة الدراسية',
+        'en_cours' => 'الحالية',
+        'annee_chargement' => 'جارٍ تحميل بيانات السنة…',
         'notifications' => 'الإشعارات',
         'no_notifications' => 'لا توجد إشعارات',
         'mark_as_read' => 'تحديد كمقروء',

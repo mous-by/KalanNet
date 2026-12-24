@@ -29,7 +29,13 @@ class PresenceController extends Controller
             $idEcole
         );
 
+        // Année affichée (barre du haut) par défaut ; « Toutes » (valeur vide) ou une autre année au choix.
+        $anneeFiltre = $request->has('id_annee')
+            ? (is_scalar($request->input('id_annee')) && (int) $request->input('id_annee') > 0 ? (int) $request->input('id_annee') : null)
+            : \App\Support\AnneeAffichee::id($idEcole ? (int) $idEcole : null);
+
         $query
+            ->when($anneeFiltre, fn ($q, $id) => $q->where('id_anneeScolaire', $id))
             ->when($request->filled('id_enseignant'), fn ($q) => $q->where('id_enseignant', $request->id_enseignant))
             ->when($request->filled('id_classe'), fn ($q) => $q->where('id_classe', $request->id_classe))
             ->when($request->filled('valide'), fn ($q) => $q->where('valide', $request->valide))
@@ -46,7 +52,8 @@ class PresenceController extends Controller
             'enseignants' => $this->enseignantsForUser($user, $idEcole)->orderBy('nom_prenom_enseignant')->get(),
             'classes' => $this->classesForUser($user, $idEcole)->orderBy('nom_classe')->get(),
             'trimestres' => Trimestre::orderBy('id_trimestre')->get(),
-            'annees' => AnneeScolaire::orderByDesc('id_anneeScolaire')->get(),
+            'annees' => AnneeScolaire::orderByDesc('date_debut')->orderByDesc('id_anneeScolaire')->get(),
+            'anneeFiltre' => $anneeFiltre,
             'presenceFormData' => $this->presenceFormData($user, $idEcole),
             'presencePermissions' => $this->presencePermissions($user),
             'presenceSummary' => $this->presenceSummary(clone $query),

@@ -62,7 +62,9 @@
     
     <title>{{ config('app.name', 'KalanNet') }}</title>
     
+    <!--debut-styles-page-->
     @stack('styles')
+    <!--fin-styles-page-->
     <style>
         .kalannet-language-btn {
             display: inline-flex;
@@ -98,6 +100,79 @@
 </head>
 
 <body>
+    <script>
+        /*
+         * KalanPage : note les écouteurs que le contenu de la page pose sur document / window (et ses minuteries),
+         * pour les retirer quand le contenu est remplacé sans recharger (changement d'année dans la barre du haut).
+         * Pendant un rejeu, les fonctions « au chargement » (DOMContentLoaded, load, $(fn)) passent après les scripts.
+         */
+        (function () {
+            var note = false, rejeu = false, file = [], ecouteurs = [], minuteries = [], jq = [], readyOrig = null;
+            function envelopper(cible) {
+                var orig = cible.addEventListener;
+                cible.addEventListener = function (type, f, o) {
+                    if (note && f) {
+                        if (rejeu && (type === 'DOMContentLoaded' || (cible === window && type === 'load'))) {
+                            file.push(function () { typeof f === 'function' ? f.call(cible, new Event(type)) : f.handleEvent(new Event(type)); });
+                            return;
+                        }
+                        var poigneeJq = window.jQuery && window.jQuery._data && (window.jQuery._data(cible) || {}).handle;
+                        if (f !== poigneeJq) { ecouteurs.push([cible, type, f, o]); }
+                    }
+                    return orig.call(this, type, f, o);
+                };
+            }
+            envelopper(document);
+            envelopper(window);
+            var origInterval = window.setInterval;
+            window.setInterval = function () {
+                var id = origInterval.apply(window, arguments);
+                if (note) { minuteries.push(id); }
+                return id;
+            };
+            function suivreJq() {
+                var $ = window.jQuery;
+                if (!$ || $.fn.on.__kalan) { return; }
+                var origOn = $.fn.on;
+                $.fn.on = function () {
+                    if (note) {
+                        var args = arguments;
+                        this.each(function () {
+                            if (this === document || this === window || this === document.body) { jq.push([this, args[0], typeof args[1] === 'string' ? args[1] : undefined]); }
+                        });
+                    }
+                    return origOn.apply(this, arguments);
+                };
+                $.fn.on.__kalan = true;
+            }
+            window.KalanPage = {
+                debut: function (enRejeu) {
+                    suivreJq(); note = true; rejeu = !!enRejeu;
+                    // $(fonction) pendant un rejeu : exécutée après les scripts, comme au premier chargement.
+                    if (rejeu && window.jQuery && !readyOrig) {
+                        readyOrig = window.jQuery.fn.ready;
+                        window.jQuery.fn.ready = function (fn) { file.push(function () { fn(window.jQuery); }); return this; };
+                    }
+                },
+                fin: function () {
+                    note = false; rejeu = false;
+                    if (readyOrig) { window.jQuery.fn.ready = readyOrig; readyOrig = null; }
+                },
+                terminerRejeu: function () {
+                    var f = file; file = [];
+                    f.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
+                },
+                nettoyer: function () {
+                    ecouteurs.forEach(function (e) { e[0].removeEventListener(e[1], e[2], e[3]); });
+                    minuteries.forEach(function (id) { clearInterval(id); });
+                    if (window.jQuery) {
+                        jq.forEach(function (e) { e[2] ? window.jQuery(e[0]).off(e[1], e[2]) : window.jQuery(e[0]).off(e[1]); });
+                    }
+                    ecouteurs = []; minuteries = []; jq = [];
+                }
+            };
+        })();
+    </script>
     <!--wrapper-->
     <div class="wrapper">
         @auth
@@ -106,6 +181,7 @@
         @endauth
 
         <!--start content-->
+        <script>window.KalanPage.debut(false);</script>
         <main class="page-content">
             @auth
                 @include('partials.bandeau-assistance')
@@ -121,6 +197,7 @@
             @endauth
             @yield('content')
         </main>
+        <script>window.KalanPage.fin();</script>
         <!--end content-->
 
         @auth
@@ -164,7 +241,12 @@
     @include('partials.localized-inputs-script')
     @include('partials.ui-translator-script')
     @include('partials.mot-de-passe-temporaire')
+    <script>window.KalanPage.debut(false);</script>
+    <!--debut-scripts-page-->
     @stack('scripts')
+    <!--fin-scripts-page-->
+    <script>window.KalanPage.fin();</script>
+    <script src="{{ asset('assets/js/annee-affichee.js') }}?v={{ filemtime(public_path('assets/js/annee-affichee.js')) }}"></script>
     @auth
         @if(\App\Support\Satisfaction::aProposer(Auth::user()))
             @include('partials.satisfaction-modal')

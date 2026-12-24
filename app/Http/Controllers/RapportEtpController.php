@@ -18,7 +18,7 @@ class RapportEtpController extends Controller
         $ecole = Acces::ecoleCourante();
         abort_unless($ecole, 404);
         abort_unless(Acces::peutVoir(), 403, 'Permission insuffisante.');
-        $annee = AnneeScolaire::find($request->integer('annee')) ?? AnneeScolaire::enCours((int) $ecole->idEcole) ?? abort(404);
+        $annee = AnneeScolaire::find($request->integer('annee')) ?? \App\Support\AnneeAffichee::annee((int) $ecole->idEcole) ?? abort(404);
         $ecole = Ecole::withoutGlobalScopes()->with('academieRef')->find($ecole->idEcole);
         $rapport = new RapportEtp($ecole, $annee, $type);
         $classeur = $type === 'succinct' ? $rapport->succinct() : $rapport->classeur();

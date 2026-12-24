@@ -1,7 +1,11 @@
 @php
     $user = Auth::user();
     $idEcole = session('idEcole');
-    $anneeEnCours = \App\Models\AnneeScolaire::enCours();
+    $anneeEnCours = \App\Models\AnneeScolaire::enCours($idEcole ? (int) $idEcole : null);
+    // Année affichée : celle en cours par défaut, une autre au choix (toutes les années de KalanNet et de l'école).
+    $anneeAffichee = $user ? \App\Support\AnneeAffichee::annee($idEcole ? (int) $idEcole : null) : $anneeEnCours;
+    $anneesBarre = $user ? \App\Support\AnneeAffichee::annees() : collect();
+    $autreAnnee = $anneeAffichee && $anneeEnCours && (int) $anneeAffichee->id_anneeScolaire !== (int) $anneeEnCours->id_anneeScolaire;
     $notifications = collect();
     $unreadNotificationsCount = 0;
     $subscriptionReminderState = null;
@@ -84,13 +88,27 @@
         </div>
         <div class="top-navbar-right ms-auto">
             <ul class="navbar-nav align-items-center">
-                <!-- Academic Year Badge -->
-                <li class="nav-item d-none d-sm-flex align-items-center me-2 me-xl-3">
-                    <div class="d-flex align-items-center px-3 py-1 border rounded-pill shadow-sm text-nowrap" style="border-color: rgba(128, 128, 128, 0.3) !important;" title="{{ __('messages.navbar.school_year') }}">
+                <!-- Année scolaire affichée : un clic pour charger les données d'une autre année -->
+                <li class="nav-item dropdown d-flex align-items-center me-2 me-xl-3" data-annee-barre data-url="{{ route('annee-affichee', [], false) }}" data-en-cours="{{ $anneeEnCours?->id_anneeScolaire }}" data-csrf="{{ csrf_token() }}" data-chargement="{{ __('messages.navbar.annee_chargement') }}">
+                    <button type="button" class="btn btn-sm d-flex align-items-center px-3 py-1 border rounded-pill shadow-sm text-nowrap {{ $autreAnnee ? 'btn-warning' : '' }}" style="border-color: rgba(128, 128, 128, 0.3) !important; color: inherit;" data-bs-toggle="dropdown" aria-expanded="false" title="{{ __('messages.navbar.school_year') }}" data-annee-bouton>
                         <i class="bi bi-calendar3 me-2 opacity-75"></i>
                         {{-- Sur tablette, l'année seule : le libellé faisait passer la pastille sur trois lignes. --}}
-                        <span class="fw-bold fs-6"><span class="d-none d-xl-inline">{{ __('messages.navbar.school_year') }}: </span>{{ $anneeEnCours ? $anneeEnCours->annee : 'N/A' }}</span>
-                    </div>
+                        <span class="fw-bold fs-6"><span class="d-none d-xl-inline">{{ __('messages.navbar.school_year') }}: </span><span data-annee-libelle>{{ $anneeAffichee ? $anneeAffichee->annee : 'N/A' }}</span></span>
+                        <i class="bi bi-chevron-down ms-2 small opacity-75"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end p-2" style="min-width: 220px; max-height: 70vh; overflow-y: auto;">
+                        <li><h6 class="dropdown-header text-uppercase fw-bold small mb-1">{{ __('messages.navbar.school_year') }}</h6></li>
+                        @foreach($anneesBarre as $a)
+                            <li>
+                                <a href="javascript:;" class="dropdown-item d-flex align-items-center justify-content-between gap-2 rounded-2 {{ $anneeAffichee && (int) $anneeAffichee->id_anneeScolaire === (int) $a->id_anneeScolaire ? 'active' : '' }}" data-annee-choix="{{ $a->id_anneeScolaire }}">
+                                    <span>{{ $a->annee }}</span>
+                                    @if($anneeEnCours && (int) $anneeEnCours->id_anneeScolaire === (int) $a->id_anneeScolaire)
+                                        <span class="badge bg-success-subtle text-success-emphasis">{{ __('messages.navbar.en_cours') }}</span>
+                                    @endif
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
                 </li>
 
 
