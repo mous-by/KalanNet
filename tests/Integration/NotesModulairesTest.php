@@ -53,7 +53,7 @@ class NotesModulairesTest extends IntegrationTestCase
 
         // Modules évalués.
         $this->get("/modulaire/classes/{$this->classe->id_classe}")->assertOk()
-            ->assertSee('Session 3 arrêtée')->assertSee('Pas encore évalué')->assertSee('1</strong> module(s) évalué(s) sur 3', false);
+            ->assertSee('Session 3 arrêtée')->assertSee('Sans formateur')->assertSee('1</strong> module(s) évalué(s) sur 3', false);
     }
 
     public function test_moyennes_et_releve_de_competences(): void

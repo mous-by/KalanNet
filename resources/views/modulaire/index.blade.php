@@ -64,6 +64,13 @@
                                 <div class="card-body">
                                     <div class="fw-bold fs-5 text-body">{{ $cohorte->nom_classe }}</div>
                                     <div class="text-muted small">Promotion {{ $cohorte->promotion }} · {{ $effectifs[$cohorte->id_classe] ?? 0 }} apprenant(s)</div>
+                                    @php $suivi = $suivis[$cohorte->id_classe] ?? null; @endphp
+                                    @if($suivi && ($suivi['ouvertes'] || $suivi['sans_formateur']))
+                                        <div class="d-flex flex-wrap gap-1 mt-2">
+                                            @if($suivi['ouvertes'])<span class="badge bg-warning text-dark" title="Sessions dont les notes ne comptent pas encore"><i class="bi bi-pencil me-1"></i>{{ $suivi['ouvertes'] }} session(s) à arrêter ou en saisie</span>@endif
+                                            @if($suivi['sans_formateur'])<span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle"><i class="bi bi-person-x me-1"></i>{{ $suivi['sans_formateur'] }} module(s) sans formateur</span>@endif
+                                        </div>
+                                    @endif
                                 </div>
                             </a>
                         </div>

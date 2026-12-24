@@ -21,7 +21,7 @@ class ChangementCohorteTest extends IntegrationTestCase
             'nom_classe' => 'TBT TST 2025 G2', 'idEcole' => $this->ecole, 'ordreEnseignement' => 'secondairetechniqueetprofessionnel',
             'mode_evaluation' => 'modulaire', 'id_cycle' => $this->classe->id_cycle, 'id_filiere' => $this->classe->id_filiere, 'promotion' => 2025, 'groupe' => 'G2',
         ]);
-        $this->get("/modulaire/classes/{$this->classe->id_classe}")->assertOk()->assertSee('Changer un apprenant de groupe ou de promotion');
+        $this->get("/modulaire/classes/{$this->classe->id_classe}")->assertOk()->assertSee('Changer des apprenants de cohorte');
         foreach (['Awa', 'Bakary'] as $prenom) {
             $this->post("/modulaire/classes/{$this->classe->id_classe}/changer-cohorte", ['id_eleve' => $this->eleves[$prenom], 'id_cible' => $b->id_classe])
                 ->assertRedirect("/modulaire/classes/{$b->id_classe}");

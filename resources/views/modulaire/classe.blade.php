@@ -35,7 +35,7 @@
                     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#academie" type="button"><i class="bi bi-send me-1"></i>Académie et anciens</button></li>
                 @endif
                 @if($changer)
-                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#changement" type="button"><i class="bi bi-arrow-left-right me-1"></i>Changer de cohorte</button></li>
+                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#changement" type="button"><i class="bi bi-arrow-left-right me-1"></i>Changer de cohorte @if($filiereAPreciser)<span class="badge bg-warning text-dark ms-1">{{ $effectif }}</span>@endif</button></li>
                 @endif
             </ul>
 
@@ -45,6 +45,27 @@
                     @if($lignes->isEmpty())
                         <p class="text-muted text-center py-4 mb-0">La filière n'a pas encore de modules.</p>
                     @else
+                        {{-- À faire : ce qui bloque la cohorte, en un clic (filtre les modules sur toutes les années) --}}
+                        @php $etatsSuivi = \App\Support\Modulaire\SuiviCohorte::ETATS; $restant = collect(['sans_formateur', 'en_saisie', 'a_arreter'])->sum(fn ($e) => $aFaire[$e] ?? 0); @endphp
+                        <div class="border rounded-3 p-3 mb-3 {{ $restant ? 'bg-warning-subtle border-warning-subtle' : 'bg-success-subtle border-success-subtle' }}" data-a-faire>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <span class="fw-bold me-1"><i class="bi {{ $restant ? 'bi-list-task' : 'bi-check2-all' }} me-1"></i>{{ $restant ? 'À faire' : 'Rien en attente' }}@if($niveau) <span class="fw-normal small text-muted">· {{ $niveau }}e année de formation</span>@endif</span>
+                                @foreach(['sans_formateur', 'en_saisie', 'a_arreter', 'arrete'] as $e)
+                                    @if(($aFaire[$e] ?? 0) > 0)
+                                        <button type="button" class="btn btn-sm btn-{{ $etatsSuivi[$e][1] === 'light' ? 'outline-secondary' : $etatsSuivi[$e][1] }}" data-suivi-filtre="{{ $e }}">
+                                            <i class="bi {{ $etatsSuivi[$e][2] }} me-1"></i>{{ $aFaire[$e] }} {{ mb_strtolower($etatsSuivi[$e][0]) }}
+                                        </button>
+                                    @endif
+                                @endforeach
+                                @if(($aFaire['sans_formateur'] ?? 0) > 0)
+                                    <a href="{{ route('modulaire.formateurs', $classe->id_classe) }}" class="btn btn-sm btn-link">Affecter les formateurs</a>
+                                @endif
+                            </div>
+                            @if(($aFaire['a_arreter'] ?? 0) > 0)
+                                <div class="small mt-2 text-body-secondary">Les notes d'une session ne comptent (résultats, relevés, attestations) qu'une fois la session <strong>arrêtée</strong> : ouvrez le module et cliquez sur « Arrêter la session ».</div>
+                            @endif
+                        </div>
+
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                             <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Année de formation">
                                 @foreach($lignes as $annee => $groupe)
@@ -57,9 +78,9 @@
                             </div>
                             <select class="form-select form-select-sm w-auto" data-filtre-etat data-sans-recherche aria-label="État des modules">
                                 <option value="">Tous les modules</option>
-                                <option value="en_cours">Session en cours</option>
-                                <option value="arrete">Session arrêtée</option>
-                                <option value="non_commence">Pas encore évalués</option>
+                                @foreach(\App\Support\Modulaire\SuiviCohorte::ETATS as $e => [$libelle])
+                                    <option value="{{ $e }}">{{ $libelle }}</option>
+                                @endforeach
                             </select>
                         </div>
 
@@ -71,15 +92,17 @@
                                         <thead><tr><th class="text-center" style="width:4rem">N°</th><th>Module</th><th>Formateur</th><th class="text-center">Seuil</th><th>État</th><th class="text-center">Validé</th><th class="text-center">Session</th><th></th></tr></thead>
                                         <tbody>
                                             @foreach($groupe as $l)
-                                                <tr data-etat="{{ $l['etat'] }}">
+                                                <tr data-etat="{{ $l['suivi'] }}">
                                                     <td class="text-center fw-bold">{{ $l['module']->numero }}</td>
                                                     <td>{{ $l['module']->intitule }}</td>
                                                     <td class="small">{{ $formateurs[$l['module']->id_module] ?? '—' }}</td>
                                                     <td class="text-center">{{ rtrim(rtrim(number_format($l['module']->seuil, 2, ',', ''), '0'), ',') }}</td>
                                                     <td>
-                                                        @switch($l['etat'])
-                                                            @case('non_commence')<span class="badge bg-light text-muted border">Pas encore évalué</span>@break
-                                                            @case('en_cours')<span class="badge bg-warning text-dark">Session {{ $l['session'] }} en cours</span>@break
+                                                        @switch($l['suivi'])
+                                                            @case('sans_formateur')<span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle"><i class="bi bi-person-x me-1"></i>Sans formateur</span>@break
+                                                            @case('a_commencer')<span class="badge bg-light text-muted border">Pas encore évalué</span>@break
+                                                            @case('en_saisie')<span class="badge bg-warning text-dark" title="Notes saisies sur notes attendues">Session {{ $l['session'] }} · notes {{ $l['saisies'] }}/{{ $l['attendues'] }}</span>@break
+                                                            @case('a_arreter')<span class="badge bg-primary" title="Toutes les notes sont saisies"><i class="bi bi-lock me-1"></i>Session {{ $l['session'] }} à arrêter</span>@break
                                                             @default<span class="badge bg-success">Session {{ $l['session'] }} arrêtée</span>
                                                         @endswitch
                                                     </td>
@@ -277,27 +300,53 @@
                 {{-- Changement de groupe ou de promotion : les modules validés restent acquis --}}
                 @if($changer)
                     <div class="tab-pane fade" id="changement" role="tabpanel">
-                        <h6 class="fw-bold mb-1">Changer un apprenant de groupe ou de promotion</h6>
-                        <p class="small text-muted mb-3">Les modules déjà validés le suivent dans sa nouvelle cohorte (acquis antérieurs).</p>
-                        <form method="POST" action="{{ route('modulaire.changer-cohorte', $classe->id_classe) }}" class="row g-2 align-items-end"
-                              onsubmit="return confirm('Changer cet apprenant de cohorte ?');">
+                        @if($filiereAPreciser)
+                            <div class="alert alert-warning small py-2">
+                                <i class="bi bi-exclamation-triangle me-1"></i>Cette cohorte regroupe des apprenants dont la filière n'était pas connue à la reprise de l'historique.
+                                Cochez ceux d'une même filière et envoyez-les dans leur vraie cohorte ; leurs inscriptions des années passées suivent.
+                            </div>
+                        @endif
+                        <h6 class="fw-bold mb-1">Changer des apprenants de cohorte</h6>
+                        <p class="small text-muted mb-3">Cochez un ou plusieurs apprenants, choisissez la cohorte, validez. Les modules déjà validés restent acquis ; les autres notes sont reprises dans la nouvelle cohorte.</p>
+                        <form method="POST" action="{{ route('modulaire.changer-cohorte', $classe->id_classe) }}" data-changement-groupe
+                              onsubmit="const n = this.querySelectorAll('[name=&quot;id_eleves[]&quot;]:checked').length; if (!n) { alert('Cochez au moins un apprenant.'); return false; } return confirm(n + ' apprenant(s) vont changer de cohorte. Continuer ?');">
                             @csrf
-                            <div class="col-sm-5">
-                                <label class="form-label small mb-1">Apprenant</label>
-                                <select name="id_eleve" class="form-select form-select-sm" required>
-                                    <option value="">Choisir</option>
-                                    @foreach($apprenants as $a)<option value="{{ $a->id_eleve }}">{{ mb_strtoupper($a->nom_eleve) }} {{ $a->prenom_eleve }}</option>@endforeach
-                                </select>
+                            <div class="row g-2 align-items-end mb-2">
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1">Nouvelle cohorte{{ $filiereAPreciser ? '' : ' (même filière)' }}</label>
+                                    <select name="id_cible" class="form-select form-select-sm" required>
+                                        <option value="">Choisir</option>
+                                        @foreach($autresCohortes->groupBy(fn ($c) => $c->filiere ? $c->filiere->code.' – '.$c->filiere->nom_filiere : 'Sans filière') as $groupeFiliere => $cohortesFiliere)
+                                            <optgroup label="{{ $groupeFiliere }}">
+                                                @foreach($cohortesFiliere as $c)<option value="{{ $c->id_classe }}">{{ $c->nom_classe }}</option>@endforeach
+                                            </optgroup>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small mb-1">Rechercher un apprenant</label>
+                                    <input type="search" class="form-control form-control-sm" placeholder="Nom, prénom ou matricule" data-recherche-apprenant>
+                                </div>
+                                <div class="col-md-2"><button class="btn btn-sm btn-primary w-100"><i class="bi bi-arrow-left-right me-1"></i>Changer <span data-nb-coches>(0)</span></button></div>
                             </div>
-                            <div class="col-sm-5">
-                                <label class="form-label small mb-1">Nouvelle cohorte (même filière)</label>
-                                <select name="id_cible" class="form-select form-select-sm" required>
-                                    <option value="">Choisir</option>
-                                    @foreach($autresCohortes as $c)<option value="{{ $c->id_classe }}">{{ $c->nom_classe }}</option>@endforeach
-                                </select>
+                            <div class="table-responsive border rounded" style="max-height: 55vh;">
+                                <table class="table table-sm table-hover align-middle mb-0">
+                                    <thead class="sticky-top bg-body"><tr>
+                                        <th style="width:2.5rem"><input type="checkbox" class="form-check-input" data-tout-cocher title="Tout cocher (apprenants affichés)"></th>
+                                        <th>Apprenant</th><th>Matricule</th><th>Genre</th>
+                                    </tr></thead>
+                                    <tbody>
+                                        @foreach($apprenants as $a)
+                                            <tr data-apprenant="{{ mb_strtolower($a->nom_eleve.' '.$a->prenom_eleve.' '.$a->matricule) }}">
+                                                <td><input type="checkbox" class="form-check-input" name="id_eleves[]" value="{{ $a->id_eleve }}" id="chg{{ $a->id_eleve }}"></td>
+                                                <td><label for="chg{{ $a->id_eleve }}" class="mb-0">{{ mb_strtoupper($a->nom_eleve) }} {{ $a->prenom_eleve }}</label></td>
+                                                <td class="small text-muted">{{ $a->matricule }}</td>
+                                                <td class="small text-muted">{{ $a->genre_eleve }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
                             </div>
-                            <div class="col-sm-2"><button class="btn btn-sm btn-primary w-100">Changer</button></div>
-                            <div class="col-12 form-text">Les modules déjà validés restent acquis ; les autres notes sont reprises dans la nouvelle cohorte.</div>
                         </form>
                     </div>
                 @endif
@@ -307,6 +356,25 @@
 
     @include('modulaire._onglets')
     @push('scripts')
+        <script>
+            // Changement de cohorte en groupe : recherche, tout cocher (lignes affichées), compteur.
+            document.addEventListener('DOMContentLoaded', function () {
+                const form = document.querySelector('[data-changement-groupe]');
+                if (!form) return;
+                const cases = () => Array.from(form.querySelectorAll('[name="id_eleves[]"]'));
+                const compter = () => { form.querySelector('[data-nb-coches]').textContent = '(' + cases().filter(c => c.checked).length + ')'; };
+                form.querySelector('[data-recherche-apprenant]').addEventListener('input', function () {
+                    const q = this.value.trim().toLowerCase();
+                    form.querySelectorAll('tr[data-apprenant]').forEach(tr => { tr.style.display = !q || tr.dataset.apprenant.includes(q) ? '' : 'none'; });
+                });
+                form.querySelector('[data-tout-cocher]').addEventListener('change', function () {
+                    cases().forEach(c => { if (c.closest('tr').style.display !== 'none') c.checked = this.checked; });
+                    compter();
+                });
+                form.addEventListener('change', e => { if (e.target.name === 'id_eleves[]') compter(); });
+                compter();
+            });
+        </script>
         <script>
             // Modules : une année à la fois (ou toutes), filtrés par état.
             document.addEventListener('DOMContentLoaded', function () {
@@ -336,6 +404,18 @@
                     });
                 });
                 filtre?.addEventListener('change', afficher);
+                volet.querySelectorAll('[data-suivi-filtre]').forEach(function (b) {
+                    b.addEventListener('click', function () {
+                        const meme = filtre.value === b.dataset.suiviFiltre;
+                        filtre.value = meme ? '' : b.dataset.suiviFiltre;
+                        volet.querySelectorAll('[data-suivi-filtre]').forEach(x => x.classList.toggle('active', !meme && x === b));
+                        if (!meme) {
+                            annee = '*';
+                            volet.querySelectorAll('[data-annee]').forEach(x => x.classList.toggle('active', x.dataset.annee === '*'));
+                        }
+                        afficher();
+                    });
+                });
                 afficher();
             });
         </script>

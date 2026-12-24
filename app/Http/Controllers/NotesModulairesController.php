@@ -16,6 +16,7 @@ use App\Support\Modulaire\Acces;
 use App\Support\Modulaire\CalculModulaire;
 use App\Support\Modulaire\FraisCorrection;
 use App\Support\Modulaire\ResultatsCohorte;
+use App\Support\Modulaire\SuiviCohorte;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -41,6 +42,7 @@ class NotesModulairesController extends Controller
         $effectifs = $cohortes->pluck('effectif_annee', 'id_classe');
         $annees = ClassesAnnee::annees();
         $masquees = $toutes->count() - $cohortes->count();
+        $suivis = SuiviCohorte::resumes($cohortes);
 
         $idEnseignant = Auth::user()->id_enseignant;
         $mesModules = $idEnseignant
@@ -48,7 +50,7 @@ class NotesModulairesController extends Controller
                 ->sortBy(fn ($a) => [$a->classe?->nom_classe, $a->module?->numero])->values()
             : collect();
 
-        return view('modulaire.index', compact('cohortes', 'effectifs', 'mesModules', 'annees', 'annee', 'masquees'));
+        return view('modulaire.index', compact('cohortes', 'effectifs', 'mesModules', 'annees', 'annee', 'masquees', 'suivis'));
     }
 
     /** Opérations sur une cohorte : modules évalués, en cours, pas encore commencés. */
@@ -60,7 +62,11 @@ class NotesModulairesController extends Controller
         $apprenants = ResultatsCohorte::apprenants($classe);
         $ids = $apprenants->pluck('id_eleve');
 
-        $lignes = $resultats->modules->map(function (ModuleFormation $module) use ($resultats, $ids) {
+        $formateurs = AffectationModule::where('id_classe', $classe->id_classe)->with('enseignant:id_enseignant,nom_prenom_enseignant')->get()
+            ->mapWithKeys(fn ($a) => [$a->id_module => $a->enseignant?->nom_prenom_enseignant]);
+        $niveau = SuiviCohorte::niveau($classe);
+
+        $lignes = $resultats->modules->map(function (ModuleFormation $module) use ($resultats, $ids, $formateurs, $niveau) {
             $derniere = $resultats->derniereSession($module->id_module);
             $evalue = $resultats->evalue($module->id_module);
 
@@ -70,25 +76,26 @@ class NotesModulairesController extends Controller
                 'session' => $derniere?->numero,
                 'evalue' => $evalue,
                 'bilan' => $evalue ? $resultats->bilan($module->id_module, $ids) : null,
-            ];
+            ] + SuiviCohorte::etat($resultats, $module, $ids, $formateurs->has($module->id_module), $niveau);
         });
+        $filiere = Filiere::find($classe->id_filiere);
 
         return view('modulaire.classe', [
             'classe' => $classe,
-            'filiere' => Filiere::find($classe->id_filiere),
+            'filiere' => $filiere,
+            'niveau' => $niveau,
+            'aFaire' => $lignes->countBy('suivi'),
             'cycle' => CycleFormation::find($classe->id_cycle),
             'lignes' => $lignes->groupBy(fn ($l) => $l['module']->annee_formation ?? 0)->sortKeys(),
             'effectif' => $apprenants->count(),
             'apprenants' => $apprenants,
-            'formateurs' => AffectationModule::where('id_classe', $classe->id_classe)->with('enseignant:id_enseignant,nom_prenom_enseignant')->get()
-                ->mapWithKeys(fn ($a) => [$a->id_module => $a->enseignant?->nom_prenom_enseignant]),
+            'formateurs' => $formateurs,
             'nbEvalues' => $lignes->where('evalue', true)->count(),
             'transmissions' => DB::table('transmissions_modulaires')->where('id_classe', $classe->id_classe)->orderByDesc('created_at')->limit(4)->get(['titre', 'created_at']),
-            // Changement de groupe ou de promotion : les autres cohortes de la même filière.
-            'autresCohortes' => Acces::peutParametrer()
-                ? Classe::where('mode_evaluation', Classe::MODE_MODULAIRE)->where('id_filiere', $classe->id_filiere)
-                    ->where('id_classe', '!=', $classe->id_classe)->orderByDesc('promotion')->orderBy('nom_classe')->get(['id_classe', 'nom_classe'])
-                : collect(),
+            // Changement de groupe ou de promotion : les autres cohortes de la même filière (toutes les cohortes
+            // pour une « Filière à préciser »).
+            'autresCohortes' => Acces::peutParametrer() ? $this->cohortesCibles($classe)->load('filiere:id_filiere,code,nom_filiere') : collect(),
+            'filiereAPreciser' => $this->filiereAPreciser($filiere),
         ]);
     }
 
@@ -238,6 +245,8 @@ class NotesModulairesController extends Controller
                     }
                 }
             }
+            // Date de la session mise à jour : les calculs mémorisés (tableau de bord) voient le changement.
+            $session->touch();
         });
 
         return redirect()->route('modulaire.saisie', [$classe->id_classe, $module->id_module, 'session' => $numero])
@@ -324,18 +333,57 @@ class NotesModulairesController extends Controller
         $this->autoriser();
         abort_unless(Acces::peutParametrer(), 403, 'Permission insuffisante.');
         $classe = $this->cohorte($id);
-        $data = $request->validate(['id_eleve' => 'required|integer', 'id_cible' => 'required|integer'], [], ['id_cible' => 'nouvelle cohorte']);
+        // Un apprenant (id_eleve) ou plusieurs (id_eleves[]).
+        if ($request->filled('id_eleve') && !$request->has('id_eleves')) {
+            $request->merge(['id_eleves' => [$request->input('id_eleve')]]);
+        }
+        $data = $request->validate([
+            'id_eleves' => 'required|array|min:1|max:2000', 'id_eleves.*' => 'integer', 'id_cible' => 'required|integer',
+        ], ['id_eleves.required' => 'Cochez au moins un apprenant.'], ['id_cible' => 'nouvelle cohorte', 'id_eleves' => 'apprenants']);
 
-        $apprenant = ResultatsCohorte::apprenants($classe)->firstWhere('id_eleve', (int) $data['id_eleve'])
-            ?? throw \Illuminate\Validation\ValidationException::withMessages(['id_eleve' => 'Cet apprenant n\'est pas dans la cohorte.']);
-        $cible = Classe::where('mode_evaluation', Classe::MODE_MODULAIRE)->where('id_filiere', $classe->id_filiere)
-            ->where('id_classe', '!=', $classe->id_classe)->find((int) $data['id_cible'])
-            ?? throw \Illuminate\Validation\ValidationException::withMessages(['id_cible' => 'Choisissez une autre cohorte de la même filière.']);
+        $presents = ResultatsCohorte::apprenants($classe)->keyBy('id_eleve');
+        $choisis = collect($data['id_eleves'])->map(fn ($v) => (int) $v)->unique()->values();
+        if ($choisis->contains(fn ($v) => !$presents->has($v))) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['id_eleves' => 'Un des apprenants cochés n\'est pas dans la cohorte.']);
+        }
+        $cible = $this->cohortesCibles($classe)->firstWhere('id_classe', (int) $data['id_cible'])
+            ?? throw \Illuminate\Validation\ValidationException::withMessages(['id_cible' => $this->filiereAPreciser(Filiere::find($classe->id_filiere))
+                ? 'Choisissez une autre cohorte de formation modulaire.' : 'Choisissez une autre cohorte de la même filière.']);
+        $corriger = $this->filiereAPreciser(Filiere::find($classe->id_filiere));
 
-        DB::table('eleve')->where('id_eleve', $apprenant->id_eleve)->where('id_ecole', $classe->idEcole)->update(['id_classe' => $cible->id_classe]);
+        DB::transaction(function () use ($choisis, $classe, $cible, $corriger) {
+            DB::table('eleve')->whereIn('id_eleve', $choisis)->where('id_ecole', $classe->idEcole)->where('id_classe', $classe->id_classe)
+                ->update(['id_classe' => $cible->id_classe]);
+            // Sortie de « Filière à préciser » : une erreur de données, corrigée aussi dans les inscriptions de chaque année.
+            if ($corriger) {
+                DB::table('ligne_inscription')->whereIn('id_eleve', $choisis)->where('id_classe', $classe->id_classe)->update(['id_classe' => $cible->id_classe]);
+            }
+        });
 
-        return redirect()->route('modulaire.classe', $cible->id_classe)
-            ->with('success', "{$apprenant->nom_eleve} {$apprenant->prenom_eleve} passe dans la cohorte {$cible->nom_classe} ; ses modules validés restent acquis.");
+        if ($choisis->count() === 1) {
+            $a = $presents->get($choisis->first());
+
+            return redirect()->route('modulaire.classe', $cible->id_classe)
+                ->with('success', "{$a->nom_eleve} {$a->prenom_eleve} passe dans la cohorte {$cible->nom_classe} ; ses modules validés restent acquis.");
+        }
+
+        // Plusieurs : on reste sur la cohorte de départ pour continuer à répartir les autres.
+        return redirect()->to(route('modulaire.classe', $classe->id_classe).'#changement')
+            ->with('success', "{$choisis->count()} apprenants passent dans la cohorte {$cible->nom_classe} ; leurs modules validés restent acquis.");
+    }
+
+    /** « Filière à préciser » (créée à la reprise de l'historique quand la filière d'un apprenant manquait). */
+    private function filiereAPreciser(?Filiere $filiere): bool
+    {
+        return $filiere !== null && strtoupper((string) $filiere->code) === 'NR';
+    }
+
+    /** Cohortes où l'on peut envoyer les apprenants : même filière, ou toutes depuis une « Filière à préciser ». */
+    private function cohortesCibles(Classe $classe): \Illuminate\Support\Collection
+    {
+        return Classe::where('mode_evaluation', Classe::MODE_MODULAIRE)->where('id_classe', '!=', $classe->id_classe)
+            ->when(!$this->filiereAPreciser(Filiere::find($classe->id_filiere)), fn ($q) => $q->where('id_filiere', $classe->id_filiere))
+            ->orderByDesc('promotion')->orderBy('nom_classe')->get(['id_classe', 'nom_classe', 'id_filiere', 'promotion', 'id_cycle']);
     }
 
     protected function autoriser(): void
