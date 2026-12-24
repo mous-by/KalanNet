@@ -92,7 +92,7 @@
                     <div class="card-body p-4">
                         <h5 class="fw-bold mb-1"><i class="bi bi-calendar3-range me-2"></i>Matières composées au trimestre</h5>
                         <p class="text-muted small mb-3">En 6e année, la classe compose aussi par trimestre (notes sur 10), en plus des compositions mensuelles, mais pas dans toutes les matières.
-                            Cochez celles composées au trimestre : seules elles pourront être programmées au trimestre et compteront dans sa moyenne. La moyenne annuelle est celle des trimestres.
+                            Cochez celles composées au trimestre et donnez leur coefficient : seules elles pourront être programmées au trimestre et compteront dans sa moyenne (somme des notes × coefficient ÷ somme des coefficients). Les compositions mensuelles restent sans coefficient. La moyenne annuelle est celle des trimestres.
                             @if($matieresTrimestre === [])<br><strong>Aucune matière cochée pour l'instant :</strong> le trimestre retient les matières qui ont des notes.@endif
                         </p>
                         @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('classes_modification'))
@@ -102,9 +102,14 @@
                                 <div class="row g-2 mb-3">
                                     @foreach($classe->ligneClasses->unique('id_matiere') as $lc)
                                         <div class="col-sm-6 col-lg-4">
-                                            <div class="form-check">
-                                                <input class="form-check-input" type="checkbox" name="matieres[]" value="{{ $lc->id_matiere }}" id="mt{{ $lc->id_matiere }}" @checked(in_array((int) $lc->id_matiere, $matieresTrimestre, true))>
-                                                <label class="form-check-label" for="mt{{ $lc->id_matiere }}">{{ $lc->matiere->nom_matiere ?? 'N/A' }}</label>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <div class="form-check flex-grow-1 mb-0">
+                                                    <input class="form-check-input" type="checkbox" name="matieres[]" value="{{ $lc->id_matiere }}" id="mt{{ $lc->id_matiere }}" @checked(in_array((int) $lc->id_matiere, $matieresTrimestre, true))>
+                                                    <label class="form-check-label" for="mt{{ $lc->id_matiere }}">{{ $lc->matiere->nom_matiere ?? 'N/A' }}</label>
+                                                </div>
+                                                <label class="small text-muted mb-0" for="mtc{{ $lc->id_matiere }}">Coef</label>
+                                                <input type="number" class="form-control form-control-sm" style="width:5.5rem" name="coefficients[{{ $lc->id_matiere }}]" id="mtc{{ $lc->id_matiere }}"
+                                                       min="0.25" max="20" step="0.25" value="{{ rtrim(rtrim(number_format($coefsTrimestre[(int) $lc->id_matiere] ?? 1, 2, '.', ''), '0'), '.') }}">
                                             </div>
                                         </div>
                                     @endforeach
@@ -112,7 +117,7 @@
                                 <button class="btn btn-primary btn-sm"><i class="bi bi-check2 me-1"></i>Enregistrer</button>
                             </form>
                         @else
-                            <div class="small">{{ $classe->ligneClasses->whereIn('id_matiere', $matieresTrimestre)->map(fn ($lc) => $lc->matiere->nom_matiere ?? '')->unique()->implode(', ') ?: '—' }}</div>
+                            <div class="small">{{ $classe->ligneClasses->whereIn('id_matiere', $matieresTrimestre)->unique('id_matiere')->map(fn ($lc) => ($lc->matiere->nom_matiere ?? '').' (coef '.rtrim(rtrim(number_format($coefsTrimestre[(int) $lc->id_matiere] ?? 1, 2, ',', ''), '0'), ',').')')->implode(', ') ?: '—' }}</div>
                         @endif
                     </div>
                 </div>

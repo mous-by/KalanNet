@@ -27,17 +27,25 @@
     <table class="notes">
         @if($surDix)
             <thead>
-                <tr><th style="text-align:left">Matière</th><th>Note / 10</th><th>Appréciation</th></tr>
+                <tr><th style="text-align:left">Matière</th><th>Note / 10</th>@if(!empty($coef_trimestre))<th>Coef</th><th>Note × coef</th>@endif<th>Appréciation</th></tr>
             </thead>
             <tbody>
                 @foreach($matieres as $m)
                     <tr class="{{ $loop->even ? 'alt' : '' }}">
                         <td class="matiere">{{ \App\Support\ArabePdf::texte($m->nom_matiere) }}</td>
                         <td class="num moy">{{ $note($m->M_Gle) }}</td>
+                        @if(!empty($coef_trimestre))
+                            <td class="num">{{ $note($m->coef, $m->coef == (int) $m->coef ? 0 : 2) }}</td>
+                            <td class="num">{{ $note($m->M_Coef) }}</td>
+                        @endif
                         <td class="num appr">{{ $m->appreciation }}</td>
                     </tr>
                 @endforeach
-                <tr class="total"><td>Total</td><td class="num">{{ $note($matieres->sum('M_Gle')) }}</td><td></td></tr>
+                @if(!empty($coef_trimestre))
+                    <tr class="total"><td>Total</td><td></td><td class="num">{{ $note($matieres->sum('coef'), 0) }}</td><td class="num">{{ $note($matieres->sum('M_Coef')) }}</td><td></td></tr>
+                @else
+                    <tr class="total"><td>Total</td><td class="num">{{ $note($matieres->sum('M_Gle')) }}</td><td></td></tr>
+                @endif
             </tbody>
         @else
             <thead>

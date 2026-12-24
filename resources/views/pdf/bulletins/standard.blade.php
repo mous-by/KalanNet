@@ -122,6 +122,7 @@
                     <th>{{ __('bulletins.pdf_th_matiere') }}</th>
                     <th>{{ __('bulletins.pdf_th_note') }}</th>
                     <th>{{ __('bulletins.pdf_th_coefficient') }}</th>
+                    @if(!empty($coef_trimestre))<th>M.Coef</th>@endif
                 </tr>
             </thead>
             <tbody>
@@ -134,12 +135,14 @@
                         <td>{{ \App\Support\ArabePdf::texte($matiere->nom_matiere) }}</td>
                         <td>{{ number_format($matiere->M_Gle ?? 0, 2) }}</td>
                         <td>{{ number_format($matiere->coef ?? 0, 2) }}</td>
+                        @if(!empty($coef_trimestre))<td>{{ number_format($matiere->M_Coef ?? 0, 2) }}</td>@endif
                     </tr>
                 @endforeach
                 <tr class="total-row">
                     <td>{{ __('bulletins.pdf_totaux') }}</td>
                     <td>{{ number_format($totalNotes, 2) }}</td>
                     <td>{{ number_format($totalCoef, 2) }}</td>
+                    @if(!empty($coef_trimestre))<td>{{ number_format($matieres->sum(fn ($matiere) => (float) ($matiere->M_Coef ?? 0)), 2) }}</td>@endif
                 </tr>
             </tbody>
         @else

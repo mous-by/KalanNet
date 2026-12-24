@@ -27,7 +27,7 @@
             <tr>
                 <th style="text-align:left">Matière</th>
                 <th>Moy. / {{ $bareme }}</th>
-                @unless($surDix)<th>Coef</th>@endunless
+                @if(!$surDix || !empty($coef_trimestre))<th>Coef</th>@endif
                 <th style="text-align:right">Appréciation</th>
                 @if($avecGroupes)<th style="width:14px"></th>@endif
             </tr>
@@ -58,7 +58,7 @@
                 <tr>
                     <td class="mat">{{ \App\Support\ArabePdf::texte($m->nom_matiere) }}</td>
                     <td class="num moy">{{ $note($m->M_Gle) }}</td>
-                    @unless($surDix)<td class="num">{{ $note($m->coef, $m->coef == (int) $m->coef ? 0 : 2) }}</td>@endunless
+                    @if(!$surDix || !empty($coef_trimestre))<td class="num">{{ $note($m->coef, $m->coef == (int) $m->coef ? 0 : 2) }}</td>@endif
                     <td class="appr">{{ $m->appreciation }}</td>
                 </tr>
             @endforeach

@@ -35,6 +35,7 @@ class CalculBulletin
     private array $choixNoteClasse = [];
     /** Matières composées au trimestre (Fondamental I, 6e année). @var array<int>|null */
     private ?array $matieresTrimestre = null;
+    private ?array $coefsTrimestre = null;
 
     public function __construct(
         private Classe $classe,
@@ -164,9 +165,16 @@ class CalculBulletin
             ->values();
         // Trimestre du Fondamental I (6e année) : seulement les matières composées au trimestre (cochées pour la
         // classe ; à défaut, celles qui ont des notes), les autres ne comptent pas dans la moyenne.
-        if ($this->mois === null && Ordres::surDix($this->ordre)) {
+        // Chaque matière cochée compte avec son coefficient au trimestre (1 si aucune n'est cochée).
+        $trimestreF1 = $this->mois === null && Ordres::surDix($this->ordre);
+        if ($trimestreF1) {
             $choisies = $this->matieresTrimestre ??= \App\Support\TrimestreFondamental1::matieres((int) $this->classe->id_classe);
-            $matieres = $matieres->filter(fn ($m) => $choisies !== [] ? in_array((int) $m->id_matiere, $choisies, true) : $notesParMatiere->has($m->id_matiere))->values();
+            $coefs = $this->coefsTrimestre ??= \App\Support\TrimestreFondamental1::coefficients((int) $this->classe->id_classe);
+            $matieres = $matieres->filter(fn ($m) => $choisies !== [] ? in_array((int) $m->id_matiere, $choisies, true) : $notesParMatiere->has($m->id_matiere))
+                ->each(function ($m) use ($coefs) {
+                    $m->coef = (float) ($coefs[(int) $m->id_matiere] ?? 1);
+                    $m->M_Coef = (float) $m->M_Gle * $m->coef;
+                })->values();
         }
 
         $apercu = (object) array_merge((array) $eleve, $entete);
@@ -181,6 +189,8 @@ class CalculBulletin
             'domaines' => collect(),
             'groupes' => [],
             'parties' => [],
+            // Bulletin d'un trimestre de 6e (Fondamental I) : colonnes coefficient et note × coefficient.
+            'coef_trimestre' => $trimestreF1,
         ];
 
         if ($this->calcul === 'domaines') {
@@ -190,10 +200,11 @@ class CalculBulletin
             return $this->moyennesParGroupe($donnees);
         }
 
-        $fondamental1 = Ordres::surDix($this->ordre);
+        // Fondamental I : moyenne simple des compositions mensuelles ; au trimestre (6e), pondérée par les coefficients.
+        $fondamental1 = Ordres::surDix($this->ordre) && !$trimestreF1;
         $totalCoef = $fondamental1 ? $matieres->count() : $matieres->sum('coef');
         $totalNotes = $fondamental1 ? $matieres->sum('M_Gle') : $matieres->sum('M_Coef');
-        if (!$fondamental1 && $conduite !== null) {
+        if (!Ordres::surDix($this->ordre) && $conduite !== null) {
             $totalCoef += 1;
             $totalNotes += $conduite;
         }

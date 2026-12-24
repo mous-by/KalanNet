@@ -79,23 +79,24 @@
     </table>
 
     <table class="notes">
+        @php $avecCoef = !$surDix || !empty($coefTrimestre); @endphp
         <thead>
             <tr>
-                <th rowspan="{{ $surDix ? 1 : 2 }}" style="width: 9%;">Matricule</th>
-                <th rowspan="{{ $surDix ? 1 : 2 }}" style="width: 16%;">Nom et prénom</th>
+                <th rowspan="{{ $avecCoef ? 2 : 1 }}" style="width: 9%;">Matricule</th>
+                <th rowspan="{{ $avecCoef ? 2 : 1 }}" style="width: 16%;">Nom et prénom</th>
                 @foreach($matieres as $m)
                     <th class="matiere" style="width: {{ $largeurMatiere }}%;"><div>{{ \Illuminate\Support\Str::limit($m->nom_fr ?? $m->nom_matiere, 22, '.') }}</div></th>
                 @endforeach
-                <th rowspan="{{ $surDix ? 1 : 2 }}" style="width: 6%;">Moyenne</th>
-                <th rowspan="{{ $surDix ? 1 : 2 }}" style="width: 5.5%;">Rang</th>
+                <th rowspan="{{ $avecCoef ? 2 : 1 }}" style="width: 6%;">Moyenne</th>
+                <th rowspan="{{ $avecCoef ? 2 : 1 }}" style="width: 5.5%;">Rang</th>
             </tr>
-            @unless($surDix)
+            @if($avecCoef)
                 <tr>
                     @foreach($matieres as $m)
                         <th class="coef">coef. {{ rtrim(rtrim(number_format((float) $m->coef, 2, ',', ''), '0'), ',') }}</th>
                     @endforeach
                 </tr>
-            @endunless
+            @endif
         </thead>
         <tbody>
             @foreach($resultats as $r)

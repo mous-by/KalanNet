@@ -158,4 +158,51 @@ class TrimestreSixiemeFondamental1Test extends IntegrationTestCase
         $this->assertSame([$t1, $t2], $annuel->periodes()->pluck('id_trimestre')->all());
         $this->assertEqualsWithDelta(6.0, $annuel->resultats()[$this->eleves[0]]['moyenne'], 0.001);
     }
+
+    public function test_coefficients_des_matieres_du_trimestre(): void
+    {
+        [$calcul, $francais, $dessin] = $this->matieres;
+        [$t1, $t2] = $this->trimestres;
+        // Calcul coefficient 3, Français coefficient 1 (valeur hors limites refusée).
+        $this->put("/classes/{$this->sixieme->id_classe}/matieres-trimestre", ['matieres' => [$calcul, $francais], 'coefficients' => [$calcul => 50]])
+            ->assertSessionHasErrors('coefficients.'.$calcul);
+        $this->put("/classes/{$this->sixieme->id_classe}/matieres-trimestre", ['matieres' => [$calcul, $francais], 'coefficients' => [$calcul => 3, $francais => 1, $dessin => 2]])
+            ->assertSessionHasNoErrors();
+        $this->assertEquals([$calcul => 3.0, $francais => 1.0], \App\Support\TrimestreFondamental1::coefficients($this->sixieme->id_classe));
+        $this->get("/classes/{$this->sixieme->id_classe}")->assertOk()->assertSee('name="coefficients['.$calcul.']"', false)->assertSee('value="3"', false);
+
+        $this->evaluer($calcul, 'NT10', ['mois' => 11], 6);
+        $this->evaluer($francais, 'NT10', ['mois' => 11], 7);
+        $this->evaluer($dessin, 'NT10', ['mois' => 11], 8);
+        $this->evaluer($calcul, 'devoir', ['id_trimestre' => $t1], 6);
+        $this->evaluer($calcul, 'composition', ['id_trimestre' => $t1], 9);
+        $this->evaluer($francais, 'composition', ['id_trimestre' => $t1], 6);
+        $this->evaluer($calcul, 'composition', ['id_trimestre' => $t2], 9);
+        $this->evaluer($francais, 'composition', ['id_trimestre' => $t2], 9);
+
+        // Mois : toujours sans coefficient.
+        $this->assertEqualsWithDelta(7.0, $this->bulletin(null, 11)['moyenne_periode'], 0.001, 'mois : (6 + 7 + 8) / 3');
+        // Trimestre 1 : (8 × 3 + 4 × 1) / 4 = 7.
+        $trim = $this->bulletin($t1, null);
+        $this->assertTrue($trim['coef_trimestre']);
+        $parMatiere = collect($trim['matieres'])->keyBy('id_matiere');
+        $this->assertEqualsWithDelta(3.0, $parMatiere[$calcul]->coef, 0.001);
+        $this->assertEqualsWithDelta(24.0, $parMatiere[$calcul]->M_Coef, 0.001);
+        $this->assertEqualsWithDelta(7.0, $trim['moyenne_periode'], 0.001, 'trimestre : (8×3 + 4×1) / (3 + 1)');
+        // Trimestre 2 : (6 × 3 + 6 × 1) / 4 = 6 ; année : (7 + 6) / 2.
+        $annuel = new MoyennesAnnuelles($this->sixieme->fresh(), $this->annee);
+        $this->assertEqualsWithDelta(6.5, $annuel->resultats()[$this->eleves[0]]['moyenne'], 0.001);
+
+        // Bulletins PDF du trimestre dans chaque modèle, et tableau des notes : ils se génèrent.
+        foreach (['standard', 'classique', 'essentiel', 'principales'] as $modele) {
+            CalculBulletin::oublier();
+            $r = $this->get("/pedagogie/bulletins/{$this->eleves[0]}/download?id_annee={$this->annee}&id_trimestre={$t1}&modele={$modele}");
+            $r->assertOk();
+            $this->assertStringStartsWith('%PDF', $r->getContent(), $modele);
+        }
+        CalculBulletin::oublier();
+        $r = $this->get("/pedagogie/classes/{$this->sixieme->id_classe}/bulletins/tableau?id_annee={$this->annee}&id_trimestre={$t1}");
+        $r->assertOk();
+        $this->assertStringStartsWith('%PDF', $r->getContent());
+    }
 }

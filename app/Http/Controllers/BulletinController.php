@@ -161,6 +161,7 @@ class BulletinController extends Controller
             'p' => $presentation,
             'periode' => $mois ? 'Composition du mois de '.($this->moisOptions()[$mois] ?? $mois) : (Trimestre::find($idTrimestre)->nom_trimestre ?? ''),
             'surDix' => \App\Support\Ordres::surDix($classe->ordreEnseignement),
+            'coefTrimestre' => \App\Support\Ordres::surDix($classe->ordreEnseignement) && !$mois,
         ])->setPaper('a4', 'landscape');
 
         $nom = 'Tableau_notes_'.str_replace(' ', '_', $classe->nom_classe).'.pdf';

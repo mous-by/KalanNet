@@ -215,7 +215,9 @@ class ClasseController extends Controller
         $trimestreF1 = \App\Support\TrimestreFondamental1::concerne($classe);
         $matieresTrimestre = $trimestreF1 ? \App\Support\TrimestreFondamental1::matieres((int) $classe->id_classe) : [];
 
-        return view('classes.show', compact('classe', 'trimestreF1', 'matieresTrimestre'));
+        $coefsTrimestre = $trimestreF1 ? \App\Support\TrimestreFondamental1::coefficients((int) $classe->id_classe) : [];
+
+        return view('classes.show', compact('classe', 'trimestreF1', 'matieresTrimestre', 'coefsTrimestre'));
     }
 
     /** Fondamental I, 6e année : matières composées au trimestre (en plus des compositions mensuelles). */
@@ -228,8 +230,11 @@ class ClasseController extends Controller
             abort(403);
         }
         abort_unless(\App\Support\TrimestreFondamental1::concerne($classe), 422, 'Réservé aux classes de 6e année du Fondamental I.');
-        $data = $request->validate(['matieres' => 'nullable|array', 'matieres.*' => 'integer']);
-        $n = \App\Support\TrimestreFondamental1::enregistrer($classe, $data['matieres'] ?? []);
+        $data = $request->validate([
+            'matieres' => 'nullable|array', 'matieres.*' => 'integer',
+            'coefficients' => 'nullable|array', 'coefficients.*' => 'nullable|numeric|min:0.25|max:20',
+        ]);
+        $n = \App\Support\TrimestreFondamental1::enregistrer($classe, $data['matieres'] ?? [], $data['coefficients'] ?? []);
 
         return redirect()->route('classes.show', $classe->id_classe)->with('success', $n
             ? "{$n} matière(s) composée(s) au trimestre enregistrée(s)."
