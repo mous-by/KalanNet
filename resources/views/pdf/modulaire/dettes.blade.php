@@ -1,4 +1,3 @@
-@php $n = fn ($x) => \App\Support\Modulaire\DocumentsModulaires::note($x); @endphp
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><title>{{ $titre }}</title>@include('pdf.modulaire._style')</head>
 <body>
@@ -6,36 +5,14 @@
     <div class="titre">{{ $titre }}</div>
     @include('pdf.modulaire._contexte')
     <p class="petit">{{ $d['evalues'] }} module(s) évalué(s) sur {{ $d['referentiel'] }} au référentiel de la filière.</p>
-    <table class="grille">
-        <thead>
-            <tr>
-                <th style="width:30px">N°</th><th>Nom et prénom</th><th>Matricule</th>
-                @if($avec)
-                    <th style="width:70px">Modules validés</th><th>Modules à reprendre (N°)</th>
-                @else
-                    <th style="width:70px">Moyenne /100</th><th style="width:80px">Mention</th>
-                @endif
-            </tr>
-        </thead>
-        <tbody>
-            @forelse($lignes->values() as $i => $l)
-                <tr>
-                    <td class="c">{{ $i + 1 }}</td>
-                    <td>{{ mb_strtoupper($l['apprenant']->nom_eleve) }} {{ $l['apprenant']->prenom_eleve }}</td>
-                    <td>{{ $l['apprenant']->matricule }}</td>
-                    @if($avec)
-                        <td class="c">{{ $l['valides'] }} / {{ $d['evalues'] }}</td>
-                        <td>{{ implode(', ', $l['a_reprendre']) }}</td>
-                    @else
-                        <td class="c">{{ $n($l['moyenne_competences']) }}</td>
-                        <td class="c">{{ $l['mention'] }}</td>
-                    @endif
-                </tr>
-            @empty
-                <tr><td colspan="5" class="c">Aucun apprenant.</td></tr>
-            @endforelse
-        </tbody>
-    </table>
+    @include('pdf.modulaire._grille_dettes', [
+        'numeros' => $d['modules']->pluck('numero')->all(), 'evalues' => $d['evalues'],
+        'rangs' => $lignes->values()->map(fn ($l) => [
+            'nom' => mb_strtoupper($l['apprenant']->nom_eleve).' '.$l['apprenant']->prenom_eleve, 'matricule' => $l['apprenant']->matricule,
+            'notes' => $d['modules']->mapWithKeys(fn ($m) => [$m->numero => $l['notes'][$m->id_module]['retenue']])->all(),
+            'valides' => $l['valides'], 'a_reprendre' => $l['a_reprendre'], 'moyenne' => $l['moyenne_competences'], 'mention' => $l['mention'],
+        ])->all(),
+    ])
     <p class="petit">Effectif de la liste : {{ $lignes->count() }} sur {{ $doc->apprenants->count() }} · Édité le {{ $e['date'] }}</p>
     <table class="signatures">
         <tr>

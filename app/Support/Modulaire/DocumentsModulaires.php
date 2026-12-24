@@ -138,6 +138,8 @@ class DocumentsModulaires
             'sans' => $lignes->filter(fn ($l) => $evalues > 0 && $l['a_reprendre'] === [])->values(),
             'avec' => $lignes->filter(fn ($l) => $l['a_reprendre'] !== [])->values(),
             'evalues' => $evalues,
+            // Modules évalués, dans l'ordre des numéros : colonnes de notes des listes (comme sur les documents de l'IFP).
+            'modules' => $t['modules'],
             'referentiel' => $this->resultats->modules->count(),
             'complet' => $evalues > 0 && $evalues === $this->resultats->modules->count(),
         ];

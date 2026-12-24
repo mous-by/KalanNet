@@ -9,7 +9,7 @@
     <table class="grille">
         <thead>
             <tr>
-                <th>N°</th><th>Nom et prénom</th>
+                <th>N°</th><th>Nom et prénom</th><th>Matricule</th>
                 @foreach($modules as $m)<th title="{{ $m->intitule }}">{{ $m->numero }}</th>@endforeach
                 <th>Val.</th><th>Moy.</th><th>Moy. comp.</th><th>Mention</th>
             </tr>
@@ -19,6 +19,7 @@
                 <tr>
                     <td class="c">{{ $i + 1 }}</td>
                     <td style="white-space:nowrap">{{ mb_strtoupper($l['apprenant']->nom_eleve) }} {{ $l['apprenant']->prenom_eleve }}</td>
+                    <td style="white-space:nowrap">{{ $l['apprenant']->matricule }}</td>
                     @foreach($modules as $m)
                         @php $r = $l['notes'][$m->id_module]; @endphp
                         <td class="c {{ $r['observation'] === 'session' ? 'session' : '' }}">{{ $n($r['retenue']) }}</td>

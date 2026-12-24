@@ -17,8 +17,106 @@
 
     <div class="row g-4">
         <div class="col-12 col-lg-3">@include('configuration._menu')</div>
-        <div class="col-12 col-lg-9 d-flex flex-column gap-4">
+        <div class="col-12 col-lg-9">
 
+            {{-- Onglet ouvert par défaut : l'étape à faire d'abord (cycles, puis filières), sinon les classes. --}}
+            @php $defaut = $cycles->isEmpty() ? 'cycles' : ($filieres->isEmpty() ? 'filieres' : 'cohortes'); $actif = fn ($id) => $id === $defaut; @endphp
+            <ul class="nav nav-tabs mb-3" role="tablist" data-onglets="config-modulaire">
+                <li class="nav-item"><button class="nav-link text-nowrap {{ $actif('cohortes') ? 'active theme-pill-active' : '' }}" data-bs-toggle="tab" data-bs-target="#cohortes" type="button"><i class="bi bi-people-fill me-1"></i>Classes <span class="badge theme-icon-soft ms-1">{{ $cohortes->count() }}</span></button></li>
+                <li class="nav-item"><button class="nav-link text-nowrap {{ $actif('filieres') ? 'active theme-pill-active' : '' }}" data-bs-toggle="tab" data-bs-target="#filieres" type="button"><i class="bi bi-diagram-3-fill me-1"></i>Filières et modules <span class="badge theme-icon-soft ms-1">{{ $filieres->count() }}</span></button></li>
+                <li class="nav-item"><button class="nav-link text-nowrap {{ $actif('cycles') ? 'active theme-pill-active' : '' }}" data-bs-toggle="tab" data-bs-target="#cycles" type="button"><i class="bi bi-hourglass-split me-1"></i>Cycles <span class="badge theme-icon-soft ms-1">{{ $cycles->count() }}</span></button></li>
+                <li class="nav-item"><button class="nav-link text-nowrap {{ $actif('frais-correction') ? 'active theme-pill-active' : '' }}" data-bs-toggle="tab" data-bs-target="#frais-correction" type="button"><i class="bi bi-cash-coin me-1"></i>Frais</button></li>
+                @if($peutParametrer)
+                    <li class="nav-item"><button class="nav-link text-nowrap {{ $actif('referentiel') ? 'active theme-pill-active' : '' }}" data-bs-toggle="tab" data-bs-target="#referentiel" type="button"><i class="bi bi-cloud-download me-1"></i>Référentiel</button></li>
+                @endif
+            </ul>
+            <div class="tab-content">
+                <div class="tab-pane fade {{ $actif('cohortes') ? 'show active' : '' }}" id="cohortes" role="tabpanel">
+            {{-- Cohortes --}}
+            <div class="card theme-card shadow-sm">
+                <div class="card-header theme-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <h5 class="mb-0 fw-bold"><i class="bi bi-people-fill me-2"></i>Classes modulaires (cohortes)</h5>
+                    @if($peutParametrer && $cycles->isNotEmpty() && $filieres->isNotEmpty())
+                        <button type="button" class="btn btn-sm shadow-sm" style="background-color: var(--theme-accent) !important; color: var(--text-on-accent) !important; border: none;"
+                                data-bs-toggle="modal" data-bs-target="#cohorteModal-new">
+                            <i class="bi bi-plus-lg"></i> {{ __('configuration.ajouter') }}
+                        </button>
+                    @endif
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small mb-3">Une classe par cycle, filière, promotion (année d'entrée) et groupe, par exemple « BT AA 2025 G1 ». Les apprenants y restent d'une année à l'autre : on les réinscrit dans la même classe, avec les frais de l'année.</p>
+                    @if($cohortes->isEmpty())
+                        <p class="text-muted text-center py-2 mb-0">{{ $cycles->isEmpty() || $filieres->isEmpty() ? 'Créez d\'abord un cycle et une filière.' : 'Aucune classe modulaire.' }}</p>
+                    @else
+                        <div class="table-responsive">
+                            <table class="table table-bordered align-middle mb-0">
+                                <thead><tr><th>Classe</th><th>Cycle</th><th>Filière</th><th class="text-center">Promotion</th><th class="text-center">Groupe</th>@if($peutParametrer)<th class="text-center">Action</th>@endif</tr></thead>
+                                <tbody>
+                                    @foreach($cohortes as $cohorte)
+                                        <tr>
+                                            <td class="fw-bold">{{ $cohorte->nom_classe }}</td>
+                                            <td>{{ $cycles->firstWhere('id_cycle', $cohorte->id_cycle)?->code ?? '—' }}</td>
+                                            <td>{{ $filieres->firstWhere('id_filiere', $cohorte->id_filiere)?->code ?? '—' }}</td>
+                                            <td class="text-center">{{ $cohorte->promotion }}</td>
+                                            <td class="text-center">{{ $cohorte->groupe ?? '—' }}</td>
+                                            @if($peutParametrer)
+                                                <td class="text-center"><button type="button" class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#cohorteModal-{{ $cohorte->id_classe }}" title="{{ __('configuration.modifier') }}"><i class="bi bi-pencil text-warning"></i></button></td>
+                                            @endif
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+                </div>
+            </div>
+                </div>
+                <div class="tab-pane fade {{ $actif('filieres') ? 'show active' : '' }}" id="filieres" role="tabpanel">
+            {{-- Filières --}}
+            <div class="card theme-card shadow-sm">
+                <div class="card-header theme-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <h5 class="mb-0 fw-bold"><i class="bi bi-diagram-3-fill me-2"></i>Filières et référentiels de modules</h5>
+                    @if($peutParametrer)
+                        <button type="button" class="btn btn-sm shadow-sm" style="background-color: var(--theme-accent) !important; color: var(--text-on-accent) !important; border: none;"
+                                data-bs-toggle="modal" data-bs-target="#filiereModal-new">
+                            <i class="bi bi-plus-lg"></i> {{ __('configuration.ajouter') }}
+                        </button>
+                    @endif
+                </div>
+                <div class="card-body">
+                    @if($filieres->isEmpty())
+                        <p class="text-muted text-center py-3 mb-0">Aucune filière. Ajoutez-en une, ou chargez un référentiel (onglet « Charger un référentiel »).</p>
+                    @else
+                        <div class="table-responsive">
+                            <table class="table table-bordered align-middle mb-0">
+                                <thead><tr><th>Code</th><th>Filière</th><th>Cycle</th><th class="text-center">Modules</th><th class="text-center">Action</th></tr></thead>
+                                <tbody>
+                                    @foreach($filieres as $filiere)
+                                        <tr>
+                                            <td class="fw-bold">{{ $filiere->code }}</td>
+                                            <td>{{ $filiere->nom_filiere }}</td>
+                                            <td>{!! $filiere->cycle ? e($filiere->cycle->code) : '<span class="text-warning small">À préciser</span>' !!}</td>
+                                            <td class="text-center">{{ $filiere->modules_count }}</td>
+                                            <td class="text-center text-nowrap">
+                                                <a href="{{ route('configuration.modulaire.filieres.show', $filiere->id_filiere) }}" class="btn btn-sm btn-light" title="Modules"><i class="bi bi-list-ol text-primary"></i> Modules</a>
+                                                @if($peutParametrer)
+                                                    <button type="button" class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#filiereModal-{{ $filiere->id_filiere }}" title="{{ __('configuration.modifier') }}"><i class="bi bi-pencil text-warning"></i></button>
+                                                    <form method="POST" action="{{ route('configuration.modulaire.filieres.destroy', $filiere->id_filiere) }}" class="d-inline" onsubmit="return confirm('Supprimer la filière {{ $filiere->code }} et ses {{ $filiere->modules_count }} modules ?');">
+                                                        @csrf @method('DELETE')
+                                                        <button class="btn btn-sm btn-light" title="{{ __('configuration.supprimer') }}"><i class="bi bi-trash text-danger"></i></button>
+                                                    </form>
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+                </div>
+            </div>
+                </div>
+                <div class="tab-pane fade {{ $actif('cycles') ? 'show active' : '' }}" id="cycles" role="tabpanel">
             {{-- Cycles --}}
             <div class="card theme-card shadow-sm">
                 <div class="card-header theme-header d-flex align-items-center justify-content-between flex-wrap gap-2">
@@ -71,10 +169,11 @@
                     @endif
                 </div>
             </div>
-
+                </div>
+                <div class="tab-pane fade {{ $actif('frais-correction') ? 'show active' : '' }}" id="frais-correction" role="tabpanel">
             {{-- Frais de correction --}}
             @php $reglageFrais = \App\Support\Modulaire\FraisCorrection::reglage($ecole); @endphp
-            <div class="card theme-card shadow-sm" id="frais-correction">
+            <div class="card theme-card shadow-sm">
                 <div class="card-header theme-header d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <h5 class="mb-0 fw-bold"><i class="bi bi-cash-coin me-2"></i>Frais de correction</h5>
                     <a href="{{ route('modulaire.frais') }}" class="btn btn-sm btn-light">État des frais</a>
@@ -104,90 +203,8 @@
                     @endif
                 </div>
             </div>
-
-            {{-- Filières --}}
-            <div class="card theme-card shadow-sm">
-                <div class="card-header theme-header d-flex align-items-center justify-content-between flex-wrap gap-2">
-                    <h5 class="mb-0 fw-bold"><i class="bi bi-diagram-3-fill me-2"></i>Filières et référentiels de modules</h5>
-                    @if($peutParametrer)
-                        <button type="button" class="btn btn-sm shadow-sm" style="background-color: var(--theme-accent) !important; color: var(--text-on-accent) !important; border: none;"
-                                data-bs-toggle="modal" data-bs-target="#filiereModal-new">
-                            <i class="bi bi-plus-lg"></i> {{ __('configuration.ajouter') }}
-                        </button>
-                    @endif
                 </div>
-                <div class="card-body">
-                    @if($filieres->isEmpty())
-                        <p class="text-muted text-center py-3 mb-0">Aucune filière. Ajoutez-en une, ou chargez un référentiel ci-dessous.</p>
-                    @else
-                        <div class="table-responsive">
-                            <table class="table table-bordered align-middle mb-0">
-                                <thead><tr><th>Code</th><th>Filière</th><th>Cycle</th><th class="text-center">Modules</th><th class="text-center">Action</th></tr></thead>
-                                <tbody>
-                                    @foreach($filieres as $filiere)
-                                        <tr>
-                                            <td class="fw-bold">{{ $filiere->code }}</td>
-                                            <td>{{ $filiere->nom_filiere }}</td>
-                                            <td>{!! $filiere->cycle ? e($filiere->cycle->code) : '<span class="text-warning small">À préciser</span>' !!}</td>
-                                            <td class="text-center">{{ $filiere->modules_count }}</td>
-                                            <td class="text-center text-nowrap">
-                                                <a href="{{ route('configuration.modulaire.filieres.show', $filiere->id_filiere) }}" class="btn btn-sm btn-light" title="Modules"><i class="bi bi-list-ol text-primary"></i> Modules</a>
-                                                @if($peutParametrer)
-                                                    <button type="button" class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#filiereModal-{{ $filiere->id_filiere }}" title="{{ __('configuration.modifier') }}"><i class="bi bi-pencil text-warning"></i></button>
-                                                    <form method="POST" action="{{ route('configuration.modulaire.filieres.destroy', $filiere->id_filiere) }}" class="d-inline" onsubmit="return confirm('Supprimer la filière {{ $filiere->code }} et ses {{ $filiere->modules_count }} modules ?');">
-                                                        @csrf @method('DELETE')
-                                                        <button class="btn btn-sm btn-light" title="{{ __('configuration.supprimer') }}"><i class="bi bi-trash text-danger"></i></button>
-                                                    </form>
-                                                @endif
-                                            </td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    @endif
-                </div>
-            </div>
-
-            {{-- Cohortes --}}
-            <div class="card theme-card shadow-sm" id="cohortes">
-                <div class="card-header theme-header d-flex align-items-center justify-content-between flex-wrap gap-2">
-                    <h5 class="mb-0 fw-bold"><i class="bi bi-people-fill me-2"></i>Classes modulaires (cohortes)</h5>
-                    @if($peutParametrer && $cycles->isNotEmpty() && $filieres->isNotEmpty())
-                        <button type="button" class="btn btn-sm shadow-sm" style="background-color: var(--theme-accent) !important; color: var(--text-on-accent) !important; border: none;"
-                                data-bs-toggle="modal" data-bs-target="#cohorteModal-new">
-                            <i class="bi bi-plus-lg"></i> {{ __('configuration.ajouter') }}
-                        </button>
-                    @endif
-                </div>
-                <div class="card-body">
-                    <p class="text-muted small mb-3">Une classe par cycle, filière, promotion (année d'entrée) et groupe, par exemple « BT AA 2025 G1 ». Les apprenants y restent d'une année à l'autre : on les réinscrit dans la même classe, avec les frais de l'année.</p>
-                    @if($cohortes->isEmpty())
-                        <p class="text-muted text-center py-2 mb-0">{{ $cycles->isEmpty() || $filieres->isEmpty() ? 'Créez d\'abord un cycle et une filière.' : 'Aucune classe modulaire.' }}</p>
-                    @else
-                        <div class="table-responsive">
-                            <table class="table table-bordered align-middle mb-0">
-                                <thead><tr><th>Classe</th><th>Cycle</th><th>Filière</th><th class="text-center">Promotion</th><th class="text-center">Groupe</th>@if($peutParametrer)<th class="text-center">Action</th>@endif</tr></thead>
-                                <tbody>
-                                    @foreach($cohortes as $cohorte)
-                                        <tr>
-                                            <td class="fw-bold">{{ $cohorte->nom_classe }}</td>
-                                            <td>{{ $cycles->firstWhere('id_cycle', $cohorte->id_cycle)?->code ?? '—' }}</td>
-                                            <td>{{ $filieres->firstWhere('id_filiere', $cohorte->id_filiere)?->code ?? '—' }}</td>
-                                            <td class="text-center">{{ $cohorte->promotion }}</td>
-                                            <td class="text-center">{{ $cohorte->groupe ?? '—' }}</td>
-                                            @if($peutParametrer)
-                                                <td class="text-center"><button type="button" class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#cohorteModal-{{ $cohorte->id_classe }}" title="{{ __('configuration.modifier') }}"><i class="bi bi-pencil text-warning"></i></button></td>
-                                            @endif
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    @endif
-                </div>
-            </div>
-
+                <div class="tab-pane fade {{ $actif('referentiel') ? 'show active' : '' }}" id="referentiel" role="tabpanel">
             {{-- Chargement d'un référentiel de modules --}}
             @if($peutParametrer)
                 <div class="card theme-card shadow-sm">
@@ -231,6 +248,8 @@
                     </form>
                 </div>
             @endif
+                </div>
+            </div>
         </div>
     </div>
 
@@ -317,4 +336,5 @@
             </div>
         @endforeach
     @endif
+    @include('modulaire._onglets')
 @endsection

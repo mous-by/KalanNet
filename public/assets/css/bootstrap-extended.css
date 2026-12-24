@@ -811,3 +811,24 @@
 	color: #16191d;
 	border-color: rgb(0 0 0 / 12%);
 }
+/* Classes de Bootstrap 5.3 (fonds et textes atténués) utilisées par les vues : absentes de Bootstrap 5.0.2,
+   elles laissaient les badges d'état invisibles (texte blanc sur fond transparent). */
+.bg-primary-subtle { background-color: #cfe2ff !important; }
+.bg-secondary-subtle { background-color: #e2e3e5 !important; }
+.bg-success-subtle { background-color: #d1e7dd !important; }
+.bg-info-subtle { background-color: #cff4fc !important; }
+.bg-warning-subtle { background-color: #fff3cd !important; }
+.bg-danger-subtle { background-color: #f8d7da !important; }
+.bg-light-subtle { background-color: #fcfcfd !important; }
+.text-primary-emphasis { color: #052c65 !important; }
+.text-secondary-emphasis { color: #2b2f32 !important; }
+.text-success-emphasis { color: #0a3622 !important; }
+.text-info-emphasis { color: #055160 !important; }
+.text-warning-emphasis { color: #664d03 !important; }
+.text-danger-emphasis { color: #58151c !important; }
+.border-primary-subtle { border-color: #9ec5fe !important; }
+.border-success-subtle { border-color: #a3cfbb !important; }
+.border-warning-subtle { border-color: #ffe69c !important; }
+.border-danger-subtle { border-color: #f1aeb5 !important; }
+.border-light-subtle { border-color: #e9ecef !important; }
+.badge.bg-success-subtle, .badge.bg-warning-subtle, .badge.bg-info-subtle, .badge.bg-danger-subtle, .badge.bg-secondary-subtle, .badge.bg-primary-subtle { font-weight: 600; }

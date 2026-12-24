@@ -107,10 +107,12 @@ class DocumentsModulairesController extends Controller
         $lignes = $avec ? $d['avec'] : $d['sans'];
 
         if ($request->query('format') === 'xlsx') {
-            $entetes = $avec ? ['N°', 'Nom', 'Prénom', 'Matricule', 'Modules validés', 'Modules à reprendre'] : ['N°', 'Nom', 'Prénom', 'Matricule', 'Moyenne', 'Mention'];
+            $colonnes = $d['modules']->map(fn ($m) => 'M'.$m->numero)->all();
+            $entetes = $avec ? ['N°', 'Nom', 'Prénom', 'Matricule', ...$colonnes, 'Modules validés', 'Modules à reprendre'] : ['N°', 'Nom', 'Prénom', 'Matricule', ...$colonnes, 'Moyenne', 'Mention'];
 
             return ExcelTableau::telecharger($titre, [...$this->contexte($doc), "{$d['evalues']} module(s) évalué(s) sur {$d['referentiel']}"], $entetes,
                 $lignes->values()->map(fn ($l, $i) => [$i + 1, $l['apprenant']->nom_eleve, $l['apprenant']->prenom_eleve, $l['apprenant']->matricule,
+                    ...$d['modules']->map(fn ($m) => $l['notes'][$m->id_module]['retenue'])->all(),
                     ...($avec ? [$l['valides'].'/'.$d['evalues'], implode(', ', $l['a_reprendre'])] : [$l['moyenne_competences'], $l['mention']])]),
                 $this->fichier($doc, $avec ? 'avec-dette' : 'sans-dette', 'xlsx'));
         }
@@ -118,7 +120,7 @@ class DocumentsModulairesController extends Controller
         return $this->pdf('dettes', $doc, [
             'titre' => $titre, 'avec' => $avec, 'lignes' => $lignes, 'd' => $d,
             'verification' => $doc->verification($avec ? 'LA' : 'LS', (int) $doc->classe->promotion),
-        ], $this->fichier($doc, $avec ? 'avec-dette' : 'sans-dette'));
+        ], $this->fichier($doc, $avec ? 'avec-dette' : 'sans-dette'), $d['modules']->count() > 22 ? 'a3' : 'a4', 'landscape');
     }
 
     /**

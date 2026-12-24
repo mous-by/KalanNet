@@ -43,6 +43,7 @@ class TransmissionsModulairesController extends Controller
             'a_reprendre' => $l['a_reprendre'],
             'moyenne' => $l['moyenne_competences'],
             'mention' => $l['mention'],
+            'notes' => $d['modules']->mapWithKeys(fn ($m) => [$m->numero => $l['notes'][$m->id_module]['retenue']])->all(),
         ])->all();
         $titre = ($avec ? 'Apprenants n\'ayant pas validé tous les modules' : 'Apprenants ayant validé tous les modules')
             .($doc->palier ? ' – '.$doc->cycle->palier_code : '');
@@ -55,7 +56,7 @@ class TransmissionsModulairesController extends Controller
             'sorte' => $data['sorte'],
             'palier' => $doc->palier,
             'titre' => $titre,
-            'donnees' => json_encode(['entete' => $entete, 'lignes' => $lignes, 'evalues' => $d['evalues'], 'referentiel' => $d['referentiel'], 'effectif' => $doc->apprenants->count()], JSON_UNESCAPED_UNICODE),
+            'donnees' => json_encode(['entete' => $entete, 'lignes' => $lignes, 'evalues' => $d['evalues'], 'modules' => $d['modules']->pluck('numero')->all(), 'referentiel' => $d['referentiel'], 'effectif' => $doc->apprenants->count()], JSON_UNESCAPED_UNICODE),
             'transmis_par' => Auth::id(),
             'created_at' => now(),
             'updated_at' => now(),
@@ -93,7 +94,11 @@ class TransmissionsModulairesController extends Controller
             ->first(['t.*']) ?? abort(404);
         $d = json_decode($t->donnees, true);
 
+        // Listes transmises depuis l'ajout des notes : grille en paysage (A3 au-delà de 22 modules).
+        $modules = count($d['modules'] ?? []);
+
         return Pdf::loadView('pdf.modulaire.transmission', ['t' => $t, 'd' => $d, 'e' => $d['entete']])
+            ->setPaper($modules > 22 ? 'a3' : 'a4', $modules ? 'landscape' : 'portrait')
             ->stream(Str::slug(($d['entete']['classe'] ?? 'liste').'-'.$t->sorte.'-dette').'.pdf');
     }
 

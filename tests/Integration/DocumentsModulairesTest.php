@@ -110,8 +110,9 @@ class DocumentsModulairesTest extends IntegrationTestCase
         $this->assertNull($this->ligneDe($sans, 'Bakary'));
 
         $avec = $this->excel($this->base().'/dettes/avec?format=xlsx');
-        $this->assertEquals(['1/2', '2'], array_slice($this->ligneDe($avec, 'Awa'), 4, 2));
-        $this->assertEquals(['1/2', '1'], array_slice($this->ligneDe($avec, 'Bakary'), 4, 2));
+        // Notes des modules 1 et 2 (comme sur la liste de l'IFP), puis modules validés et à reprendre.
+        $this->assertEquals([75, 50, '1/2', '2'], array_slice($this->ligneDe($avec, 'Awa'), 4, 4));
+        $this->assertEquals(['1/2', '1'], array_slice($this->ligneDe($avec, 'Bakary'), 6, 2));
         $this->assertNull($this->ligneDe($avec, 'Coumba'));
 
         $liste = $this->excel($this->base().'/liste?format=xlsx');
