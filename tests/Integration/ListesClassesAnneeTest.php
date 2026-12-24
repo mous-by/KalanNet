@@ -29,12 +29,18 @@ class ListesClassesAnneeTest extends IntegrationTestCase
         $html = $this->actingAs($admin)->withSession($session)->get('/pedagogie/timetable')->assertOk()->getContent();
         $this->assertStringNotContainsString('value="' . $sortie->id_classe . '"', $html);
 
-        foreach (['/eleves/dossiers', '/enseignants/presences'] as $url) {
+        foreach (['/eleves/dossiers', '/enseignants/presences', '/fournitures', '/eleves/photos', '/inscriptions', '/finances/planifications'] as $url) {
             $reponse = $this->actingAs($admin)->withSession($session)->get($url);
+            $this->assertContains($reponse->status(), [200, 302, 403, 404], $url);
             if ($reponse->status() === 200) {
                 $this->assertStringNotContainsString('value="' . $sortie->id_classe . '"', $reponse->getContent(), $url);
             }
         }
+
+        // Configuration › Formation modulaire : promotion sortie masquée, visible avec « toutes ».
+        $config = $this->actingAs($admin)->withSession($session)->get('/configuration/modulaire')->assertOk();
+        $config->assertDontSee('>'.e($sortie->nom_classe).'<', false)->assertSee('masquée(s)');
+        $this->actingAs($admin)->withSession($session)->get('/configuration/modulaire?annee=toutes')->assertOk()->assertSee(e($sortie->nom_classe), false);
 
         // Classe déjà choisie : gardée.
         $toutes = Classe::where('idEcole', $ecole)->get();

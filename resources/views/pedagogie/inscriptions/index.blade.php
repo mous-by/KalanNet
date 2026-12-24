@@ -394,7 +394,7 @@
                                         <label class="form-label small fw-bold text-uppercase">{{ __('inscriptions.label_classe_actuelle') }} <span class="text-danger">*</span></label>
                                         <select name="source_classe_id" class="form-select rounded-3" required data-reinscription-source-class>
                                             <option value="">{{ __('inscriptions.choose_classe_generic') }}</option>
-                                            @foreach($classes as $classe)
+                                            @foreach(($classesSource ?? $classes) as $classe)
                                                 @php
                                                     preg_match('/\d+/', \Illuminate\Support\Str::ascii((string) $classe->nom_classe), $classeLevelMatch);
                                                     $classeLevel = $classeLevelMatch[0] ?? '';

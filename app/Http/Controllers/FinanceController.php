@@ -568,6 +568,7 @@ class FinanceController extends Controller
             });
 
         $mode = 'modification';
+        $classes = \App\Support\ClassesAnnee::pourListe($classes, $request->input('id_classes'), $request->input('id_annee'));
 
         return view('finances.planifications.create', compact('classes', 'annees', 'isPublicSchool', 'existantes', 'mode'));
     }
@@ -1181,9 +1182,9 @@ class FinanceController extends Controller
             return $redirect;
         }
         $annees = AnneeScolaire::orderByDesc('id_anneeScolaire')->get();
-        $classes = Classe::where('idEcole', $idEcole)->orderBy('nom_classe')->get();
-        $caisse = Caisse::where('id_ecole', $idEcole)->where('status', 1)->first();
         $filters = $request->only(['annee_scolaire_id', 'classe_id']);
+        $classes = \App\Support\ClassesAnnee::pourListe(Classe::where('idEcole', $idEcole)->orderBy('nom_classe')->get(), $filters['classe_id'] ?? null, $filters['annee_scolaire_id'] ?? null);
+        $caisse = Caisse::where('id_ecole', $idEcole)->where('status', 1)->first();
 
         // Sans année choisie : toutes les années encore dues, car l'État
         // paie souvent avec plusieurs années de retard.

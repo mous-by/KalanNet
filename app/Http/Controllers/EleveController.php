@@ -326,7 +326,8 @@ class EleveController extends Controller
     {
         $this->authorizePermission('eleves_modification');
         $idEcole = session('idEcole');
-        $classes = Classe::where('idEcole', $idEcole)->orderBy('nom_classe')->get(['id_classe', 'nom_classe']);
+        $classes = \App\Support\ClassesAnnee::pourListe(Classe::where('idEcole', $idEcole)->orderBy('nom_classe')
+            ->get(['id_classe', 'nom_classe', 'idEcole', 'mode_evaluation', 'promotion', 'id_cycle']), $request->query('classe'));
         $classe = $request->filled('classe') ? $classes->firstWhere('id_classe', $request->integer('classe')) : null;
 
         $eleves = $classe ? $this->elevesPourPhotos($idEcole, (int) $classe->id_classe) : collect();

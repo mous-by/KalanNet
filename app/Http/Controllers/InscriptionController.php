@@ -48,9 +48,9 @@ class InscriptionController extends Controller
         $reinscriptionFilters = $activeTab === 'reinscription' ? $this->defaultReinscriptionFilters($annees) : [];
         $reinscriptionPreview = null;
         $examenFinalGrade = ExamenNational::final(session('idEcole'))['grade'] ?? null;
-        $classes = \App\Support\ClassesAnnee::pourListe($classes, null, AnneeScolaire::enCours((int) session('idEcole')));
+        [$classes, $classesSource] = $this->listesInscription($classes);
 
-        return view('pedagogie.inscriptions.index', compact('classes', 'annees', 'parents', 'planifications', 'planificationRequired', 'planificationLabel', 'matieresLv2', 'eleves', 'activeTab', 'reinscriptionFilters', 'reinscriptionPreview', 'examenFinalGrade'));
+        return view('pedagogie.inscriptions.index', compact('classes', 'classesSource', 'annees', 'parents', 'planifications', 'planificationRequired', 'planificationLabel', 'matieresLv2', 'eleves', 'activeTab', 'reinscriptionFilters', 'reinscriptionPreview', 'examenFinalGrade'));
     }
 
     public function create()
@@ -558,6 +558,24 @@ class InscriptionController extends Controller
             ->with('success', 'Réinscription enregistrée avec succès.');
     }
 
+    /**
+     * Listes déroulantes : les cohortes modulaires en formation cette année (promotions sorties masquées) ; pour la
+     * classe de départ d'une réinscription, aussi celles de l'année précédente (diplômés sortants à enregistrer).
+     */
+    private function listesInscription($classes, array $garder = []): array
+    {
+        $idEcole = (int) session('idEcole');
+        $enCours = AnneeScolaire::enCours($idEcole ?: null);
+        $precedente = $enCours ? AnneeScolaire::query()->whereDate('date_debut', '<', $enCours->date_debut)->orderByDesc('date_debut')->first() : null;
+        $garder = array_values(array_filter($garder));
+        $annee = \App\Support\ClassesAnnee::pourListe($classes, $garder, $enCours);
+        $source = $precedente
+            ? $classes->whereIn('id_classe', $annee->pluck('id_classe')->merge(\App\Support\ClassesAnnee::pourListe($classes, $garder, $precedente)->pluck('id_classe'))->all())->values()
+            : $annee;
+
+        return [$annee, $source];
+    }
+
     private function reinscriptionContext(Request $request): array
     {
         $classes = Classe::where('idEcole', session('idEcole'))->orderBy('nom_classe')->get();
@@ -583,9 +601,11 @@ class InscriptionController extends Controller
             array_filter($request->only(['source_classe_id', 'source_annee_id', 'target_annee_id', 'target_classe_id', 'date_reinscription']), fn ($value) => $value !== null && $value !== '')
         );
         $examenFinalGrade = ExamenNational::final(session('idEcole'))['grade'] ?? null;
+        [$classes, $classesSource] = $this->listesInscription($classes, $request->only(['source_classe_id', 'target_classe_id']));
 
         return compact(
             'classes',
+            'classesSource',
             'annees',
             'parents',
             'planifications',

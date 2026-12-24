@@ -45,8 +45,21 @@
                 </div>
                 <div class="card-body">
                     <p class="text-muted small mb-3">Une classe par cycle, filière, promotion (année d'entrée) et groupe, par exemple « BT AA 2025 G1 ». Les apprenants y restent d'une année à l'autre : on les réinscrit dans la même classe, avec les frais de l'année.</p>
+                    <form method="GET" class="d-flex align-items-center flex-wrap gap-2 mb-3">
+                        <label for="cohortes_annee" class="small fw-bold text-muted text-uppercase mb-0">Année scolaire</label>
+                        <select id="cohortes_annee" name="annee" class="form-select form-select-sm w-auto" data-sans-recherche onchange="this.form.submit()">
+                            @foreach($annees as $a)
+                                <option value="{{ $a->id_anneeScolaire }}" @selected($annee && (int) $annee->id_anneeScolaire === (int) $a->id_anneeScolaire)>{{ $a->annee }}</option>
+                            @endforeach
+                            <option value="{{ \App\Support\ClassesAnnee::TOUTES }}" @selected(!$annee)>Toutes les années</option>
+                        </select>
+                        @if($annee && $masquees > 0)
+                            <span class="small text-muted">{{ $masquees }} promotion(s) sortie(s) ou pas encore entrée(s) masquée(s) ·
+                                <a href="{{ route('configuration.modulaire', ['annee' => \App\Support\ClassesAnnee::TOUTES]) }}">tout afficher</a></span>
+                        @endif
+                    </form>
                     @if($cohortes->isEmpty())
-                        <p class="text-muted text-center py-2 mb-0">{{ $cycles->isEmpty() || $filieres->isEmpty() ? 'Créez d\'abord un cycle et une filière.' : 'Aucune classe modulaire.' }}</p>
+                        <p class="text-muted text-center py-2 mb-0">{{ $cycles->isEmpty() || $filieres->isEmpty() ? 'Créez d\'abord un cycle et une filière.' : ($masquees > 0 ? 'Aucune classe en formation pour cette année.' : 'Aucune classe modulaire.') }}</p>
                     @else
                         <div class="table-responsive">
                             <table class="table table-bordered align-middle mb-0">

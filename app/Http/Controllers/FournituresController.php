@@ -181,9 +181,10 @@ class FournituresController extends Controller
     {
         $this->autoriser();
         $idEcole = session('idEcole');
-        $classes = Classe::where('idEcole', $idEcole)->orderBy('nom_classe')->get()->filter(fn ($c) => Lv2::classeConcernee($c))->values();
         $annees = AnneeScolaire::orderByDesc('id_anneeScolaire')->get();
         $idAnnee = (int) ($request->query('id_annee') ?: \App\Support\AnneeAffichee::id($idEcole ? (int) $idEcole : null));
+        $classes = \App\Support\ClassesAnnee::pourListe(Classe::where('idEcole', $idEcole)->orderBy('nom_classe')->get()->filter(fn ($c) => Lv2::classeConcernee($c))->values(),
+            $request->query('id_classe'), $idAnnee);
         $classe = $classes->firstWhere('id_classe', (int) $request->query('id_classe'));
         $eleves = $classe
             ? Eleve::where('id_ecole', $idEcole)->where('id_classe', $classe->id_classe)->where('id_annee', $idAnnee)->where('etat_dossier', 0)

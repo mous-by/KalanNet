@@ -36,8 +36,11 @@ class FormationModulaireController extends Controller
         $filieres = Filiere::query()->whereNotNull('code')->with('cycle')->withCount('modules')->orderBy('code')->get();
         $referentiel = Referentiels::lire('ifp_segou');
         $codesPresents = $filieres->pluck('code')->all();
-        $cohortes = Classe::query()->where('mode_evaluation', Classe::MODE_MODULAIRE)
+        // Promotions sorties masquées : seulement les cohortes de l'année choisie (« toutes » pour tout voir).
+        $toutes = Classe::query()->where('mode_evaluation', Classe::MODE_MODULAIRE)
             ->orderByDesc('promotion')->orderBy('nom_classe')->get();
+        $annee = \App\Support\ClassesAnnee::choisie(request()->query('annee'), $ecole?->idEcole ? (int) $ecole->idEcole : null);
+        $cohortes = \App\Support\ClassesAnnee::filtrer($toutes, $annee);
 
         return view('configuration.modulaire.index', [
             'ecole' => $ecole,
@@ -46,6 +49,9 @@ class FormationModulaireController extends Controller
             'referentiel' => $referentiel,
             'codesPresents' => $codesPresents,
             'cohortes' => $cohortes,
+            'annee' => $annee,
+            'annees' => \App\Support\ClassesAnnee::annees(),
+            'masquees' => $toutes->count() - $cohortes->count(),
             'peutParametrer' => Acces::peutParametrer(),
         ]);
     }
