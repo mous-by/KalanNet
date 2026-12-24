@@ -53,7 +53,8 @@ class SaisieRapideNotesController extends EvaluationController
         $numero = (int) substr($data['periode'], 1);
         $ordre = $classe->ordreEnseignement;
         $avecMois = Ordres::surDix($ordre) || $ordre === 'fondamentale2';
-        $avecTrimestre = !Ordres::surDix($ordre);
+        // Fondamental I : trimestres seulement en 6e année (en plus des compositions mensuelles).
+        $avecTrimestre = !Ordres::surDix($ordre) || \App\Support\TrimestreFondamental1::concerne($classe);
         if (($type === 'm' && (!$avecMois || !isset(self::MOIS[$numero]))) || ($type === 't' && (!$avecTrimestre || !Trimestre::whereKey($numero)->exists()))) {
             throw ValidationException::withMessages(['periode' => 'Cette période ne convient pas à cette classe.']);
         }
@@ -100,13 +101,24 @@ class SaisieRapideNotesController extends EvaluationController
         return isset($sansNumero[$c['rang'] - 1]) ? (int) $sansNumero[$c['rang'] - 1]->id_evaluation : null;
     }
 
+    /** Matières saisissables : celles de la fiche ; au trimestre d'une 6e année du Fondamental I, les matières composées. */
+    private function matieresDeLaSaisie(array $c)
+    {
+        $lignes = $this->matieresPourFiches($c['classe']);
+        if (\App\Support\TrimestreFondamental1::trimestre($c['classe'], $c['mois'])) {
+            $lignes = $lignes->filter(fn ($l) => \App\Support\TrimestreFondamental1::matiereComposee($c['classe'], (int) $l->id_matiere))->values();
+        }
+
+        return $lignes;
+    }
+
     /** Matières de la classe (celles de l'enseignant connecté seulement), élèves et notes déjà saisies. */
     public function charger(Request $request)
     {
         $this->autoriser();
         $c = $this->choix($request);
 
-        $matieres = $this->matieresPourFiches($c['classe'])->map(function (LigneClasse $ligne) use ($c) {
+        $matieres = $this->matieresDeLaSaisie($c)->map(function (LigneClasse $ligne) use ($c) {
             $idEvaluation = $this->evaluationExistante($c, (int) $ligne->id_matiere);
             $notes = $idEvaluation
                 ? LigneEvaluation::where('id_evaluation', $idEvaluation)->pluck('note', 'id_eleve')
@@ -129,7 +141,7 @@ class SaisieRapideNotesController extends EvaluationController
 
         return response()->json([
             'classe' => $c['classe']->nom_classe,
-            'sur' => $this->maxNoteFor($c['note']),
+            'sur' => $this->maxNoteFor($c['note'], $c['classe'], $c['mois']),
             'matieres' => $matieres,
             'a_valider' => $this->saisieAValider($c['classe']),
         ]);
@@ -140,7 +152,7 @@ class SaisieRapideNotesController extends EvaluationController
     {
         $this->autoriser();
         $c = $this->choix($request);
-        $sur = $this->maxNoteFor($c['note']);
+        $sur = $this->maxNoteFor($c['note'], $c['classe'], $c['mois']);
         $data = $request->validate([
             'date_evaluation' => 'nullable|date',
             'notes' => 'required|array',
@@ -148,7 +160,7 @@ class SaisieRapideNotesController extends EvaluationController
             'notes.*.*' => ['nullable', 'regex:/^\s*\d{1,3}([.,]\d{1,2})?\s*$/'],
         ], ['notes.*.*.regex' => 'Une note n\'est pas un nombre valide (ex. 12 ou 12,5).']);
 
-        $lignes = $this->matieresPourFiches($c['classe'])->keyBy('id_matiere');
+        $lignes = $this->matieresDeLaSaisie($c)->keyBy('id_matiere');
         $user = Auth::user();
         $aValider = $this->saisieAValider($c['classe']);
         $periode = $c['mois'] ? self::MOIS[$c['mois']] : (Trimestre::find($c['id_trimestre'])?->nom_trimestre ?? '');

@@ -83,6 +83,7 @@ class SuppressionEcole
                     ['note', ['id_ecole' => $e]],
                     ['ligneclasse', ['id_classe' => $ids['classes']]],
                     ['classe_maitres', ['id_classe' => $ids['classes']]], // maîtres des classes du Jardin
+                    ['matieres_trimestre_classe', ['id_classe' => $ids['classes']]], // Fondamental I, 6e année
                     ['emploi_du_temps_grilles', ['id_classe' => $ids['classes']]],
                     ['note_classe_choix', ['id_classe' => $ids['classes']]],
                     ['domaines', ['id_ecole' => $e]],

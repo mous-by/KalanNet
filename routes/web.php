@@ -162,6 +162,7 @@ Route::middleware(['auth'])->group(function () {
 
     // Classes
     Route::get('/classes', [ClasseController::class, 'index'])->name('classes.index');
+    Route::put('/classes/{id}/matieres-trimestre', [ClasseController::class, 'matieresTrimestre'])->whereNumber('id')->name('classes.matieres-trimestre');
     Route::get('/classes/associations/officielles', [ClasseController::class, 'associations'])->name('classes.associations');
     Route::put('/classes/associations/officielles', [ClasseController::class, 'updateAssociations'])->name('classes.associations.update');
     Route::get('/classes/create', [ClasseController::class, 'create'])->name('classes.create');

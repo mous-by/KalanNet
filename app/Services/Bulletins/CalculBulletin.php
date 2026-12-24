@@ -33,6 +33,8 @@ class CalculBulletin
     private Collection $resultats;
     /** id_matiere => id_evaluation du seul devoir retenu pour la note de classe. */
     private array $choixNoteClasse = [];
+    /** Matières composées au trimestre (Fondamental I, 6e année). @var array<int>|null */
+    private ?array $matieresTrimestre = null;
 
     public function __construct(
         private Classe $classe,
@@ -160,6 +162,12 @@ class CalculBulletin
             ->reject(fn ($l) => $l->est_lv2 && (int) $l->id_matiere !== (int) $eleve->id_matiere_lv2)
             ->map(fn ($l) => $this->calculerMatiere(clone $l, $notesParMatiere->get($l->id_matiere, collect())))
             ->values();
+        // Trimestre du Fondamental I (6e année) : seulement les matières composées au trimestre (cochées pour la
+        // classe ; à défaut, celles qui ont des notes), les autres ne comptent pas dans la moyenne.
+        if ($this->mois === null && Ordres::surDix($this->ordre)) {
+            $choisies = $this->matieresTrimestre ??= \App\Support\TrimestreFondamental1::matieres((int) $this->classe->id_classe);
+            $matieres = $matieres->filter(fn ($m) => $choisies !== [] ? in_array((int) $m->id_matiere, $choisies, true) : $notesParMatiere->has($m->id_matiere))->values();
+        }
 
         $apercu = (object) array_merge((array) $eleve, $entete);
 
@@ -231,8 +239,12 @@ class CalculBulletin
                 ? (float) $nt10->avg()
                 : (($noteClasse ?? 0) + ($noteCompo ?? 0)) / 2;
             $matiere->M_Coef = $matiere->M_Gle * $matiere->coef;
-        } elseif (Ordres::surDix($this->ordre) && $this->calcul !== 'principales') {
+        } elseif (Ordres::surDix($this->ordre) && $this->calcul !== 'principales' && ($this->mois !== null || ($noteClasse === null && $noteCompo === null))) {
             $matiere->M_Gle = (float) $matiere->NT10;
+            $matiere->M_Coef = $matiere->M_Gle;
+        } elseif (Ordres::surDix($this->ordre) && $this->calcul !== 'principales') {
+            // Trimestre de 6e année du Fondamental I : (devoirs + 2 × composition) / 3, sur 10.
+            $matiere->M_Gle = ($matiere->M_Class + $matiere->M_Compo) / 3;
             $matiere->M_Coef = $matiere->M_Gle;
         } elseif ($noteClasse === null && $noteCompo === null && $nt10->isNotEmpty()) {
             // Compositions mensuelles (Fondamental I) avec un modèle à coefficients : la note du mois.

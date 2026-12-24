@@ -34,7 +34,7 @@
                     <select id="sr_classe" class="form-select form-select-lg" data-sans-recherche>
                         <option value="">Choisir la classe</option>
                         @foreach($classes as $classe)
-                            <option value="{{ $classe->id_classe }}" data-ordre="{{ $classe->ordreEnseignement }}">{{ $classe->nom_classe }}</option>
+                            <option value="{{ $classe->id_classe }}" data-ordre="{{ $classe->ordreEnseignement }}" data-trimestre-f1="{{ \App\Support\TrimestreFondamental1::concerne($classe) ? 1 : 0 }}">{{ $classe->nom_classe }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -183,8 +183,10 @@
 
     // Périodes possibles selon la classe : mois au Fondamental I, trimestre ou mois au Fondamental II, trimestre ailleurs.
     function periodes() {
-        const ordre = $('#sr_classe').selectedOptions[0]?.dataset.ordre || '';
-        const mois = ordre === 'fondamentale1' || ordre === 'fondamentale2', trimestre = ordre !== 'fondamentale1';
+        const option = $('#sr_classe').selectedOptions[0];
+        const ordre = option?.dataset.ordre || '';
+        // Fondamental I : trimestre aussi en 6e année.
+        const mois = ordre === 'fondamentale1' || ordre === 'fondamentale2', trimestre = ordre !== 'fondamentale1' || option?.dataset.trimestreF1 === '1';
         $('#sr_periode').querySelectorAll('option[data-genre]').forEach((o) => {
             const ok = o.dataset.genre === 'm' ? mois : trimestre;
             o.hidden = !ok; o.disabled = !ok;

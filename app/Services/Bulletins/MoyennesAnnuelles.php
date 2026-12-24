@@ -54,8 +54,11 @@ class MoyennesAnnuelles
         $mois = (clone $notes)->whereNotNull('mois')->distinct()->pluck('mois')->map(fn ($m) => (int) $m)->filter()->values();
         $trimestres = (clone $notes)->whereNull('mois')->whereNotNull('id_trimestre')->distinct()->pluck('id_trimestre')->map(fn ($t) => (int) $t)->values();
 
-        // Fondamental I : compositions mensuelles si la classe en a ; sinon trimestres.
-        $parMois = Ordres::surDix($this->classe->ordreEnseignement) ? $mois->isNotEmpty() : $trimestres->isEmpty() && $mois->isNotEmpty();
+        // Fondamental I : compositions mensuelles si la classe en a ; sinon trimestres. En 6e année, la moyenne
+        // annuelle est celle des trimestres dès que la classe en a composé.
+        $parMois = Ordres::surDix($this->classe->ordreEnseignement)
+            ? $mois->isNotEmpty() && !($trimestres->isNotEmpty() && \App\Support\TrimestreFondamental1::concerne($this->classe))
+            : $trimestres->isEmpty() && $mois->isNotEmpty();
 
         if ($parMois) {
             // Année scolaire : de septembre à août.

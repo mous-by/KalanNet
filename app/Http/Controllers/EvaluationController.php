@@ -23,6 +23,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use App\Support\Ordres;
+use App\Support\TrimestreFondamental1;
 
 class EvaluationController extends Controller
 {
@@ -226,7 +227,7 @@ class EvaluationController extends Controller
         $this->authorizeClasse($classe);
 
         $details = $this->triParNom($details);
-        $maxNote = $this->maxNoteFor($firstLine?->noteType);
+        $maxNote = $this->maxNoteFor($firstLine?->noteType, $firstLine?->classe, $firstLine?->mois);
         $ecole = Ecole::withoutGlobalScopes()->find($classe->idEcole ?: session('idEcole'));
 
         $pdf = Pdf::loadView('pdf.evaluation_notes', compact('evaluation', 'details', 'matiere', 'classe', 'maxNote', 'ecole'))
@@ -488,7 +489,7 @@ class EvaluationController extends Controller
         $this->authorizeEvaluationLines($details);
         $this->authorizeClasse($details->first()->classe);
 
-        $maxNote = $this->maxNoteFor($details->first()->noteType);
+        $maxNote = $this->maxNoteFor($details->first()->noteType, $details->first()->classe, $details->first()->mois);
         $data = $request->validate([
             'id_ligneEvaluation' => 'required|array|min:1',
             'id_ligneEvaluation.*' => 'required|integer|exists:ligne_evaluation,id_ligneEvaluation',
@@ -664,8 +665,18 @@ class EvaluationController extends Controller
         }
         $this->ensureTeacherCanEvaluate((int) $data['id_classe'], (int) $data['id_matiere']);
         if (Ordres::surDix($classe?->ordreEnseignement)) {
+            // 6e année : un trimestre (sur 10) est possible en plus des compositions mensuelles, pour les matières
+            // composées au trimestre.
+            if (empty($data['mois']) && !empty($data['id_trimestre']) && TrimestreFondamental1::concerne($classe)) {
+                if (!TrimestreFondamental1::matiereComposee($classe, (int) $data['id_matiere'])) {
+                    throw ValidationException::withMessages(['id_matiere' => 'Cette matière n\'est pas composée au trimestre dans cette classe (voir la page de la classe : « Matières composées au trimestre »).']);
+                }
+                $data['mois'] = null;
+                return $data;
+            }
             if (empty($data['mois'])) {
-                throw ValidationException::withMessages(['mois' => 'Le mois est obligatoire pour cette classe.']);
+                throw ValidationException::withMessages(['mois' => TrimestreFondamental1::concerne($classe)
+                    ? 'Choisissez un mois (composition mensuelle) ou un trimestre.' : 'Le mois est obligatoire pour cette classe.']);
             }
             $data['id_trimestre'] = null;
             return $data;
@@ -898,11 +909,13 @@ class EvaluationController extends Controller
         return (float) str_replace(',', '.', (string) $value);
     }
 
-    protected function maxNoteFor(?Note $note): float
+    protected function maxNoteFor(?Note $note, ?Classe $classe = null, mixed $mois = null): float
     {
         $value = (float) ($note?->valeur ?? 20);
+        $value = $value > 0 ? $value : 20;
 
-        return $value > 0 ? $value : 20;
+        // Fondamental I, trimestre de 6e année : notes sur 10, quel que soit le type de note.
+        return TrimestreFondamental1::trimestre($classe, $mois) ? min($value, 10.0) : $value;
     }
 
     protected function validationColumns(string $status): array

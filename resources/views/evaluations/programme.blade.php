@@ -53,7 +53,7 @@
                         <select name="id_classe" id="id_classe" class="form-select" required>
                             <option value="">Choisir une classe</option>
                             @foreach($classes as $classe)
-                                <option value="{{ $classe->id_classe }}" data-ordre="{{ $classe->ordreEnseignement }}" @selected(old('id_classe', $first->id_classe) == $classe->id_classe)>{{ $classe->nom_classe }}</option>
+                                <option value="{{ $classe->id_classe }}" data-ordre="{{ $classe->ordreEnseignement }}" data-trimestre-f1="{{ \App\Support\TrimestreFondamental1::concerne($classe) ? 1 : 0 }}" @selected(old('id_classe', $first->id_classe) == $classe->id_classe)>{{ $classe->nom_classe }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -128,16 +128,24 @@
             choixTrimestre.addEventListener('change', () => { if (choixTrimestre.value && moisField.style.display !== 'none' && trimestreField.style.display !== 'none') choixMois.value = ''; });
 
             function syncPeriodMode() {
-                const ordre = classeSelect.options[classeSelect.selectedIndex]?.dataset.ordre || '';
-                const isFondamentale1 = ordre === 'fondamentale1';
+                const option = classeSelect.options[classeSelect.selectedIndex];
+                const ordre = option?.dataset.ordre || '';
+                // Fondamental I : mois seulement, sauf en 6e année (trimestre ou mois, comme au Fondamental II).
+                const sixieme = ordre === 'fondamentale1' && option?.dataset.trimestreF1 === '1';
+                const isFondamentale1 = ordre === 'fondamentale1' && !sixieme;
                 // Fondamental II : trimestre, ou mois pour une composition mensuelle (bulletin du mois, hors trimestre).
-                const avecMois = isFondamentale1 || ordre === 'fondamentale2';
+                const avecMois = ordre === 'fondamentale1' || ordre === 'fondamentale2';
                 trimestreField.style.display = isFondamentale1 ? 'none' : '';
                 moisField.style.display = avecMois ? '' : 'none';
                 trimestreField.querySelectorAll('select').forEach(select => select.disabled = isFondamentale1);
                 moisField.querySelectorAll('select').forEach(select => select.disabled = !avecMois);
                 const aide = moisField.querySelector('[data-aide-mensuelle]');
-                if (aide) aide.hidden = ordre !== 'fondamentale2';
+                if (aide) {
+                    aide.hidden = ordre !== 'fondamentale2' && !sixieme;
+                    aide.textContent = sixieme
+                        ? '6e année : choisissez un mois pour une composition mensuelle, ou un trimestre (notes sur 10, matières composées au trimestre seulement).'
+                        : 'Fondamental II : choisissez un mois seulement pour une composition mensuelle (bulletin du mois, hors moyenne du trimestre).';
+                }
             }
 
             function loadMatieres() {

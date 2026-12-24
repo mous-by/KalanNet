@@ -85,6 +85,40 @@
             </div>
         @endif
 
+        {{-- Fondamental I, 6e année : trimestres (sur 10) en plus des compositions mensuelles, pour certaines matières --}}
+        @if($trimestreF1 ?? false)
+            <div class="col-12">
+                <div class="card border-0 rounded-4 shadow-sm">
+                    <div class="card-body p-4">
+                        <h5 class="fw-bold mb-1"><i class="bi bi-calendar3-range me-2"></i>Matières composées au trimestre</h5>
+                        <p class="text-muted small mb-3">En 6e année, la classe compose aussi par trimestre (notes sur 10), en plus des compositions mensuelles, mais pas dans toutes les matières.
+                            Cochez celles composées au trimestre : seules elles pourront être programmées au trimestre et compteront dans sa moyenne. La moyenne annuelle est celle des trimestres.
+                            @if($matieresTrimestre === [])<br><strong>Aucune matière cochée pour l'instant :</strong> le trimestre retient les matières qui ont des notes.@endif
+                        </p>
+                        @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('classes_modification'))
+                            <form method="POST" action="{{ route('classes.matieres-trimestre', $classe->id_classe) }}">
+                                @csrf
+                                @method('PUT')
+                                <div class="row g-2 mb-3">
+                                    @foreach($classe->ligneClasses->unique('id_matiere') as $lc)
+                                        <div class="col-sm-6 col-lg-4">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="matieres[]" value="{{ $lc->id_matiere }}" id="mt{{ $lc->id_matiere }}" @checked(in_array((int) $lc->id_matiere, $matieresTrimestre, true))>
+                                                <label class="form-check-label" for="mt{{ $lc->id_matiere }}">{{ $lc->matiere->nom_matiere ?? 'N/A' }}</label>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                                <button class="btn btn-primary btn-sm"><i class="bi bi-check2 me-1"></i>Enregistrer</button>
+                            </form>
+                        @else
+                            <div class="small">{{ $classe->ligneClasses->whereIn('id_matiere', $matieresTrimestre)->map(fn ($lc) => $lc->matiere->nom_matiere ?? '')->unique()->implode(', ') ?: '—' }}</div>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        @endif
+
         <!-- Subjects and Teachers Table -->
         <div class="col-12">
             <div class="card border-0 rounded-4 shadow-sm overflow-hidden">

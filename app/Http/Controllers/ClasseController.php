@@ -212,7 +212,28 @@ class ClasseController extends Controller
             return redirect()->route('modulaire.classe', $classe->id_classe);
         }
 
-        return view('classes.show', compact('classe'));
+        $trimestreF1 = \App\Support\TrimestreFondamental1::concerne($classe);
+        $matieresTrimestre = $trimestreF1 ? \App\Support\TrimestreFondamental1::matieres((int) $classe->id_classe) : [];
+
+        return view('classes.show', compact('classe', 'trimestreF1', 'matieresTrimestre'));
+    }
+
+    /** Fondamental I, 6e année : matières composées au trimestre (en plus des compositions mensuelles). */
+    public function matieresTrimestre(Request $request, $id)
+    {
+        $this->authorizePermission('classes_modification');
+        $classe = Classe::findOrFail($id);
+        $user = Auth::user();
+        if ($user->droit !== 'SupAdmin' && (int) $user->idEcole !== (int) $classe->idEcole) {
+            abort(403);
+        }
+        abort_unless(\App\Support\TrimestreFondamental1::concerne($classe), 422, 'Réservé aux classes de 6e année du Fondamental I.');
+        $data = $request->validate(['matieres' => 'nullable|array', 'matieres.*' => 'integer']);
+        $n = \App\Support\TrimestreFondamental1::enregistrer($classe, $data['matieres'] ?? []);
+
+        return redirect()->route('classes.show', $classe->id_classe)->with('success', $n
+            ? "{$n} matière(s) composée(s) au trimestre enregistrée(s)."
+            : 'Aucune matière cochée : le trimestre retiendra les matières qui ont des notes.');
     }
 
     /**

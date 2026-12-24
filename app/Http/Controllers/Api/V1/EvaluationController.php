@@ -176,7 +176,7 @@ class EvaluationController extends WebEvaluationController
         $this->authorizeEvaluationLines($details);
         $this->authorizeClasse($details->first()->classe);
 
-        $maxNote = $this->maxNoteFor($details->first()->noteType);
+        $maxNote = $this->maxNoteFor($details->first()->noteType, $details->first()->classe, $details->first()->mois);
         $data = $request->validate([
             'id_ligneEvaluation' => 'required|array|min:1',
             'id_ligneEvaluation.*' => 'required|integer|exists:ligne_evaluation,id_ligneEvaluation',
