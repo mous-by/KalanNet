@@ -166,6 +166,11 @@ class EmargementController extends Controller
             $request->merge(['id_lecon' => null]);
         }
 
+        // Un enseignant émarge pour lui-même : sa fiche, même si le formulaire (application mobile) ne l'envoie pas.
+        if (strcasecmp((string) Auth::user()?->droit, 'enseignant') === 0 && Auth::user()->id_enseignant) {
+            $request->merge(['id_enseignant' => Auth::user()->id_enseignant]);
+        }
+
         $data = $request->validate([
             'id_enseignant' => 'required|integer|exists:enseignants,id_enseignant',
             'id_classe' => 'required|integer|exists:classe,id_classe',

@@ -107,7 +107,8 @@ export default function NewEmargementScreen() {
     setError(null);
     setIsSubmitting(true);
     const payload = {
-      id_enseignant: idEnseignant,
+      // Un enseignant émarge pour lui-même : sa fiche (le serveur la remplit aussi).
+      id_enseignant: isTeacher ? enseignantCours ?? null : idEnseignant,
       id_classe: idClasse,
       id_matiere: idMatiere,
       chapitre: chapitre || null,

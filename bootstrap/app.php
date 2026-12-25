@@ -42,6 +42,10 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\EnsureActiveSubscription::class,
             \App\Http\Middleware\UpdateLastActivity::class,
         ]);
+        // API : messages en français (ou la langue choisie par l'utilisateur), pas la langue du serveur.
+        $middleware->api(append: [
+            \App\Http\Middleware\Api\LangueApi::class,
+        ]);
         $middleware->validateCsrfTokens(except: [
             'abonnements/webhook/*',
         ]);

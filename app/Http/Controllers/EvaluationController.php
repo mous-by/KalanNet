@@ -649,11 +649,13 @@ class EvaluationController extends Controller
 
     protected function validateProgramme(Request $request): array
     {
+        // « 08h00 » (saisie mobile) comme « 08:00 » ; sinon after: ne sait pas comparer.
+        \App\Support\GrilleEmploiDuTemps::normaliserHeuresRequete($request);
         $data = $request->validate([
             'libeller' => 'required|string|max:150',
             'date_evaluation' => 'required|date',
-            'heure_debut' => 'required',
-            'heure_fin' => 'required|after:heure_debut',
+            'heure_debut' => 'required|date_format:H:i',
+            'heure_fin' => 'required|date_format:H:i|after:heure_debut',
             'id_classe' => 'required|integer|exists:classe,id_classe',
             'id_matiere' => 'required|integer|exists:matiere,id_matiere',
             'id_annee_scolaire' => 'required|integer|exists:anneescolaire,id_anneeScolaire',

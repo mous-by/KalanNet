@@ -14,6 +14,7 @@ import { api, apiErrorMessage } from '@/lib/api';
 import { getCached, setCached } from '@/lib/offlineCache';
 import { useApiGet } from '@/lib/useApi';
 import { AnneeScolaire, Classe, Trimestre } from '@/types/api';
+import { normaliserHeure } from '@/lib/heure';
 
 interface Note {
   id_note: number;
@@ -123,8 +124,8 @@ export default function EditProgrammeScreen() {
       id_note: idNote,
       libeller: libeller.trim(),
       date_evaluation: dateEvaluation,
-      heure_debut: heureDebut,
-      heure_fin: heureFin,
+      heure_debut: normaliserHeure(heureDebut),
+      heure_fin: normaliserHeure(heureFin),
     };
     try {
       if (!isOnline) {
@@ -177,8 +178,8 @@ export default function EditProgrammeScreen() {
       <SelectField label={requiredLabel('Type de note')} value={idNote} options={noteOptions} onChange={(v) => setIdNote(v as number)} />
       <TextInput mode="outlined" label={requiredLabel('Libellé')} value={libeller} onChangeText={setLibeller} style={styles.input} />
       <DateField label={requiredLabel("Date de l'évaluation")} value={dateEvaluation} onChange={setDateEvaluation} />
-      <TextInput mode="outlined" label={requiredLabel('Heure de début (HH:MM)')} value={heureDebut} onChangeText={setHeureDebut} placeholder="08:00" style={styles.input} />
-      <TextInput mode="outlined" label={requiredLabel('Heure de fin (HH:MM)')} value={heureFin} onChangeText={setHeureFin} placeholder="09:00" style={styles.input} />
+      <TextInput mode="outlined" label={requiredLabel('Heure de début (HH:MM)')} value={heureDebut} onChangeText={setHeureDebut} onBlur={() => setHeureDebut(normaliserHeure(heureDebut))} keyboardType="numbers-and-punctuation" placeholder="08:00" style={styles.input} />
+      <TextInput mode="outlined" label={requiredLabel('Heure de fin (HH:MM)')} value={heureFin} onChangeText={setHeureFin} onBlur={() => setHeureFin(normaliserHeure(heureFin))} keyboardType="numbers-and-punctuation" placeholder="09:00" style={styles.input} />
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
 

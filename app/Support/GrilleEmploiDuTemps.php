@@ -37,6 +37,19 @@ class GrilleEmploiDuTemps
     }
 
     /**
+     * Heures saisies « 8h », « 08h00 », « 8.30 » ou « 08:00:00 » ramenées à HH:MM dans la requête, avant la
+     * validation (date_format:H:i, after:…). Une valeur illisible est laissée telle quelle pour que la
+     * validation la refuse.
+     */
+    public static function normaliserHeuresRequete(\Illuminate\Http\Request $request, array $champs = ['heure_debut', 'heure_fin']): void
+    {
+        $request->merge(collect($champs)
+            ->filter(fn ($champ) => $request->filled($champ) && is_string($request->input($champ)))
+            ->mapWithKeys(fn ($champ) => [$champ => self::normaliserHeure($request->input($champ)) ?? $request->input($champ)])
+            ->all());
+    }
+
+    /**
      * Disposition de la grille : chaque cours enregistré (web ou mobile) trouve
      * une case. Un cours va dans la première ligne dont la plage contient son
      * heure de début et dont la case est libre ce jour-là ; sinon une ligne est

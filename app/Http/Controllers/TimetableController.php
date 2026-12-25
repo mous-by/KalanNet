@@ -610,9 +610,6 @@ class TimetableController extends Controller
     /** Heures saisies librement (application mobile : « 8:00 », « 8h00 ») ramenées au format 08:00. */
     protected function normaliserHeures(Request $request): void
     {
-        $request->merge(collect(['heure_debut', 'heure_fin'])
-            ->filter(fn ($champ) => $request->filled($champ))
-            ->mapWithKeys(fn ($champ) => [$champ => GrilleEmploiDuTemps::normaliserHeure($request->input($champ)) ?? $request->input($champ)])
-            ->all());
+        GrilleEmploiDuTemps::normaliserHeuresRequete($request);
     }
 }

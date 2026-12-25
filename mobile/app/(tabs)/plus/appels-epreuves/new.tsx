@@ -14,6 +14,7 @@ import { api, apiErrorMessage } from '@/lib/api';
 import { getCached, setCached } from '@/lib/offlineCache';
 import { useApiGet } from '@/lib/useApi';
 import { AnneeScolaire, Classe, Eleve, Matiere, Trimestre } from '@/types/api';
+import { normaliserHeure } from '@/lib/heure';
 
 interface Controle {
   id_controle: number;
@@ -85,8 +86,8 @@ export default function NewAppelEpreuveScreen() {
       id_trimestre: idTrimestre,
       date,
       libelle: libelle.trim(),
-      heure_debut: heureDebut,
-      heure_fin: heureFin,
+      heure_debut: normaliserHeure(heureDebut),
+      heure_fin: normaliserHeure(heureFin),
       notifier_parent: notifierParent,
       statuts,
     };
@@ -139,8 +140,8 @@ export default function NewAppelEpreuveScreen() {
       <SelectField label={requiredLabel('Trimestre')} value={idTrimestre} options={trimestreOptions} onChange={(v) => setIdTrimestre(v as number)} />
       <DateField label={requiredLabel('Date')} value={date} onChange={setDate} />
       <TextInput mode="outlined" label={requiredLabel('Libellé')} value={libelle} onChangeText={setLibelle} style={styles.input} />
-      <TextInput mode="outlined" label={requiredLabel('Heure de début (HH:MM)')} value={heureDebut} onChangeText={setHeureDebut} style={styles.input} />
-      <TextInput mode="outlined" label={requiredLabel('Heure de fin (HH:MM)')} value={heureFin} onChangeText={setHeureFin} style={styles.input} />
+      <TextInput mode="outlined" label={requiredLabel('Heure de début (HH:MM)')} value={heureDebut} onChangeText={setHeureDebut} onBlur={() => setHeureDebut(normaliserHeure(heureDebut))} keyboardType="numbers-and-punctuation" style={styles.input} />
+      <TextInput mode="outlined" label={requiredLabel('Heure de fin (HH:MM)')} value={heureFin} onChangeText={setHeureFin} onBlur={() => setHeureFin(normaliserHeure(heureFin))} keyboardType="numbers-and-punctuation" style={styles.input} />
 
       <View style={styles.switchRow}>
         <Text>Notifier les parents</Text>

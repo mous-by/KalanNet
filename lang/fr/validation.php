@@ -157,9 +157,29 @@ return [
     'uuid' => 'Le champ :attribute doit être un UUID valide.',
 
     'custom' => [
-        //
+        'heure_fin' => [
+            'after' => 'L\'heure de fin doit être après l\'heure de début.',
+            'date_format' => 'L\'heure de fin doit être au format HH:MM (par exemple 10:00).',
+        ],
+        'heure_debut' => [
+            'date_format' => 'L\'heure de début doit être au format HH:MM (par exemple 08:00).',
+        ],
     ],
 
-    'attributes' => [],
+    'attributes' => [
+        'heure_debut' => 'heure de début',
+        'heure_fin' => 'heure de fin',
+        'id_enseignant' => 'enseignant',
+        'id_classe' => 'classe',
+        'id_matiere' => 'matière',
+        'id_trimestre' => 'trimestre',
+        'id_annee_scolaire' => 'année scolaire',
+        'id_anneeScolaire' => 'année scolaire',
+        'id_note' => 'type de note',
+        'libeller' => 'libellé',
+        'date_evaluation' => 'date de l\'évaluation',
+        'date_emargement' => 'date',
+        'nombre_heure' => 'nombre d\'heures',
+    ],
 
 ];

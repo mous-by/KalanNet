@@ -107,6 +107,7 @@ class AppelEpreuveController extends Controller
     {
         $user = Auth::user();
         $this->authorizeAccess(['controle_creation', 'controle_création']);
+        \App\Support\GrilleEmploiDuTemps::normaliserHeuresRequete($request);
 
         $schoolId = session('idEcole') ?: $user->idEcole;
         $data = $request->validate([
