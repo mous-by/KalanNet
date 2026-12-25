@@ -1,0 +1,37 @@
+# Build de l'application mobile (EAS) : seul le dossier mobile/ est envoyé.
+# Ce fichier remplace les .gitignore pour EAS : les exclusions de mobile/.gitignore sont reprises ici.
+
+/*
+!/mobile
+
+# Dépendances et fichiers générés
+/mobile/node_modules
+/mobile/.expo
+/mobile/dist
+/mobile/web-build
+/mobile/expo-env.d.ts
+/mobile/ios
+/mobile/android
+/mobile/.kotlin
+/mobile/.metro-health-check*
+/mobile/*.tsbuildinfo
+*.orig.*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+
+# Secrets : jamais envoyés
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+/mobile/.env
+/mobile/.env*.local
+/mobile/google-service-account.json
+
+# Outils locaux
+/mobile/.claude
+/mobile/.vscode
