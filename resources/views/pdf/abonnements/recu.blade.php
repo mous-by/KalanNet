@@ -41,7 +41,7 @@
         <div>Plateforme de gestion scolaire — Computer Service Barry</div>
         <div class="muted">{{ $site }}</div>
         <div class="pointilles"></div>
-        <div class="titre">REÇU DE PAIEMENT — ABONNEMENT</div>
+        <div class="titre">REÇU DE PAIEMENT — {{ $offre ? 'ABONNEMENT' : 'FRAIS D’ADHÉSION' }}</div>
         <div>N° {{ $numero }}</div>
     </div>
     <div class="pointilles"></div>
@@ -55,12 +55,13 @@
         </tr>
         <tr>
             <td class="l">Formule</td>
-            <td>{{ $offre?->nom ?? '—' }}@if($duree > 0) — {{ $duree }} jours @else — licence sans date de fin @endif</td>
+            <td>{{ $paiement->libelle_formule }}@if($offre)@if($duree > 0) — {{ $duree }} jours @else — licence sans date de fin @endif @endif</td>
         </tr>
         <tr>
             <td class="l">Nature</td>
-            <td>{{ $premierPaiement ? 'Premier paiement : abonnement + frais d’adhésion' : 'Renouvellement de l’abonnement' }}
-                @if($premierPaiement)<div class="detail">Abonnement {{ $fcfa($abonnementSeul) }} + frais d’adhésion (une seule fois) {{ $fcfa($adhesion) }}</div>@endif
+            @php $trancheTexte = $paiement->adhesion_tranche ? 'tranche '.str_replace('/', ' sur ', $paiement->adhesion_tranche) : null; @endphp
+            <td>@if(!$offre)Frais d’adhésion ({{ $trancheTexte ?? 'paiement seul' }})@else{{ $premierPaiement ? ($trancheTexte ? 'Abonnement + frais d’adhésion' : 'Premier paiement : abonnement + frais d’adhésion') : 'Renouvellement de l’abonnement' }}@endif
+                @if($offre && $premierPaiement)<div class="detail">Abonnement {{ $fcfa($abonnementSeul) }} + frais d’adhésion ({{ $trancheTexte ?? 'une seule fois' }}) {{ $fcfa($adhesion) }}</div>@endif
             </td>
         </tr>
         <tr><td class="l">Montant payé</td><td class="montant">{{ $fcfa($montant) }}</td></tr>
@@ -76,6 +77,7 @@
                 <div class="detail">Référence KalanNet : {{ $paiement->reference }}</div>
             </td>
         </tr>
+        @if($offre)
         <tr>
             <td class="l">Période couverte</td>
             <td>@if($debut && $fin)du {{ $debut->format('d/m/Y') }} au {{ $fin->format('d/m/Y') }}@elseif($debut)à partir du {{ $debut->format('d/m/Y') }}, sans date de fin @else — @endif</td>
@@ -88,7 +90,8 @@
                 @else Aucune : licence sans date de fin @endif
             </td>
         </tr>
-        <tr><td class="l">Statut</td><td class="statut">Payé — abonnement actif</td></tr>
+        @endif
+        <tr><td class="l">Statut</td><td class="statut">{{ $offre ? 'Payé — abonnement actif' : 'Payé — tranche des frais d’adhésion' }}</td></tr>
     </table>
 
     <table class="pied">

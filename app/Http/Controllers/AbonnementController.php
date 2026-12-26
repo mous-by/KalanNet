@@ -69,12 +69,14 @@ class AbonnementController extends Controller
         $canSubmitManual = (bool) $schoolId;
         // Période d'essai : les montants affichés incluent les frais d'adhésion, détaillés à l'écran.
         $fraisAdhesion = $schoolId ? $payments->fraisAdhesionDus((int) $schoolId) : 0.0;
+        // Accord de paiement en tranches (cas d'exception) : seule l'école concernée en voit le détail.
+        $trancheAdhesion = $schoolId ? \App\Support\Adhesion::tranche(Ecole::withoutGlobalScopes()->find($schoolId)) : null;
 
         // Un Admin/Gestionnaire d'une école bloquée, sans droit de configuration
         // ni de validation, ne doit voir qu'un écran de réabonnement minimal —
         // pas l'historique complet ni les autres sections de cette page.
         if ($schoolId && !$canConfigure && !$canReview && SubscriptionGate::isBlocked((int) $schoolId)) {
-            return view('abonnements.blocked', compact('offres', 'manualModes', 'canauxDepot', 'canSubmitManual', 'fraisAdhesion'));
+            return view('abonnements.blocked', compact('offres', 'manualModes', 'canauxDepot', 'canSubmitManual', 'fraisAdhesion', 'trancheAdhesion'));
         }
 
         if ($canReview) {
@@ -94,7 +96,7 @@ class AbonnementController extends Controller
         // Numéros de dépôt et codes QR de la plateforme, modifiables par le SupAdmin.
         $depotPlateforme = $canConfigure ? \App\Support\CanauxDepot::tous() : null;
 
-        return view('abonnements.index', compact('offres', 'allOffres', 'abonnement', 'paiements', 'canConfigure', 'canReview', 'manualModes', 'canauxDepot', 'recus', 'adminPaiements', 'canSubmitManual', 'tarifsAdhesion', 'fraisAdhesion', 'depotPlateforme'));
+        return view('abonnements.index', compact('offres', 'allOffres', 'abonnement', 'paiements', 'canConfigure', 'canReview', 'manualModes', 'canauxDepot', 'recus', 'adminPaiements', 'canSubmitManual', 'tarifsAdhesion', 'fraisAdhesion', 'trancheAdhesion', 'depotPlateforme'));
     }
 
     public function payer(Request $request, AbonnementPaymentService $payments)
@@ -135,14 +137,31 @@ class AbonnementController extends Controller
             abort(403);
         }
 
+        // « adhesion » : tranche des frais d'adhésion payée seule (école qui a un accord de paiement en tranches).
+        $trancheSeule = $request->input('offre_id') === 'adhesion';
         $data = $request->validate([
-            'offre_id' => 'required|integer|exists:abonnement_offres,id',
+            'offre_id' => $trancheSeule ? 'required|string' : 'required|integer|exists:abonnement_offres,id',
             // Seuls les canaux actifs de l'école (réglés par le SupAdmin, ou numéros du revendeur).
             'mode_paiement' => ['required', 'string', \Illuminate\Validation\Rule::in(array_keys($payments->manualModesFor(Ecole::withoutGlobalScopes()->find($schoolId))))],
             'transaction_ref' => 'nullable|string|max:120',
             'owner_note' => 'nullable|string|max:1000',
             'receipt' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
+
+        if ($trancheSeule) {
+            if (!\App\Support\Adhesion::tranche(Ecole::withoutGlobalScopes()->find($schoolId))) {
+                return back()->withErrors('Aucune tranche de frais d’adhésion n’est à payer pour votre école.')->withInput();
+            }
+            $data['preuve_url'] = $this->storeReceipt($request);
+            try {
+                $paiement = $payments->initiateTrancheAdhesion((int) $schoolId, $data);
+            } catch (RuntimeException $exception) {
+                return back()->withErrors($exception->getMessage())->withInput();
+            }
+
+            return redirect()->route('abonnements.paiements.show', $paiement->reference)
+                ->with('success', 'Demande envoyée. En attente de validation.');
+        }
 
         $offre = AbonnementOffre::where('actif', true)->findOrFail($data['offre_id']);
         // La licence à vie (duree_jours = 0, ex: ACHAT) est attribuée par le SuperAdmin uniquement.

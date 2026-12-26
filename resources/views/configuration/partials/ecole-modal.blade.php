@@ -67,6 +67,32 @@
                                 </div>
                                 <div class="form-text">Décochée : l'école est en période d'essai ; à la fin, elle paiera les frais d'adhésion avec son premier abonnement. Se coche toute seule au premier paiement validé.</div>
                             </div>
+                            @if(\App\Support\SchemaExiste::colonne('ecole', 'adhesion_tranches'))
+                                @php
+                                    $accordTranches = isset($ecole) ? (int) $ecole->adhesion_tranches : 0;
+                                    $tranchesPayees = isset($ecole) ? (int) $ecole->adhesion_tranches_payees : 0;
+                                    $trancheEnCours = isset($ecole) ? \App\Support\Adhesion::tranche($ecole) : null;
+                                @endphp
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold" for="adhesion_tranches_{{ $modalId }}">Frais d'adhésion en tranches</label>
+                                    <select name="adhesion_tranches" id="adhesion_tranches_{{ $modalId }}" class="form-select" @disabled($tranchesPayees > 0)>
+                                        <option value="0" @selected((int) old('adhesion_tranches', $accordTranches) === 0)>Non : en une seule fois</option>
+                                        @for($n = 2; $n <= \App\Support\Adhesion::TRANCHES_MAX; $n++)
+                                            <option value="{{ $n }}" @selected((int) old('adhesion_tranches', $accordTranches) === $n)>{{ $n }} tranches</option>
+                                        @endfor
+                                    </select>
+                                    <div class="form-text">
+                                        @if($trancheEnCours)
+                                            {{ $tranchesPayees }} tranche(s) payée(s) sur {{ $trancheEnCours['sur'] }} · prochaine : {{ number_format($trancheEnCours['montant'], 0, ',', ' ') }} F CFA · reste {{ number_format($trancheEnCours['reste'], 0, ',', ' ') }} F CFA.
+                                        @elseif($accordTranches >= 2 && isset($ecole) && $ecole->adhesion_payee)
+                                            Adhésion soldée en {{ $accordTranches }} tranches.
+                                        @else
+                                            Exception accordée à la demande de l'école : une tranche est payée avec chaque abonnement. Les autres écoles n'en voient rien.
+                                        @endif
+                                    </div>
+                                    @error('adhesion_tranches')<div class="text-danger small">{{ $message }}</div>@enderror
+                                </div>
+                            @endif
                         @endif
                         <div class="col-md-6 js-academie-field">
                             <div class="js-academie-input-group">

@@ -60,6 +60,7 @@ class AbonnementPaymentService
                 'numero_payeur' => $payerPhone,
                 'montant' => $this->montantAPayer($schoolId, $offre),
                 'frais_adhesion' => $this->fraisAdhesionDus($schoolId) ?: null,
+            ] + $this->trancheAdhesion($schoolId) + [
                 'devise' => $offre->devise,
                 'statut' => 'en_attente',
             ]);
@@ -100,6 +101,7 @@ class AbonnementPaymentService
                 'preuve_url' => $data['preuve_url'],
                 'montant' => $this->montantAPayer($schoolId, $offre),
                 'frais_adhesion' => $this->fraisAdhesionDus($schoolId) ?: null,
+            ] + $this->trancheAdhesion($schoolId) + [
                 'devise' => $offre->devise,
                 'statut' => 'en_attente',
             ]);
@@ -116,6 +118,53 @@ class AbonnementPaymentService
     public function fraisAdhesionDus(int $schoolId): float
     {
         return \App\Support\Adhesion::montant(Ecole::withoutGlobalScopes()->find($schoolId));
+    }
+
+    /**
+     * École qui a un accord de paiement en tranches : une tranche d'adhésion payée seule, par dépôt avec preuve,
+     * sans abonnement (pour ne pas attendre le renouvellement suivant). Validée par le SupAdmin comme les autres.
+     */
+    public function initiateTrancheAdhesion(int $schoolId, array $data): AbonnementPaiement
+    {
+        if ($this->hasPendingManualPayment($schoolId)) {
+            throw new RuntimeException('Une demande en attente existe déjà pour votre école.');
+        }
+
+        return DB::transaction(function () use ($schoolId, $data) {
+            $ecole = Ecole::withoutGlobalScopes()->lockForUpdate()->find($schoolId);
+            $tranche = \App\Support\Adhesion::tranche($ecole);
+            if (!$tranche) {
+                throw new RuntimeException('Aucune tranche de frais d’adhésion n’est à payer pour votre école.');
+            }
+
+            return AbonnementPaiement::create([
+                'abonnement_id' => null,
+                'ecole_id' => $schoolId,
+                'offre_id' => null,
+                'fournisseur' => $data['mode_paiement'],
+                'mode_paiement' => 'MANUEL',
+                'reference' => $this->manualReference(),
+                'transaction_ref' => $data['transaction_ref'] ?? null,
+                'owner_note' => $data['owner_note'] ?? null,
+                'preuve_url' => $data['preuve_url'],
+                'montant' => $tranche['montant'],
+                'frais_adhesion' => $tranche['montant'],
+                'adhesion_tranche' => $tranche['numero'].'/'.$tranche['sur'],
+                'devise' => 'XOF',
+                'statut' => 'en_attente',
+            ]);
+        });
+    }
+
+    /** Tranche d'adhésion comprise dans ce paiement (« 1/3 »), si l'école a un accord de paiement en tranches. */
+    private function trancheAdhesion(int $schoolId): array
+    {
+        if (!\App\Support\SchemaExiste::colonne('abonnement_paiements', 'adhesion_tranche')) {
+            return [];
+        }
+        $tranche = \App\Support\Adhesion::tranche(Ecole::withoutGlobalScopes()->find($schoolId));
+
+        return ['adhesion_tranche' => $tranche ? $tranche['numero'].'/'.$tranche['sur'] : null];
     }
 
     /** Montant du paiement : la formule, plus les frais d'adhésion au premier paiement (fin de l'essai). */
@@ -212,6 +261,20 @@ class AbonnementPaymentService
         $valide = DB::transaction(function () use ($paiement, $reviewerId, $reviewNote) {
             $paiement->loadMissing('offre');
 
+            // Tranche d'adhésion payée seule : aucun abonnement à créer ni prolonger.
+            if (!$paiement->offre_id) {
+                $this->adhesionReglee($paiement);
+                $paiement->update(array_merge([
+                    'statut' => 'paye',
+                    'review_note' => $reviewNote,
+                    'reviewed_by' => $reviewerId,
+                    'reviewed_at' => now(),
+                    'paye_at' => now(),
+                ], $this->reversementFieldsFor($paiement)));
+
+                return $paiement->fresh();
+            }
+
             $start = now()->startOfDay();
             $latestEnd = Abonnement::query()
                 ->where('ecole_id', $paiement->ecole_id)
@@ -275,12 +338,33 @@ class AbonnementPaymentService
         ];
     }
 
-    /** Premier paiement validé : l'école a réglé ses frais d'adhésion, elle sort de la période d'essai. */
+    /**
+     * Paiement validé : l'école a réglé ses frais d'adhésion et sort de la période d'essai. Avec un accord de
+     * paiement en tranches, chaque paiement qui comprend une tranche la compte ; l'adhésion n'est réglée qu'à la dernière.
+     */
     private function adhesionReglee(AbonnementPaiement $paiement): void
     {
-        if (\App\Support\SchemaExiste::colonne('ecole', 'adhesion_payee')) {
-            Ecole::withoutGlobalScopes()->where('idEcole', $paiement->ecole_id)->update(['adhesion_payee' => true]);
+        if (!\App\Support\SchemaExiste::colonne('ecole', 'adhesion_payee')) {
+            return;
         }
+        $ecole = Ecole::withoutGlobalScopes()->lockForUpdate()->find($paiement->ecole_id);
+        $tranche = \App\Support\Adhesion::tranche($ecole);
+        if (!$tranche) {
+            Ecole::withoutGlobalScopes()->where('idEcole', $paiement->ecole_id)->update(['adhesion_payee' => true]);
+
+            return;
+        }
+        $verse = (float) ($paiement->frais_adhesion ?? 0);
+        if ($verse <= 0) {
+            return; // paiement demandé avant l'accord ou sans adhésion : aucune tranche réglée
+        }
+        $payees = (int) $ecole->adhesion_tranches_payees + 1;
+        // Un paiement qui couvre tout le reste (demandé avant l'accord, par exemple) solde l'adhésion.
+        $solde = $payees >= $tranche['sur'] || $verse >= $tranche['reste'];
+        Ecole::withoutGlobalScopes()->where('idEcole', $ecole->idEcole)->update([
+            'adhesion_tranches_payees' => $solde ? $tranche['sur'] : $payees,
+            'adhesion_payee' => $solde,
+        ]);
     }
 
         public function rejectManualPayment(AbonnementPaiement $paiement, int $reviewerId, ?string $reviewNote = null): AbonnementPaiement

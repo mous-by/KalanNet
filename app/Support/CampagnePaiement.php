@@ -155,7 +155,7 @@ class CampagnePaiement
         // Message par défaut : chaleureux, avec le détail du montant de l'école.
         return $p['adhesion'] > 0
             ? "🎉 Merci de faire grandir {$ecole->nomEcole} avec KalanNet ! Pour garder tous vos outils sans interruption, votre premier "
-                ."paiement est attendu au plus tard le {$date} : frais d'adhésion {$valeurs['{adhesion}']} (une seule fois) + "
+                ."paiement est attendu au plus tard le {$date} : frais d'adhésion {$valeurs['{adhesion}']} ".Adhesion::precision($ecole)." + "
                 .mb_strtolower($p['offre'])." {$valeurs['{abonnement}']} = {$valeurs['{total}']}. Nous sommes fiers de vous accompagner !"
             : "🎉 Merci pour votre confiance ! Pour que {$ecole->nomEcole} continue de profiter de KalanNet sans interruption, "
                 ."votre abonnement est à renouveler au plus tard le {$date} : ".mb_strtolower($p['offre'])." {$valeurs['{abonnement}']}. Belle année scolaire à toute votre équipe !";

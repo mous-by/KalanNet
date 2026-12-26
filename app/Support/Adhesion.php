@@ -18,10 +18,71 @@ class Adhesion
         return $ecole !== null && SchemaExiste::colonne('ecole', 'adhesion_payee') && !$ecole->adhesion_payee;
     }
 
-    /** Frais d'adhésion de l'école (selon son statut public / privé), 0 si déjà payés. */
+    /** Nombre de tranches au plus, accordées au cas par cas par le SupAdmin. */
+    public const TRANCHES_MAX = 3;
+
+    /** Frais d'adhésion à payer cette fois-ci : la totalité, ou la prochaine tranche si un accord existe ; 0 si déjà payés. */
     public static function montant(?Ecole $ecole): float
     {
-        return self::due($ecole) ? (float) TarifsBienvenue::pour($ecole)['adhesion'] : 0.0;
+        if (!self::due($ecole)) {
+            return 0.0;
+        }
+        $tranche = self::tranche($ecole);
+
+        return $tranche ? $tranche['montant'] : (float) TarifsBienvenue::pour($ecole)['adhesion'];
+    }
+
+    /**
+     * Accord de paiement en tranches de l'école (frais d'adhésion seulement), s'il y en a un et qu'il reste à payer.
+     *
+     * @return array{numero: int, sur: int, montant: float, reste: float, total: float}|null
+     */
+    public static function tranche(?Ecole $ecole): ?array
+    {
+        if (!self::due($ecole) || !SchemaExiste::colonne('ecole', 'adhesion_tranches')) {
+            return null;
+        }
+        $sur = (int) $ecole->adhesion_tranches;
+        $total = (float) $ecole->adhesion_total;
+        $payees = (int) $ecole->adhesion_tranches_payees;
+        if ($sur < 2 || $sur > self::TRANCHES_MAX || $total <= 0 || $payees >= $sur) {
+            return null;
+        }
+        $numero = $payees + 1;
+
+        return [
+            'numero' => $numero,
+            'sur' => $sur,
+            'montant' => self::montantTranche($total, $sur, $numero),
+            'reste' => $total - self::dejaPaye($total, $sur, $payees),
+            'total' => $total,
+        ];
+    }
+
+    /** Parts égales arrondies au franc ; la dernière tranche reprend le reste de la division. */
+    public static function montantTranche(float $total, int $sur, int $numero): float
+    {
+        $part = floor($total / $sur);
+
+        return $numero < $sur ? $part : $total - $part * ($sur - 1);
+    }
+
+    public static function dejaPaye(float $total, int $sur, int $payees): float
+    {
+        $somme = 0.0;
+        for ($i = 1; $i <= min($payees, $sur); $i++) {
+            $somme += self::montantTranche($total, $sur, $i);
+        }
+
+        return $somme;
+    }
+
+    /** Libellé court des frais d'adhésion à payer : « (une seule fois) » ou « (tranche 1 sur 3) ». */
+    public static function precision(?Ecole $ecole): string
+    {
+        $tranche = self::tranche($ecole);
+
+        return $tranche ? '(tranche '.$tranche['numero'].' sur '.$tranche['sur'].')' : '(une seule fois)';
     }
 
     /**
@@ -51,7 +112,7 @@ class Adhesion
             ? 'Votre période d\'essai de KalanNet est terminée.'
             : 'Votre période d\'essai de KalanNet se termine'.($fin ? ' le '.$fin->format('d/m/Y') : '').' ('.$joursRestants.' jour(s) restant(s)).';
 
-        return $debut.' Pour continuer : frais d\'adhésion '.$montant($p['adhesion']).' (une seule fois) + '
+        return $debut.' Pour continuer : frais d\'adhésion '.$montant($p['adhesion']).' '.self::precision($ecole).' + '
             .mb_strtolower($p['offre']).' '.$montant($p['abonnement']).' = '.$montant($p['total']).'.';
     }
 }

@@ -37,7 +37,7 @@
             </div>
             <div class="col-md-4">
                 <div class="text-muted small fw-bold text-uppercase">Formule</div>
-                <div class="fw-bold">{{ $paiement->offre?->nom }}</div>
+                <div class="fw-bold">{{ $paiement->libelle_formule }}</div>
             </div>
             <div class="col-md-4">
                 <div class="text-muted small fw-bold text-uppercase">Montant</div>

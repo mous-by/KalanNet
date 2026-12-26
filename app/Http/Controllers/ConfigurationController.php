@@ -112,7 +112,9 @@ class ConfigurationController extends Controller
         $data['logoEcole'] = $this->storeEcoleLogo($request);
         $this->hydrateEcoleLegacyLabels($data);
 
+        $tranches = $this->tranchesAdhesionDemandees($request, null);
         $ecole = Ecole::create($data);
+        $this->appliquerTranchesAdhesion($ecole, $tranches);
         $this->activateInitialSubscription($request, $ecole);
 
         return redirect()->route('configuration.ecoles')->with('success', 'École ajoutée avec succès.');
@@ -129,10 +131,45 @@ class ConfigurationController extends Controller
         $data['logoEcole'] = $this->storeEcoleLogo($request, $ecole->logoEcole);
         $this->hydrateEcoleLegacyLabels($data);
 
+        $tranches = $this->tranchesAdhesionDemandees($request, $ecole);
         $ecole->update($data);
+        $this->appliquerTranchesAdhesion($ecole, $tranches);
         $this->activateInitialSubscription($request, $ecole);
 
         return redirect()->route('configuration.ecoles')->with('success', 'École modifiée avec succès.');
+    }
+
+    /**
+     * Frais d'adhésion en tranches (2 ou 3), accordés par le SupAdmin seul. Null : champ absent, rien ne change ;
+     * 0 : pas d'accord. Un accord dont une tranche est déjà payée ne se modifie plus.
+     */
+    protected function tranchesAdhesionDemandees(Request $request, ?Ecole $ecole): ?int
+    {
+        if (Auth::user()->droit !== 'SupAdmin' || !$request->has('adhesion_tranches') || !\App\Support\SchemaExiste::colonne('ecole', 'adhesion_tranches')) {
+            return null;
+        }
+        $request->validate(['adhesion_tranches' => 'nullable|integer|in:0,2,'.\App\Support\Adhesion::TRANCHES_MAX]);
+        $voulu = (int) $request->input('adhesion_tranches');
+        if ($ecole && (int) $ecole->adhesion_tranches_payees > 0 && $voulu !== (int) $ecole->adhesion_tranches) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'adhesion_tranches' => 'Une tranche des frais d’adhésion est déjà payée : l’accord ne peut plus être modifié.',
+            ]);
+        }
+
+        return $voulu;
+    }
+
+    protected function appliquerTranchesAdhesion(Ecole $ecole, ?int $tranches): void
+    {
+        if ($tranches === null || (int) $ecole->adhesion_tranches_payees > 0) {
+            return;
+        }
+        $ecole->refresh();
+        // Montant figé au moment de l'accord (tarif de son statut public / privé) : un changement de tarif ne le modifie plus.
+        $ecole->forceFill($tranches >= 2
+            ? ['adhesion_tranches' => $tranches, 'adhesion_total' => \App\Support\TarifsBienvenue::pour($ecole)['adhesion'], 'adhesion_tranches_payees' => 0]
+            : ['adhesion_tranches' => null, 'adhesion_total' => null, 'adhesion_tranches_payees' => 0]
+        )->saveQuietly();
     }
 
     /** Pour la fenêtre de confirmation : ce qui disparaîtra avec l'école (JSON). */

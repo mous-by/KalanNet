@@ -29,7 +29,7 @@
             <table>
                 <tr><td class="l">Reçu n°</td><td><strong>{{ $d['numero'] }}</strong></td></tr>
                 <tr><td class="l">École</td><td>{{ $d['ecole']?->nomEcole }}</td></tr>
-                <tr><td class="l">Formule</td><td>{{ $d['offre']?->nom }}</td></tr>
+                <tr><td class="l">Formule</td><td>{{ $d['paiement']->libelle_formule }}</td></tr>
                 <tr><td class="l">Montant payé</td><td><strong>{{ number_format($d['montant'], 0, ',', ' ') }} {{ $d['devise'] === 'XOF' ? 'F CFA' : $d['devise'] }}</strong></td></tr>
                 <tr><td class="l">Payé le</td><td>{{ optional($d['paiement']->paye_at)->format('d/m/Y') }}</td></tr>
                 <tr><td class="l">Échéance</td><td>{{ $d['fin'] ? $d['fin']->format('d/m/Y') : 'Licence sans date de fin' }}</td></tr>

@@ -20,12 +20,12 @@
                 <tr>
                     <td style="padding:28px 32px 8px;">
                         <h1 style="margin:0 0 14px;font-size:20px;color:#0a3d20;">Paiement validé : merci !</h1>
-                        <p style="margin:0 0 18px;color:#333;font-size:15px;line-height:1.6;">Le paiement de l’abonnement de <strong>{{ $ecole?->nomEcole }}</strong> a été vérifié et validé. Votre reçu n° <strong>{{ $numero }}</strong> est joint à cet e-mail (PDF).</p>
+                        <p style="margin:0 0 18px;color:#333;font-size:15px;line-height:1.6;">Le paiement {{ $offre ? 'de l’abonnement' : 'des frais d’adhésion' }} de <strong>{{ $ecole?->nomEcole }}</strong> a été vérifié et validé. Votre reçu n° <strong>{{ $numero }}</strong> est joint à cet e-mail (PDF).</p>
                         <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e8ec;border-radius:8px;font-size:14px;color:#333;">
-                            <tr><td style="padding:10px 14px;color:#667;width:150px;border-bottom:1px solid #e3e8ec;">Formule</td><td style="padding:10px 14px;font-weight:600;border-bottom:1px solid #e3e8ec;">{{ $offre?->nom }}</td></tr>
+                            <tr><td style="padding:10px 14px;color:#667;width:150px;border-bottom:1px solid #e3e8ec;">Formule</td><td style="padding:10px 14px;font-weight:600;border-bottom:1px solid #e3e8ec;">{{ $paiement->libelle_formule }}</td></tr>
                             <tr><td style="padding:10px 14px;color:#667;border-bottom:1px solid #e3e8ec;">Montant payé</td><td style="padding:10px 14px;font-weight:600;border-bottom:1px solid #e3e8ec;">{{ $fcfa($montant) }}@if($adhesion > 0)<div style="font-weight:400;color:#889;font-size:12px;margin-top:4px;">dont frais d’adhésion {{ $fcfa($adhesion) }}</div>@endif</td></tr>
                             <tr><td style="padding:10px 14px;color:#667;border-bottom:1px solid #e3e8ec;">Payé le</td><td style="padding:10px 14px;font-weight:600;border-bottom:1px solid #e3e8ec;">{{ optional($paiement->paye_at)->format('d/m/Y à H:i') }}</td></tr>
-                            <tr><td style="padding:10px 14px;color:#667;">Échéance</td><td style="padding:10px 14px;font-weight:600;">{{ $fin ? $fin->format('d/m/Y') : 'Licence sans date de fin' }}</td></tr>
+                            @if($offre)<tr><td style="padding:10px 14px;color:#667;">Échéance</td><td style="padding:10px 14px;font-weight:600;">{{ $fin ? $fin->format('d/m/Y') : 'Licence sans date de fin' }}</td></tr>@endif
                         </table>
                         <p style="margin:24px 0;text-align:center;">
                             <a href="{{ $lienRecu }}" style="display:inline-block;background:#1a7a3c;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:8px;">Voir le reçu dans KalanNet</a>

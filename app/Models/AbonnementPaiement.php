@@ -34,6 +34,7 @@ class AbonnementPaiement extends Model
         'reverse_at',
         'reverse_par',
         'frais_adhesion',
+        'adhesion_tranche',
     ];
 
     protected $casts = [
@@ -53,6 +54,18 @@ class AbonnementPaiement extends Model
     public function offre()
     {
         return $this->belongsTo(AbonnementOffre::class, 'offre_id');
+    }
+
+    /** Ce qui est payé : la formule, ou la tranche d'adhésion payée seule (« Frais d'adhésion, tranche 2 sur 3 »). */
+    public function getLibelleFormuleAttribute(): string
+    {
+        if ($this->offre) {
+            return (string) $this->offre->nom;
+        }
+
+        return $this->adhesion_tranche
+            ? 'Frais d’adhésion, tranche '.str_replace('/', ' sur ', (string) $this->adhesion_tranche)
+            : 'Frais d’adhésion';
     }
 
     public function ecole()

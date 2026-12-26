@@ -68,11 +68,16 @@
                 @if($canSubmitManual)
                 <form method="POST" action="{{ route('abonnements.paiements.manual') }}" enctype="multipart/form-data" class="row g-3">
                     @csrf
-                    @include('abonnements._adhesion')
+                    @include('abonnements._adhesion', ['trancheSeuleProposee' => true])
                     <div class="col-md-6">
                         <label class="form-label small fw-bold">Formule</label>
                         <select name="offre_id" class="form-select" required>
                             <option value="">Choisir</option>
+                            @if($trancheAdhesion ?? null)
+                                <option value="adhesion" @selected(old('offre_id') === 'adhesion')>
+                                    Tranche d’adhésion seule ({{ $trancheAdhesion['numero'] }} sur {{ $trancheAdhesion['sur'] }}) - {{ number_format($trancheAdhesion['montant'], 0, ',', ' ') }} XOF
+                                </option>
+                            @endif
                             @foreach($offres as $offre)
                                 <option value="{{ $offre->id }}" @selected(old('offre_id') == $offre->id)>
                                     {{ $offre->nom }} - {{ number_format($offre->montant_effectif ?? $offre->montant, 0, ',', ' ') }} {{ $offre->devise }} / {{ $offre->duree_jours }} jours @if(($fraisAdhesion ?? 0) > 0)(dont adhésion {{ number_format($fraisAdhesion, 0, ',', ' ') }})@endif
@@ -153,7 +158,7 @@
                 <tr>
                     <td class="fw-bold font-monospace">{{ $recuService->numero($recu) }}</td>
                     <td>{{ $recu->paye_at?->format('d/m/Y') }}</td>
-                    <td>{{ $recu->offre?->nom }}@if((float) $recu->frais_adhesion > 0)<div class="small text-muted">avec frais d’adhésion</div>@endif</td>
+                    <td>{{ $recu->libelle_formule }}@if($recu->offre && (float) $recu->frais_adhesion > 0)<div class="small text-muted">avec frais d’adhésion @if($recu->adhesion_tranche)(tranche {{ str_replace('/', ' sur ', $recu->adhesion_tranche) }})@endif</div>@endif</td>
                     <td class="text-end fw-bold">{{ number_format($recu->montant, 0, ',', ' ') }} {{ $recu->devise === 'XOF' ? 'F CFA' : $recu->devise }}</td>
                     <td>
                         @if($recu->abonnement?->debut_at && $recu->abonnement?->fin_at)
@@ -197,7 +202,7 @@
             @forelse($paiements as $paiement)
                 <tr>
                     <td><a href="{{ route('abonnements.paiements.show', $paiement->reference) }}" class="fw-bold">{{ $paiement->reference }}</a></td>
-                    <td>{{ $paiement->offre?->nom }}</td>
+                    <td>{{ $paiement->libelle_formule }}</td>
                     <td>{{ $paiement->fournisseur }}</td>
                     <td class="text-end fw-bold">{{ number_format($paiement->montant, 0, ',', ' ') }} {{ $paiement->devise }}</td>
                     <td><span class="badge bg-{{ $statusClass($paiement->statut) }}">{{ \App\Services\Abonnements\AbonnementPaymentService::statusLabel($paiement->statut) }}</span>
@@ -253,7 +258,7 @@
                 <tr>
                     <td>{{ $paiement->ecole?->nomEcole ?? '-' }}</td>
                     <td class="fw-bold">{{ $paiement->reference }}</td>
-                    <td>{{ $paiement->offre?->nom }}</td>
+                    <td>{{ $paiement->libelle_formule }}</td>
                     <td>{{ number_format($paiement->montant, 0, ',', ' ') }} {{ $paiement->devise }}</td>
                     <td><span class="badge bg-{{ $statusClass($paiement->statut) }}">{{ \App\Services\Abonnements\AbonnementPaymentService::statusLabel($paiement->statut) }}</span>
                         @if($paiement->statut === 'paye')
