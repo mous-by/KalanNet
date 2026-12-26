@@ -9,7 +9,7 @@
             <!-- Header -->
             <div class="d-flex align-items-center gap-3 px-4 pt-4 pb-3" style="background: linear-gradient(135deg, var(--theme-accent-dark, #0a3d20), var(--theme-accent, #146c43));">
                 <div class="rounded-3 overflow-hidden shadow-sm flex-shrink-0" style="width:54px;height:54px;background:#fff;">
-                    <img src="{{ asset('assets/images/icons/icon-192x192.png') }}" alt="KalanNet" style="width:100%;height:100%;object-fit:cover;">
+                    <img src="{{ asset('assets/images/icons/kalannet-192.png') }}" alt="KalanNet" style="width:100%;height:100%;object-fit:cover;">
                 </div>
                 <div class="text-white flex-grow-1">
                     <h5 class="mb-0 fw-bold" id="pwaInstallModalLabel" style="font-size:1.05rem;">Installer KalanNet</h5>
