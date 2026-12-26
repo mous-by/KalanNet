@@ -6,9 +6,13 @@
  *  - Fichiers techniques (styles, scripts, images, polices) : réseau d'abord, copie en cache en secours.
  *
  * Changer CACHE_NAME vide les anciens caches (la version 1 gardait aussi les pages : elle est supprimée ; la version 2
- * pouvait resservir d'anciens scripts gardés par le navigateur).
+ * pouvait resservir d'anciens scripts gardés par le navigateur ; la version 3 gardait une copie par numéro de version
+ * « ?v=… » — une par page ouverte pour la feuille des thèmes — et grossissait sans fin sur les téléphones).
+ *
+ *  - Une seule copie par fichier : la clé du cache est l'adresse sans « ?v=… ». Le réseau passe toujours d'abord, donc
+ *    une mise à jour du site arrive tout de suite ; la copie ne sert que hors connexion.
  */
-const CACHE_NAME = 'kalannet-v3';
+const CACHE_NAME = 'kalannet-v4';
 const OFFLINE_URL = '/offline.html';
 
 const STATIC_ASSETS = [
@@ -68,19 +72,22 @@ self.addEventListener('fetch', function (event) {
 
     // « no-cache » : toujours vérifier auprès du serveur (304 si inchangé), jamais resservir une vieille copie du
     // navigateur après une mise à jour.
+    const cle = self.location.origin + path; // sans « ?v=… » : une seule copie par fichier
     event.respondWith(
         fetch(request, { cache: 'no-cache' })
             .then(function (response) {
                 if (response && response.status === 200 && response.type === 'basic') {
                     const clone = response.clone();
                     caches.open(CACHE_NAME).then(function (cache) {
-                        cache.put(request, clone);
+                        cache.put(cle, clone);
                     });
                 }
                 return response;
             })
             .catch(function () {
-                return caches.match(request);
+                return caches.match(cle).then(function (copie) {
+                    return copie || caches.match(request, { ignoreSearch: true });
+                });
             })
     );
 });

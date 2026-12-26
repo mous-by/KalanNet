@@ -541,6 +541,7 @@
 <script src="{{ asset('assets/js/bootstrap.bundle.min.js') }}"></script>
 <script src="{{ asset('assets/mon_js/save-button-spinner.js') }}?v={{ filemtime(public_path('assets/mon_js/save-button-spinner.js')) }}"></script>
 @include('partials.localized-inputs-script')
+@include('partials.pwa-mise-a-jour')
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {

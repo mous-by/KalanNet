@@ -95,7 +95,7 @@
         }
     </style>
     <!-- Custom Overrides (KalanNet) - Loaded LAST to ensure priority -->
-    <link href="{{ asset('css/themes.css') }}?v={{ time() }}" rel="stylesheet" />
+    <link href="{{ asset('css/themes.css') }}?v={{ filemtime(public_path('css/themes.css')) }}" rel="stylesheet" />
     <link href="{{ asset('assets/css/sidebar-adaptatif.css') }}?v={{ filemtime(public_path('assets/css/sidebar-adaptatif.css')) }}" rel="stylesheet" />
     
 </head>

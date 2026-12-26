@@ -70,5 +70,6 @@
         @yield('content')
     </main>
     @stack('scripts')
+    @include('partials.pwa-mise-a-jour')
 </body>
 </html>

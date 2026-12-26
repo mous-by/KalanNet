@@ -1,8 +1,10 @@
 {
+  "id": "/",
   "name": "KalanNet",
   "short_name": "KalanNet",
   "description": "Plateforme de gestion scolaire KalanNet",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#0a3d20",
   "theme_color": "#146c43",
