@@ -13,7 +13,8 @@ import SuccessSnackbar from '@/components/SuccessSnackbar';
 import { useAuth } from '@/context/AuthContext';
 import { useLocale } from '@/context/LocaleContext';
 import { useOffline } from '@/context/OfflineContext';
-import { api, apiErrorMessage } from '@/lib/api';
+import { api, apiErrorMessage, isNetworkError } from '@/lib/api';
+import { useCleOperation } from '@/lib/cleOperation';
 import { formatMontant } from '@/lib/currency';
 import { useApiGet } from '@/lib/useApi';
 
@@ -62,6 +63,8 @@ export default function NewPaiementScreen() {
   const [telephone, setTelephone] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Même clé tant que le serveur n'a pas répondu : un renvoi n'enregistre pas deux fois.
+  const [cleOperation, renouvelerCle] = useCleOperation();
   const [successVisible, setSuccessVisible] = useState(false);
   const [successMessage, setSuccessMessage] = useState(t('finances.paiement_enregistre'));
   // Reçu proposé à l'impression juste après l'enregistrement (comme sur le site).
@@ -85,6 +88,7 @@ export default function NewPaiementScreen() {
       parent_id: parentId,
       nom_payeur: nomPayeur || null,
       telephone: telephone || null,
+      cle_operation: cleOperation(),
     };
     try {
       if (!isOnline) {
@@ -95,12 +99,14 @@ export default function NewPaiementScreen() {
           method: 'post',
           payload,
         });
+        renouvelerCle();
         setSuccessMessage(t('finances.paiement_queued'));
         setSuccessVisible(true);
         setTimeout(() => router.back(), 900);
         return;
       }
       const { data: paiement } = await api.post<{ id_paiement?: number }>('/finances/paiements', payload);
+      renouvelerCle();
       if (paiement?.id_paiement) {
         setRecus([{ id: paiement.id_paiement, libelle: context?.eleve.nom ?? '' }]);
         return;
@@ -109,6 +115,8 @@ export default function NewPaiementScreen() {
       setSuccessVisible(true);
       setTimeout(() => router.back(), 900);
     } catch (err) {
+      // Le serveur a répondu (refus, contrôle) : le prochain envoi est un nouvel envoi.
+      if (!isNetworkError(err)) renouvelerCle();
       setError(apiErrorMessage(err, t('finances.save_error')));
     } finally {
       setIsSubmitting(false);

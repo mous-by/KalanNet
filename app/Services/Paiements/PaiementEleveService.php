@@ -233,6 +233,9 @@ class PaiementEleveService
             $caisse->montant_net = (float) $caisse->montant_net - $montant;
             $caisse->save();
 
+            JournalPaiement::noter((int) $paiement->id_paiement, (int) $paiement->idEcole, 'annulation',
+                ['statut' => 'valide', 'montant' => $montant], ['statut' => 'annule'], $motif);
+
             if ($paiement->echeance_id) {
                 $this->refreshEcheanceStatus(EcheancePaiement::find($paiement->echeance_id));
             }

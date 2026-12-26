@@ -36,7 +36,7 @@
         <tr><th>{{ __('finances.th_echeance') }}</th><td>{{ $paiement->echeance?->libelle ?? $paiement->motif }}</td></tr>
         <tr><th>{{ __('finances.th_montant_paye') }}</th><td><strong>{{ \App\Support\Devise::format($paiement->montant_paye ?? $paiement->montant, $paiement->ecole ?? null) }}</strong></td></tr>
         <tr><th>{{ __('finances.th_payeur') }}</th><td>{{ $paiement->nom_payeur }} {{ $paiement->telephone ? ' - '.$paiement->telephone : '' }}</td></tr>
-        <tr><th>{{ __('finances.th_mode_reglement') }}</th><td>{{ $paiement->mode_reglement }}</td></tr>
+        <tr><th>{{ __('finances.th_mode_reglement') }}</th><td>{{ \App\Support\ModeReglement::libelle($paiement->mode_reglement) }}</td></tr>
     </table>
 
     <div style="margin-top:40px; text-align:right;">

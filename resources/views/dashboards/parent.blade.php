@@ -378,7 +378,7 @@
                                 <div class="small text-muted">
                                     {{ optional($payment->date_paiement)->format('d/m/Y') ?: 'Date non définie' }}
                                     @if($payment->mode_reglement)
-                                        - {{ $payment->mode_reglement }}
+                                        - {{ \App\Support\ModeReglement::libelle($payment->mode_reglement) }}
                                     @endif
                                 </div>
                             </div>

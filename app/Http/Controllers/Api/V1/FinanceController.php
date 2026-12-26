@@ -13,6 +13,8 @@ use App\Models\Encaissement;
 use App\Models\Paiement;
 use App\Models\Trimestre;
 use App\Rules\PaysPhone;
+use App\Services\Paiements\OperationUnique;
+use App\Services\Paiements\PaiementGroupeService;
 use App\Support\Telephone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -93,8 +95,10 @@ class FinanceController extends WebFinanceController
             'id_classe' => 'required|exists:classe,id_classe',
             'id_annee' => 'required|exists:anneescolaire,id_anneeScolaire',
             'id_trimestre' => 'required|exists:trimestre,id_trimestre',
-            'date_paiement' => 'required|date',
+            'date_paiement' => 'required|date|before_or_equal:tomorrow',
             'type_planification' => 'nullable|string|max:40',
+            'mode_reglement' => 'nullable|string|max:40',
+            'cle_operation' => 'nullable|string|max:64',
             'rows' => 'required|array|min:1',
             'rows.*.id_eleve' => 'required|integer',
             'rows.*.id_planification' => 'required|integer',
@@ -103,138 +107,33 @@ class FinanceController extends WebFinanceController
             'rows.*.parent_id' => 'nullable',
             'rows.*.autre_personne_nom' => 'nullable|string|max:100',
             'rows.*.autre_personne_telephone' => 'nullable|string|max:20',
+        ], [
+            'date_paiement.before_or_equal' => 'La date du paiement ne peut pas être dans le futur.',
         ]);
 
         $idEcole = (int) session('idEcole');
         Classe::where('idEcole', $idEcole)->findOrFail($data['id_classe']);
-        $createdIds = [];
-        $errors = [];
+        $data['mode_reglement'] = $this->modeReglementValide($data['mode_reglement'] ?? null);
 
-        foreach ($data['rows'] as $row) {
-            $eleveId = (int) $row['id_eleve'];
-
-            try {
-                $paiement = DB::transaction(function () use ($data, $row, $eleveId, $idEcole) {
-                    $eleve = \App\Models\Eleve::where('id_ecole', $idEcole)
-                        ->where('id_classe', $data['id_classe'])
-                        ->where('id_annee', $data['id_annee'])
-                        ->where('etat_dossier', 0)
-                        ->findOrFail($eleveId);
-
-                    if (\App\Support\SubventionEtat::estPrisEnCharge((int) $eleve->id_eleve, (int) $data['id_annee'])) {
-                        throw ValidationException::withMessages(['montant_recu' => __('finances.eleve_pris_en_charge_etat_erreur')]);
-                    }
-
-                    $planification = \App\Models\Planification::where('id_classe', $data['id_classe'])
-                        ->where('id_annee', $data['id_annee'])
-                        ->findOrFail((int) $row['id_planification']);
-
-                    $montantRecu = (float) $row['montant_recu'];
-                    $reste = $this->legacyRemainingForPlan($eleveId, $planification, (int) $data['id_annee'], $data['date_paiement']);
-                    if ($montantRecu > $reste) {
-                        throw ValidationException::withMessages(['montant_recu' => 'Le montant reçu dépasse le reste à payer.']);
-                    }
-
-                    $payer = $this->resolveLegacyPayer(
-                        $eleve,
-                        $row['parent_id'] ?? null,
-                        $row['autre_personne_nom'] ?? null,
-                        $row['autre_personne_telephone'] ?? null
-                    );
-
-                    $caisse = Caisse::where('id_ecole', $idEcole)
-                        ->where('status', 1)
-                        ->lockForUpdate()
-                        ->firstOrFail();
-
-                    $motifInput = trim((string) ($row['motif'] ?? ''));
-                    $paiement = Paiement::create([
-                        'montant' => $montantRecu,
-                        'montant_paye' => $montantRecu,
-                        'date_paiement' => $data['date_paiement'],
-                        'mode_reglement' => 'especes',
-                        'statut' => 'valide',
-                        'motif' => $motifInput !== '' ? $motifInput : $planification->motif,
-                        'id_classe' => $data['id_classe'],
-                        'id_annee' => $data['id_annee'],
-                        'id_trimestre' => $data['id_trimestre'],
-                        'reference' => $this->referenceService->nextReference(),
-                        'idEcole' => $idEcole,
-                        'id_eleve' => $eleve->id_eleve,
-                        'parent' => $payer['parent'],
-                        'nom_payeur' => $payer['nom_payeur'],
-                        'telephone' => $payer['telephone'],
-                        'id_utilisateur' => Auth::id(),
-                        'id_caisse' => $caisse->id_caisse,
-                        'numero_recu' => $this->referenceService->nextReceiptNumber($idEcole),
-                        'id_planification' => $planification->id_planification,
-                    ]);
-
-                    $encaissement = Encaissement::create([
-                        'paiement_id' => $paiement->id_paiement,
-                        'type_operation' => 'Paiement eleve',
-                        'date_encaissement' => $data['date_paiement'],
-                        'motif_encaissement' => $paiement->motif,
-                        'montant_encaissement' => $montantRecu,
-                        'statut' => 'valide',
-                        'id_annee_scolaire' => $data['id_annee'],
-                        'id_caisse' => $caisse->id_caisse,
-                        'idUtilisateur' => Auth::id(),
-                    ]);
-
-                    $paiement->encaissement_id = $encaissement->id_encaissement;
-                    $paiement->save();
-
-                    \App\Models\LignePaiementEleve::create([
-                        'id_classe' => $data['id_classe'],
-                        'id_annee' => $data['id_annee'],
-                        'id_paiement' => $paiement->id_paiement,
-                        'id_eleve' => $eleve->id_eleve,
-                        'id_trimestre' => $data['id_trimestre'],
-                        'idEcole' => $idEcole,
-                    ]);
-
-                    $caisse->montant_net = (float) $caisse->montant_net + $montantRecu;
-                    $caisse->save();
-
-                    return $paiement;
-                });
-
-                $createdIds[] = $paiement->id_paiement;
-            } catch (ValidationException $exception) {
-                $errors[] = "Élève #{$eleveId}: " . collect($exception->errors())->flatten()->first();
-            } catch (\Throwable $exception) {
-                report($exception);
-                $errors[] = "Élève #{$eleveId}: paiement non enregistré.";
-            }
-        }
+        ['resultat' => $resultat, 'deja_traite' => $deja] = app(OperationUnique::class)->executer(
+            $idEcole,
+            $data['cle_operation'] ?? null,
+            fn () => app(PaiementGroupeService::class)->enregistrer($idEcole, $data, $data['rows'])
+        );
+        $createdIds = $resultat['created_payment_ids'] ?? [];
 
         return response()->json([
             'created' => count($createdIds),
             'created_payment_ids' => $createdIds,
-            'errors' => $errors,
+            'errors' => $resultat['errors'] ?? [],
+            'deja_traite' => $deja,
         ], $createdIds ? 201 : 422);
     }
 
     public function storePaiement(Request $request)
     {
         $this->ensurePermission('paiements_faire');
-        if ($request->filled('telephone')) {
-            $request->merge(['telephone' => Telephone::normalize($request->input('telephone'), session('idEcole'))]);
-        }
-
-        $data = $request->validate([
-            'echeance_id' => 'required|exists:echeances_paiement,id',
-            'date_paiement' => 'required|date',
-            'motif' => 'nullable|string|max:100',
-            'montant_paye' => 'required|numeric|min:1',
-            'mode_reglement' => 'required|string|max:40',
-            'parent_id' => 'nullable|exists:parents,id_parent',
-            'nom_payeur' => 'nullable|string|max:100',
-            'telephone' => ['nullable', 'string', 'max:20', new PaysPhone(session('idEcole'))],
-        ]);
-
-        $paiement = $this->paiementService->encaisser($data);
+        $paiement = $this->encaisserEcheance($request);
 
         return response()->json($paiement->fresh(['eleve', 'classe']), 201);
     }
@@ -242,26 +141,7 @@ class FinanceController extends WebFinanceController
     public function updatePaiement(Request $request, $id)
     {
         $this->ensurePermission('paiements_faire');
-        $idEcole = session('idEcole');
-        $paiement = Paiement::where('idEcole', $idEcole)->findOrFail($id);
-
-        $data = $request->validate([
-            'reference' => 'required|string|max:100',
-            'date_paiement' => 'required|date',
-            'motif' => 'required|string|max:50',
-            'id_classe' => 'required|exists:classe,id_classe',
-            'id_annee' => 'required|exists:anneescolaire,id_anneeScolaire',
-        ]);
-
-        Classe::where('idEcole', $idEcole)->findOrFail($data['id_classe']);
-
-        $paiement->update([
-            'reference' => trim($data['reference']),
-            'date_paiement' => $data['date_paiement'],
-            'motif' => trim($data['motif']),
-            'id_classe' => $data['id_classe'],
-            'id_annee' => $data['id_annee'],
-        ]);
+        $paiement = $this->modifierPaiement($request, (int) $id);
 
         return response()->json($paiement->fresh(['eleve', 'classe']));
     }
@@ -269,7 +149,10 @@ class FinanceController extends WebFinanceController
     public function cancelPaiement(Request $request, $id)
     {
         $this->ensurePermission('paiements_annuler');
-        $data = $request->validate(['motif_annulation' => 'required|string|max:255']);
+        $data = $request->validate(['motif_annulation' => 'required|string|min:5|max:255'], [
+            'motif_annulation.required' => 'Écrivez pourquoi ce paiement est annulé.',
+            'motif_annulation.min' => 'Expliquez en quelques mots pourquoi ce paiement est annulé.',
+        ]);
 
         $paiement = Paiement::where('idEcole', session('idEcole'))->findOrFail($id);
         $this->paiementService->cancelPayment($paiement, $data['motif_annulation']);

@@ -204,6 +204,8 @@
     <input type="hidden" name="id_trimestre" value="{{ $selectedTrimestre }}">
     <input type="hidden" name="date_paiement" value="{{ $paymentDate }}">
     <input type="hidden" name="type_planification" value="{{ $selectedType }}">
+    {{-- Clé unique de cet envoi : un double clic ou une page rechargée n'enregistre pas deux fois. --}}
+    <input type="hidden" name="cle_operation" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
 
     <div class="card theme-card w-100 mt-4">
         <div class="card-body">
@@ -233,6 +235,24 @@
 
             @if(!$caisse)
                 <div class="alert alert-danger">{{ __('finances.need_active_caisse') }}</div>
+            @endif
+
+            @if($paymentRows->isNotEmpty())
+                <div class="alert alert-info py-2 small mb-3"><i class="bi bi-info-circle me-1"></i>{{ __('finances.aide_paiement') }}</div>
+                <div class="row g-2 mb-3 align-items-end">
+                    <div class="col-md-7">
+                        <label class="form-label" for="rechercheEleve"><i class="bi bi-search me-1"></i>{{ __('finances.search_student') }}</label>
+                        <input type="search" id="rechercheEleve" class="form-control form-control-lg" autocomplete="off" placeholder="{{ __('finances.search_student') }}">
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label" for="mode_reglement">{{ __('finances.mode_reglement_label') }}</label>
+                        <select name="mode_reglement" id="mode_reglement" class="form-select form-select-lg">
+                            @foreach(\App\Support\ModeReglement::MODES as $mode)
+                                <option value="{{ $mode }}" @selected($mode === 'especes')>{{ __('finances.mode_' . $mode) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
             @endif
 
             <div class="table-responsive">
@@ -268,9 +288,9 @@
                                 <td>—</td>
                             </tr>
                             @else
-                            <tr class="{{ $row->row_class }}">
+                            <tr class="{{ $row->row_class }} ligne-paiement" data-nom="{{ \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($row->eleve->prenom_eleve . ' ' . $row->eleve->nom_eleve)) }}" data-libelle="{{ $row->eleve->prenom_eleve }} {{ $row->eleve->nom_eleve }}">
                                 <td class="text-center">
-                                    <input type="checkbox" name="alert[]" value="{{ $row->eleve->id_eleve }}" class="form-check-input row-check checkItem">
+                                    <input type="checkbox" name="alert[]" value="{{ $row->eleve->id_eleve }}" class="form-check-input row-check checkItem" style="width:1.4em;height:1.4em;">
                                 </td>
                                 <td>{{ $index + 1 }}</td>
                                 <td>
@@ -305,7 +325,7 @@
                                     <select name="parent_id[]" class="form-select form-select-sm payer-select">
                                         <option value="">{{ __('finances.choose_generic') }}</option>
                                         @foreach($row->parents as $parent)
-                                            <option value="{{ $parent->id_parent }}" data-phone="{{ $parent->telephone_parent }}">
+                                            <option value="{{ $parent->id_parent }}" data-phone="{{ $parent->telephone_parent }}" @selected($row->parents->count() === 1)>
                                                 {{ $parent->nom_prenom_parent }}
                                             </option>
                                         @endforeach
@@ -314,7 +334,7 @@
                                     <input type="text" name="autre_personne_nom[]" class="form-control form-control-sm mt-2 other-name d-none" placeholder="{{ __('finances.payer_name_placeholder') }}">
                                 </td>
                                 <td style="min-width: 170px;">
-                                    <input type="text" class="form-control form-control-sm payer-phone" readonly>
+                                    <input type="text" class="form-control form-control-sm payer-phone" readonly value="{{ $row->parents->count() === 1 ? $row->parents->first()->telephone_parent : '' }}">
                                     <input type="text" name="autre_personne_telephone[]" class="form-control form-control-sm mt-2 other-phone d-none autre-tel" placeholder="{{ __('finances.payer_phone_placeholder') }}">
                                 </td>
                                 <td>@devise($row->montant_total)</td>
@@ -322,7 +342,7 @@
                                     <span class="current-reste">@devise($row->reste_a_payer)</span>
                                 </td>
                                 <td>
-                                    <input type="number" name="montant_recu[]" class="form-control form-control-sm montant_recu" min="1" max="{{ $row->reste_a_payer }}" value="{{ $row->a_payer_maintenant }}">
+                                    <input type="number" name="montant_recu[]" class="form-control montant_recu" min="1" step="any" inputmode="numeric" max="{{ $row->reste_a_payer }}" value="{{ $row->a_payer_maintenant }}" style="min-width:110px;">
                                 </td>
                             </tr>
                             @endif
@@ -338,9 +358,37 @@
                 <button type="button" id="btnPrintPaiements" class="btn btn-primary">
                     <i class="bi bi-printer me-1"></i>{{ __('finances.print_payment_list') }}
                 </button>
-                <button type="submit" id="btn-valider-paiement" name="envoie_re" class="btn btn-primary" @disabled(!$canPay || !$caisse || $paymentRows->isEmpty())>
-                    {{ __('finances.validate_payments') }}
+                <button type="submit" id="btn-valider-paiement" name="envoie_re" class="btn btn-success btn-lg" @disabled(!$canPay || !$caisse || $paymentRows->isEmpty())>
+                    <i class="bi bi-check2-circle me-1"></i>{{ __('finances.validate_payments') }}
                 </button>
+            </div>
+            <div class="alert alert-danger mt-3 d-none" id="erreursPaiement" role="alert"></div>
+        </div>
+    </div>
+
+    {{-- Récapitulatif à confirmer : rien n'est enregistré avant « Oui, enregistrer ». --}}
+    <div class="modal fade" id="confirmationPaiement" tabindex="-1" aria-hidden="true" aria-labelledby="confirmationPaiementTitre">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="confirmationPaiementTitre"><i class="bi bi-shield-check me-1"></i>{{ __('finances.confirm_title') }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('finances.confirm_back') }}"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">{{ __('finances.confirm_intro') }}</p>
+                    <table class="table table-sm table-bordered align-middle mb-2">
+                        <thead><tr><th>{{ __('finances.th_eleve') }}</th><th>{{ __('finances.th_payeur_court') }}</th><th class="text-end">{{ __('finances.th_montant_court') }}</th></tr></thead>
+                        <tbody id="recapPaiementLignes"></tbody>
+                    </table>
+                    <div class="d-flex justify-content-between fs-5 fw-bold border-top pt-2">
+                        <span>{{ __('finances.confirm_total') }} — <span id="recapPaiementMode"></span></span>
+                        <span id="recapPaiementTotal"></span>
+                    </div>
+                </div>
+                <div class="modal-footer justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-lg" data-bs-dismiss="modal"><i class="bi bi-pencil me-1"></i>{{ __('finances.confirm_back') }}</button>
+                    <button type="button" class="btn btn-success btn-lg" id="confirmerPaiement"><i class="bi bi-check2-circle me-1"></i>{{ __('finances.confirm_button') }}</button>
+                </div>
             </div>
         </div>
     </div>
@@ -355,6 +403,11 @@
         'printSheetMeta' => __('finances.print_sheet_meta'),
         'deviseSymbole' => \App\Support\Devise::symbole(),
         'deviseDecimales' => \App\Support\Devise::decimales(),
+        'noneSelected' => __('finances.none_selected'),
+        'amountInvalid' => __('finances.amount_invalid'),
+        'amountTooHigh' => __('finances.amount_too_high'),
+        'payerMissing' => __('finances.payer_missing'),
+        'saving' => __('finances.saving'),
     ];
 @endphp
 <script>
@@ -467,7 +520,110 @@ document.addEventListener('DOMContentLoaded', function () {
         };
 
         input.addEventListener('input', recalculate);
+        // Taper un montant coche l'élève ; l'effacer le décoche.
+        input.addEventListener('input', function () {
+            const check = input.closest('tr').querySelector('.row-check');
+            if (check) check.checked = (parseFloat(input.value) || 0) > 0;
+        });
     });
+
+    const formatMontant = function (valeur) {
+        return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: i18n.deviseDecimales, maximumFractionDigits: i18n.deviseDecimales }).format(valeur) + ' ' + i18n.deviseSymbole;
+    };
+
+    // Recherche d'un élève par son nom (sans tenir compte des accents ni des majuscules).
+    const recherche = document.getElementById('rechercheEleve');
+    if (recherche) {
+        const sansAccent = (texte) => texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        recherche.addEventListener('input', function () {
+            const terme = sansAccent(recherche.value);
+            document.querySelectorAll('tr.ligne-paiement').forEach(function (ligne) {
+                ligne.classList.toggle('d-none', terme !== '' && !(ligne.dataset.nom || '').includes(terme));
+            });
+        });
+    }
+
+    // Avant d'envoyer : vérification de chaque ligne cochée, puis récapitulatif à confirmer.
+    const formulaire = document.getElementById('formValidationExamples');
+    const zoneErreurs = document.getElementById('erreursPaiement');
+    const modalEl = document.getElementById('confirmationPaiement');
+    const boutonValider = document.getElementById('btn-valider-paiement');
+    let confirme = false;
+    if (formulaire && modalEl) {
+        formulaire.addEventListener('submit', function (event) {
+            if (confirme) {
+                // Un seul envoi : le bouton est bloqué pendant l'enregistrement.
+                if (formulaire.dataset.envoye === '1') { event.preventDefault(); return; }
+                formulaire.dataset.envoye = '1';
+                return;
+            }
+            event.preventDefault();
+            const erreurs = [];
+            const lignes = [];
+            let total = 0;
+            document.querySelectorAll('tr.ligne-paiement').forEach(function (ligne) {
+                const check = ligne.querySelector('.row-check');
+                if (!check || !check.checked) return;
+                const nom = ligne.dataset.libelle || '';
+                const montant = parseFloat(ligne.querySelector('.montant_recu')?.value) || 0;
+                const reste = parseFloat(ligne.querySelector('.reste-cell')?.dataset.originalReste) || 0;
+                const choix = ligne.querySelector('.payer-select');
+                const autreNom = ligne.querySelector('.other-name')?.value.trim() || '';
+                const autreTel = ligne.querySelector('.other-phone')?.value.trim() || '';
+                let payeur = '';
+                if (choix && choix.value && choix.value !== 'autre') {
+                    payeur = choix.options[choix.selectedIndex].text.trim();
+                } else if (autreNom && autreTel) {
+                    payeur = autreNom + ' (' + autreTel + ')';
+                }
+                if (montant <= 0) erreurs.push(i18n.amountInvalid.replace(':nom', nom));
+                else if (montant > reste + 0.001) erreurs.push(i18n.amountTooHigh.replace(':nom', nom).replace(':reste', formatMontant(reste)));
+                if (!payeur) erreurs.push(i18n.payerMissing.replace(':nom', nom));
+                ligne.classList.toggle('table-danger', montant <= 0 || montant > reste + 0.001 || !payeur);
+                total += montant;
+                lignes.push({ nom, payeur, montant });
+            });
+            if (!lignes.length) erreurs.push(i18n.noneSelected);
+            if (erreurs.length) {
+                zoneErreurs.innerHTML = '';
+                const liste = document.createElement('ul');
+                liste.className = 'mb-0';
+                erreurs.forEach(function (texte) { const li = document.createElement('li'); li.textContent = texte; liste.appendChild(li); });
+                zoneErreurs.appendChild(liste);
+                zoneErreurs.classList.remove('d-none');
+                zoneErreurs.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
+            zoneErreurs.classList.add('d-none');
+            const corps = document.getElementById('recapPaiementLignes');
+            corps.innerHTML = '';
+            lignes.forEach(function (l) {
+                const tr = document.createElement('tr');
+                [l.nom, l.payeur, formatMontant(l.montant)].forEach(function (texte, i) {
+                    const td = document.createElement('td');
+                    td.textContent = texte;
+                    if (i === 2) td.className = 'text-end fw-semibold';
+                    tr.appendChild(td);
+                });
+                corps.appendChild(tr);
+            });
+            document.getElementById('recapPaiementTotal').textContent = formatMontant(total);
+            const mode = document.getElementById('mode_reglement');
+            document.getElementById('recapPaiementMode').textContent = mode ? mode.options[mode.selectedIndex].text : '';
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        });
+        document.getElementById('confirmerPaiement').addEventListener('click', function () {
+            confirme = true;
+            this.disabled = true;
+            this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>' + i18n.saving;
+            if (boutonValider) boutonValider.disabled = true;
+            // Le bouton désactivé n'est plus envoyé : on garde son nom pour le serveur.
+            const marque = document.createElement('input');
+            marque.type = 'hidden'; marque.name = 'envoie_re'; marque.value = '1';
+            formulaire.appendChild(marque);
+            formulaire.requestSubmit ? formulaire.requestSubmit() : formulaire.submit();
+        });
+    }
 
     const filterForm = document.getElementById('paymentFilterForm');
     if (filterForm) {

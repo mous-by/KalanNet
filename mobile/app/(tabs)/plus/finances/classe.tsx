@@ -11,7 +11,8 @@ import SubmitButton from '@/components/SubmitButton';
 import { useAuth } from '@/context/AuthContext';
 import { useLocale } from '@/context/LocaleContext';
 import { useOffline } from '@/context/OfflineContext';
-import { api, apiErrorMessage } from '@/lib/api';
+import { api, apiErrorMessage, isNetworkError } from '@/lib/api';
+import { useCleOperation } from '@/lib/cleOperation';
 import { formatMontant } from '@/lib/currency';
 import { useApiGet } from '@/lib/useApi';
 import { AnneeScolaire, Classe, Trimestre } from '@/types/api';
@@ -85,6 +86,8 @@ export default function PaiementClasseScreen() {
   const [success, setSuccess] = useState<string | null>(null);
   const [recus, setRecus] = useState<RecuAImprimer[] | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Même clé tant que le serveur n'a pas répondu : un renvoi n'enregistre pas deux fois.
+  const [cleOperation, renouvelerCle] = useCleOperation();
 
   const endpoint = useMemo(() => {
     const params = new URLSearchParams();
@@ -150,6 +153,7 @@ export default function PaiementClasseScreen() {
       date_paiement: date,
       type_planification: typePlanification || null,
       rows,
+      cle_operation: cleOperation(),
     };
 
     setError(null);
@@ -165,11 +169,13 @@ export default function PaiementClasseScreen() {
           method: 'post',
           payload,
         });
+        renouvelerCle();
         setSuccess(t('finances.offline_success').replace(':count', String(rows.length)));
         setEntries({});
         return;
       }
       const { data: response } = await api.post('/finances/paiements/groupes', payload);
+      renouvelerCle();
       // Reçus des paiements créés, proposés à l'impression (serveur : created_payment_ids).
       const ids: number[] = response.created_payment_ids ?? [];
       if (ids.length) setRecus(ids.map((id) => ({ id, libelle: t('recu.numero').replace(':id', String(id)) })));
@@ -179,6 +185,8 @@ export default function PaiementClasseScreen() {
       );
       setEntries({});
     } catch (err) {
+      // Le serveur a répondu (refus, contrôle) : le prochain envoi est un nouvel envoi.
+      if (!isNetworkError(err)) renouvelerCle();
       setError(apiErrorMessage(err, t('finances.save_error_plural')));
     } finally {
       setIsSubmitting(false);
