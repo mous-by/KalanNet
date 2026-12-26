@@ -468,6 +468,17 @@
             </a>
         </li>
 
+        {{-- Téléphone et tablette : la déconnexion reste à portée de main, même quand la barre du haut est étroite. --}}
+        <li class="kalan-menu-deconnexion">
+            <form action="{{ route('logout') }}" method="POST" id="deconnexionMenuLateral">
+                @csrf
+            </form>
+            <a href="javascript:;" onclick="document.getElementById('deconnexionMenuLateral').submit()">
+                <div class="parent-icon"><i class="bi bi-box-arrow-right"></i></div>
+                <div class="menu-title">{{ __('messages.navbar.logout') }}</div>
+            </a>
+        </li>
+
     </ul>
     <!--end navigation-->
 </aside>

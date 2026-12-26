@@ -96,6 +96,7 @@
     </style>
     <!-- Custom Overrides (KalanNet) - Loaded LAST to ensure priority -->
     <link href="{{ asset('css/themes.css') }}?v={{ time() }}" rel="stylesheet" />
+    <link href="{{ asset('assets/css/sidebar-adaptatif.css') }}?v={{ filemtime(public_path('assets/css/sidebar-adaptatif.css')) }}" rel="stylesheet" />
     
 </head>
 
@@ -236,6 +237,7 @@
     
     <!--app JS-->
     <script src="{{ asset('assets/js/app.js') }}?v={{ filemtime(public_path('assets/js/app.js')) }}"></script>
+    <script src="{{ asset('assets/js/sidebar-adaptatif.js') }}?v={{ filemtime(public_path('assets/js/sidebar-adaptatif.js')) }}"></script>
     <script src="{{ asset('assets/mon_js/auto_filter.js') }}?v={{ filemtime(public_path('assets/mon_js/auto_filter.js')) }}"></script>
     
     @include('partials.localized-inputs-script')

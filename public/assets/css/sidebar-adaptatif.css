@@ -1,0 +1,265 @@
+/*
+ * Menu adaptatif et pages lisibles sur téléphone, tablette et ordinateur,
+ * en portrait comme en paysage.
+ *
+ * - Ordinateur (> 1025 px) : rien ne change (menu ouvert, bouton pour le replier
+ *   en icônes, ouverture au survol quand il est replié).
+ * - Téléphone et tablette (≤ 1025 px, ou écran tactile jusqu'à 1400 px) : le menu reste visible en barre
+ *   d'icônes ; il s'ouvre par-dessus la page au survol (souris) ou au premier
+ *   toucher (écran tactile), et se referme dès qu'on touche ailleurs.
+ *
+ * Chargé après themes.css : ces règles l'emportent.
+ */
+:root {
+    --kalan-rail: 64px;
+    --kalan-menu-ouvert: min(280px, 85vw);
+}
+
+/* Déconnexion dans le menu latéral : seulement sur téléphone et tablette. */
+.sidebar-wrapper .kalan-menu-deconnexion {
+    display: none;
+}
+
+@media screen and (max-width: 1025px), screen and (hover: none) and (pointer: coarse) and (max-width: 1400px) {
+    /* Barre d'icônes toujours visible. */
+    .wrapper .sidebar-wrapper {
+        left: 0 !important;
+        width: var(--kalan-rail) !important;
+        overflow: hidden;
+        z-index: 1040;
+        transition: width .2s ease, box-shadow .2s ease;
+    }
+    .wrapper .page-content {
+        margin-left: var(--kalan-rail) !important;
+    }
+    .wrapper .top-header .navbar {
+        left: var(--kalan-rail) !important;
+    }
+    .wrapper .footer {
+        left: var(--kalan-rail) !important;
+    }
+    /* Le bouton ☰ du haut et celui du menu ne servent plus : le menu s'ouvre seul. */
+    .top-header .navbar .mobile-toggle-icon,
+    .sidebar-wrapper .sidebar-header .toggle-icon {
+        display: none !important;
+    }
+
+    /* Menu replié : icônes seules, centrées. */
+    .wrapper:not(.sidebar-hovered) .sidebar-wrapper .sidebar-header {
+        width: var(--kalan-rail) !important;
+        justify-content: center;
+        padding-left: 0;
+        padding-right: 0;
+    }
+    .wrapper:not(.sidebar-hovered) .sidebar-wrapper .sidebar-header .logo-text,
+    .wrapper:not(.sidebar-hovered) .sidebar-wrapper .metismenu .menu-title,
+    .wrapper:not(.sidebar-hovered) .sidebar-wrapper .metismenu li.menu-label,
+    .wrapper:not(.sidebar-hovered) .sidebar-wrapper .metismenu .has-arrow::after,
+    .wrapper:not(.sidebar-hovered) .sidebar-wrapper .metismenu li ul {
+        display: none !important;
+    }
+    .wrapper:not(.sidebar-hovered) .sidebar-wrapper .metismenu a {
+        justify-content: center;
+        padding-left: 0;
+        padding-right: 0;
+    }
+    .wrapper:not(.sidebar-hovered) .sidebar-wrapper .metismenu a .parent-icon {
+        font-size: 1.35rem;
+    }
+    /* Le logo replié : seulement « K », pour garder la marque. */
+    .wrapper:not(.sidebar-hovered) .sidebar-wrapper .sidebar-header::before {
+        content: "K";
+        font-family: 'Arial Black', Impact, sans-serif;
+        font-size: 1.5rem;
+        color: #4ade80;
+        text-shadow: 1px 1px 0 rgba(0, 0, 0, .3);
+    }
+
+    /* Menu ouvert : par-dessus la page (la page ne bouge pas), avec un voile. */
+    .wrapper.sidebar-hovered .sidebar-wrapper {
+        width: var(--kalan-menu-ouvert) !important;
+        overflow-y: auto;
+        box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .35) !important;
+    }
+    .wrapper.sidebar-hovered .sidebar-wrapper .sidebar-header {
+        width: var(--kalan-menu-ouvert) !important;
+    }
+    .wrapper.sidebar-hovered .overlay {
+        position: fixed;
+        inset: 0;
+        background: #000;
+        opacity: .45;
+        z-index: 1035;
+        display: block;
+    }
+    /* L'ancien état « toggled » (bouton ☰) n'a plus d'effet sur petit écran. */
+    .wrapper.toggled:not(.sidebar-hovered) .overlay {
+        display: none !important;
+    }
+
+    .sidebar-wrapper .kalan-menu-deconnexion {
+        display: block;
+        margin-top: .75rem;
+        border-top: 1px solid rgba(255, 255, 255, .15);
+        padding-top: .5rem;
+    }
+    .sidebar-wrapper .kalan-menu-deconnexion a,
+    .sidebar-wrapper .kalan-menu-deconnexion a .parent-icon i {
+        color: #fca5a5 !important;
+    }
+    /* L'avatar (menu du profil) ne sort jamais de l'écran. */
+    .top-header .navbar .top-navbar-right {
+        min-width: 0;
+    }
+    .top-header .navbar .dropdown-user-setting {
+        flex-shrink: 0;
+    }
+
+    /* Liens du menu assez grands pour le doigt. */
+    .sidebar-wrapper .metismenu a {
+        min-height: 44px;
+    }
+
+    /* --- Pages : rien ne déborde de l'écran --- */
+    .page-content {
+        padding: 1rem .75rem !important;
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+    .page-content img,
+    .page-content video,
+    .page-content canvas,
+    .page-content iframe {
+        max-width: 100%;
+        height: auto;
+    }
+    .page-content .table-responsive {
+        -webkit-overflow-scrolling: touch;
+    }
+    .page-content .card-header,
+    .page-content .d-flex.justify-content-between {
+        flex-wrap: wrap;
+        gap: .5rem;
+    }
+    .page-content .breadcrumb {
+        flex-wrap: wrap;
+    }
+    /* Champs de saisie : 16 px au moins, sinon le téléphone zoome en les touchant. */
+    .page-content .form-control,
+    .page-content .form-select {
+        font-size: max(16px, 1rem);
+    }
+    .page-content .btn {
+        min-height: 40px;
+    }
+}
+
+/* Téléphone : barre un peu plus étroite, fenêtres en plein écran, boutons empilés. */
+@media screen and (max-width: 575.98px) {
+    :root {
+        --kalan-rail: 56px;
+    }
+    .modal-dialog {
+        margin: .5rem;
+        max-width: none;
+    }
+    .modal-dialog.modal-lg,
+    .modal-dialog.modal-xl {
+        margin: 0;
+        min-height: 100%;
+    }
+    .modal-dialog.modal-lg .modal-content,
+    .modal-dialog.modal-xl .modal-content {
+        min-height: 100vh;
+        border-radius: 0;
+    }
+    .page-content .modal-footer,
+    .modal-footer {
+        flex-wrap: wrap;
+        gap: .5rem;
+    }
+    .modal-footer > .btn {
+        flex: 1 1 100%;
+        margin: 0;
+    }
+    /* Barre du haut : tout tient sur la largeur (libellés courts, espaces réduits). */
+    .top-header .navbar {
+        gap: .25rem !important;
+        padding-left: .5rem !important;
+        padding-right: .5rem !important;
+    }
+    .top-header .navbar .language-label,
+    .top-header .navbar [data-annee-bouton] .bi-calendar3,
+    .top-header .navbar [data-annee-bouton] .bi-chevron-down {
+        display: none !important;
+    }
+    .top-header .navbar [data-annee-bouton] {
+        padding-left: .5rem !important;
+        padding-right: .5rem !important;
+    }
+    .top-header .navbar [data-annee-bouton] .fs-6 {
+        font-size: .85rem !important;
+    }
+    .top-header .navbar .kalannet-language-btn {
+        padding: 0 8px;
+        min-height: 32px;
+    }
+    .top-header .navbar .theme-switcher-btn .theme-swatch {
+        display: none !important;
+    }
+    .top-header .navbar .theme-switcher-btn {
+        padding: 4px 8px !important;
+        gap: 0 !important;
+    }
+    .top-header .navbar .user-img {
+        width: 32px !important;
+        height: 32px !important;
+    }
+    .top-header .navbar .navbar-nav > .nav-item {
+        margin-right: 2px !important;
+    }
+    .top-header .navbar .nav-link {
+        padding-left: .3rem !important;
+        padding-right: .3rem !important;
+    }
+    .top-header .navbar .user-name,
+    .top-header .navbar .designattion,
+    .top-header .navbar .user-info {
+        display: none !important;
+    }
+    .page-content h1, .page-content .h1 { font-size: 1.5rem; }
+    .page-content h2, .page-content .h2 { font-size: 1.3rem; }
+    .page-content h3, .page-content .h3 { font-size: 1.15rem; }
+    .page-content .table {
+        font-size: .875rem;
+    }
+}
+
+/* Téléphone ou tablette en paysage (écran bas) : le menu défile, le haut reste léger. */
+@media screen and (max-height: 500px) and (orientation: landscape) {
+    .sidebar-wrapper {
+        overflow-y: auto !important;
+    }
+    .sidebar-wrapper .metismenu a {
+        min-height: 38px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+    }
+    .modal-dialog-scrollable .modal-content {
+        max-height: 100vh;
+    }
+}
+
+/* Pied de page « dans le flux » (≤ 1025 px) : décalé de la barre d'icônes. */
+@media screen and (max-width: 1025px) {
+    .wrapper .footer {
+        margin-left: var(--kalan-rail);
+    }
+}
+
+/* Très petits téléphones (< 375 px) : le choix du thème laisse sa place à l'avatar (déconnexion). */
+@media screen and (max-width: 374px) {
+    .top-header .navbar .navbar-nav > .nav-item:has(.theme-switcher-btn) {
+        display: none !important;
+    }
+}
