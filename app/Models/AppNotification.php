@@ -23,6 +23,12 @@ class AppNotification extends Model
         'read_at' => 'datetime',
     ];
 
+    protected static function booted(): void
+    {
+        // Chaque notification de la cloche part aussi sur les appareils du destinataire (après la réponse).
+        static::created(fn (self $notification) => \App\Services\Notifications\PushNotifications::planifier($notification));
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id', 'idUtilisateur');

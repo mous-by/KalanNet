@@ -70,6 +70,8 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/notifications', [NotificationController::class, 'index']);
         Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
+        Route::post('/push/jeton', [\App\Http\Controllers\PushController::class, 'abonnerMobile'])->middleware('throttle:20,1');
+        Route::delete('/push/jeton', [\App\Http\Controllers\PushController::class, 'desabonnerMobile'])->middleware('throttle:20,1');
         Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
 
         Route::get('/eleves', [EleveController::class, 'index']);

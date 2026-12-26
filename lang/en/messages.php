@@ -122,4 +122,12 @@ return [
     'common' => [
         'not_available' => 'N/A',
     ],
+    'push' => [
+        'question' => 'Receive KalanNet notifications on this device, even when KalanNet is closed?',
+        'activer' => 'Enable',
+        'plus_tard' => 'Later',
+        'ok' => 'Notifications enabled on this device.',
+        'refuse' => 'Notifications blocked. You can allow them later in the browser settings.',
+        'lien' => 'Receive notifications on this device',
+    ],
 ];

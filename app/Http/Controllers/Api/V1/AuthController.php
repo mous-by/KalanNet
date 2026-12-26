@@ -143,6 +143,11 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        // Le téléphone qui se déconnecte ne reçoit plus les notifications de ce compte.
+        $jeton = (string) $request->input('jeton_push', '');
+        if ($jeton !== '' && \App\Support\SchemaExiste::table('push_abonnements')) {
+            \App\Services\Notifications\PushNotifications::desabonner((int) $request->user()->getAuthIdentifier(), 'expo', $jeton);
+        }
         $request->user()->currentAccessToken()->delete();
 
         return response()->json(['message' => 'Déconnecté.']);

@@ -248,6 +248,8 @@ class AuthController extends Controller
             $locale = config('app.fallback_locale', 'fr');
         }
 
+        // Ce navigateur ne reçoit plus les notifications du compte qui se déconnecte.
+        PushController::oublierAppareilDeLaSession($request);
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

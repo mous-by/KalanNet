@@ -91,3 +91,37 @@ self.addEventListener('fetch', function (event) {
             })
     );
 });
+
+// Notification reçue alors que KalanNet est fermé : elle s'affiche sur l'appareil.
+self.addEventListener('push', function (event) {
+    let donnees = {};
+    try { donnees = event.data ? event.data.json() : {}; } catch (e) { donnees = { message: event.data ? event.data.text() : '' }; }
+    const titre = donnees.titre || 'KalanNet';
+    event.waitUntil(self.registration.showNotification(titre, {
+        body: donnees.message || '',
+        icon: '/assets/images/icons/kalannet-192.png',
+        badge: '/assets/images/icons/kalannet-96.png',
+        tag: donnees.id ? 'kalannet-' + donnees.id : undefined,
+        data: { lien: donnees.lien || '/dashboard' },
+    }));
+});
+
+// Toucher la notification : ouvre la page concernée (dans KalanNet s'il est déjà ouvert).
+self.addEventListener('notificationclick', function (event) {
+    event.notification.close();
+    let lien = (event.notification.data && event.notification.data.lien) || '/dashboard';
+    try {
+        const url = new URL(lien, self.location.origin);
+        lien = url.origin === self.location.origin ? url.href : self.location.origin + '/dashboard';
+    } catch (e) { lien = self.location.origin + '/dashboard'; }
+    event.waitUntil(
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (fenetres) {
+            for (const fenetre of fenetres) {
+                if (fenetre.url.startsWith(self.location.origin) && 'focus' in fenetre) {
+                    return fenetre.focus().then(function () { return fenetre.navigate ? fenetre.navigate(lien) : null; });
+                }
+            }
+            return self.clients.openWindow(lien);
+        })
+    );
+});

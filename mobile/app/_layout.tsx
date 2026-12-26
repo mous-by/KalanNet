@@ -9,6 +9,7 @@ import 'react-native-reanimated';
 
 import ControleVersion from '@/components/ControleVersion';
 import MaintenanceScreen from '@/components/MaintenanceScreen';
+import OuvertureNotification from '@/components/OuvertureNotification';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { LocaleProvider, useLocale } from '@/context/LocaleContext';
 import { OfflineProvider } from '@/context/OfflineContext';
@@ -121,6 +122,7 @@ function RootLayoutNav() {
               <Stack.Screen name="login" options={{ headerShown: false }} />
             </Stack.Protected>
           </Stack>
+          <OuvertureNotification />
         </ControleVersion>
       </NavigationThemeProvider>
     </PaperProvider>

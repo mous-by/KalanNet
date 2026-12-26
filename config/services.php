@@ -113,4 +113,19 @@ return [
         ],
     ],
 
+
+    // Notifications sur les appareils (application mobile et site installé), même KalanNet fermé.
+    'push' => [
+        'actif' => env('PUSH_ACTIF', true),
+        // Facultatif : jeton d'accès Expo si la « sécurité renforcée des notifications » est activée chez Expo.
+        'expo_access_token' => env('EXPO_PUSH_ACCESS_TOKEN'),
+    ],
+
+    // Clés VAPID du Web Push : « php artisan kalannet:push-cles » les crée.
+    'webpush' => [
+        'public_key' => env('WEBPUSH_PUBLIC_KEY'),
+        'private_key' => env('WEBPUSH_PRIVATE_KEY'),
+        'subject' => env('WEBPUSH_SUBJECT', env('APP_URL', 'https://kalannet.com')),
+    ],
+
 ];

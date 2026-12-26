@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { api, registerMaintenanceHandler, registerUnauthorizedHandler } from '../lib/api';
 import { clearToken, getToken, setToken } from '../lib/storage';
 import { deviceId, deviceName } from '../lib/device';
+import { enregistrerAppareil, jetonDeLAppareil, oublierJeton } from '../lib/notificationsPush';
 import { AccountChoice, LoginResponse, User, isLoginSuccess } from '../types/api';
 
 interface AuthContextValue {
@@ -41,15 +42,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [pendingAccounts, setPendingAccounts] = useState<AccountChoice[] | null>(null);
 
   const logout = useCallback(async () => {
+    const jetonPush = await jetonDeLAppareil();
     try {
-      await api.post('/auth/logout');
+      // Le jeton de notifications part avec la déconnexion : ce téléphone ne reçoit plus rien pour ce compte.
+      await api.post('/auth/logout', jetonPush ? { jeton_push: jetonPush } : {});
     } catch {
       // best-effort: even if the network call fails, clear the local session
     }
+    await oublierJeton();
     await clearToken();
     setUser(null);
     setSubscriptionBlocked(false);
   }, []);
+
+  // Une fois connecté (ou session retrouvée), ce téléphone s'inscrit aux notifications.
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) enregistrerAppareil();
+  }, [userId]);
 
   useEffect(() => {
     registerUnauthorizedHandler(() => {

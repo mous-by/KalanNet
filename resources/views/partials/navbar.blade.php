@@ -189,6 +189,10 @@
                         <div class="p-2 border-bottom m-2">
                             <h5 class="h5 mb-0">{{ __('messages.navbar.notifications') }}</h5>
                         </div>
+                        {{-- Affiché par notifications-push.js tant que cet appareil ne reçoit pas les notifications. --}}
+                        <a href="#" id="kalannet-push-activer" class="dropdown-item d-none d-flex align-items-center gap-2 mx-2 mb-1 rounded-2 text-success fw-semibold" style="width:auto;">
+                            <i class="bi bi-bell-fill"></i><span>{{ __('messages.push.lien') }}</span>
+                        </a>
                         <div class="header-notifications-list p-2" style="max-height: 400px; overflow-y: auto;">
                             @forelse($notifications as $notification)
                                 <a href="{{ $notification->link ?: '#' }}" class="dropdown-item d-flex align-items-start gap-3 rounded-2 py-2 text-wrap notification-item" data-id="{{ $notification->id }}">

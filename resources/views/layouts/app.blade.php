@@ -238,6 +238,15 @@
     <!--app JS-->
     <script src="{{ asset('assets/js/app.js') }}?v={{ filemtime(public_path('assets/js/app.js')) }}"></script>
     <script src="{{ asset('assets/js/sidebar-adaptatif.js') }}?v={{ filemtime(public_path('assets/js/sidebar-adaptatif.js')) }}"></script>
+    @auth
+        @if(config('services.webpush.public_key'))
+            {{-- Notifications sur cet appareil, même KalanNet fermé (site installé ou navigateur). --}}
+            <meta name="kalannet-push" content="{{ config('services.webpush.public_key') }}" data-url="{{ route('push.abonner') }}" data-csrf="{{ csrf_token() }}"
+                data-question="{{ __('messages.push.question') }}" data-activer="{{ __('messages.push.activer') }}" data-plus-tard="{{ __('messages.push.plus_tard') }}"
+                data-ok="{{ __('messages.push.ok') }}" data-refuse="{{ __('messages.push.refuse') }}">
+            <script src="{{ asset('assets/js/notifications-push.js') }}?v={{ filemtime(public_path('assets/js/notifications-push.js')) }}"></script>
+        @endif
+    @endauth
     <script src="{{ asset('assets/mon_js/auto_filter.js') }}?v={{ filemtime(public_path('assets/mon_js/auto_filter.js')) }}"></script>
     
     @include('partials.localized-inputs-script')

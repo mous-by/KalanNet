@@ -43,3 +43,7 @@ google-service-account.json
 /ios
 /android
 .env
+
+# Firebase : configuration de l'application (envoyée au build par .easignore) et clés de compte de service (jamais)
+google-services.json
+*firebase-adminsdk*.json

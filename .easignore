@@ -35,3 +35,4 @@ yarn-error.*
 # Outils locaux
 /mobile/.claude
 /mobile/.vscode
+*firebase-adminsdk*.json

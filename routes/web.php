@@ -86,6 +86,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/support-csb/{numero}/messages/{message}/piece-jointe', [\App\Http\Controllers\SupportCsbController::class, 'attachment'])->where('numero', 'TCK-\d{4}-\d+')->whereNumber('message')->name('support-csb.attachment');
     Route::post('/assistant/chat', [AssistantController::class, 'chat'])->name('assistant.chat');
     Route::post('/notifications/{id}/read', [DashboardController::class, 'markNotificationAsRead'])->name('notifications.read');
+    // Notifications sur cet appareil (site installé ou navigateur), même KalanNet fermé.
+    Route::post('/push/abonnement', [\App\Http\Controllers\PushController::class, 'abonnerWeb'])->middleware('throttle:20,1')->name('push.abonner');
+    Route::delete('/push/abonnement', [\App\Http\Controllers\PushController::class, 'desabonnerWeb'])->middleware('throttle:20,1')->name('push.desabonner');
     Route::post('/bienvenue/vue', [\App\Http\Controllers\BienvenueController::class, 'vue'])->name('bienvenue.vue');
     Route::put('/dashboard/abonnements/{abonnement}/dates', [DashboardController::class, 'updateSubscriptionDates'])->name('dashboard.abonnements.dates');
 
