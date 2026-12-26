@@ -34,6 +34,20 @@ use App\Http\Middleware\Api\SeedSchoolSession;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
+    // Versions de l'application mobile (sans connexion) : elle s'en sert pour proposer ou imposer la mise à jour.
+    Route::get('/version-mobile', function () {
+        $package = (string) config('mobile.android_package');
+
+        return response()->json([
+            'version_min' => (string) config('mobile.version_min'),
+            'version_derniere' => (string) config('mobile.version_derniere'),
+            'android' => [
+                'market' => 'market://details?id=' . $package,
+                'web' => 'https://play.google.com/store/apps/details?id=' . $package,
+            ],
+        ])->header('Cache-Control', 'no-store');
+    })->middleware('throttle:60,1');
+
     Route::post('/auth/login', [AuthController::class, 'login']);
     Route::post('/auth/select-school', [AuthController::class, 'selectSchool']);
 

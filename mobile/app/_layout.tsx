@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PaperProvider } from 'react-native-paper';
 import 'react-native-reanimated';
 
+import ControleVersion from '@/components/ControleVersion';
 import MaintenanceScreen from '@/components/MaintenanceScreen';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { LocaleProvider, useLocale } from '@/context/LocaleContext';
@@ -101,24 +102,26 @@ function RootLayoutNav() {
   return (
     <PaperProvider theme={paperTheme} settings={{ icon: (props) => <MaterialCommunityIcons {...props} /> }}>
       <NavigationThemeProvider value={navTheme}>
-        <Stack
-          screenOptions={{
-            headerStyle: { backgroundColor: theme.chrome },
-            headerTintColor: theme.onChrome,
-          }}>
-          <Stack.Protected guard={!!user}>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="notifications" options={{ title: t('notifications.title') }} />
-          </Stack.Protected>
+        <ControleVersion>
+          <Stack
+            screenOptions={{
+              headerStyle: { backgroundColor: theme.chrome },
+              headerTintColor: theme.onChrome,
+            }}>
+            <Stack.Protected guard={!!user}>
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="notifications" options={{ title: t('notifications.title') }} />
+            </Stack.Protected>
 
-          <Stack.Protected guard={!user && !hasOnboarded}>
-            <Stack.Screen name="onboarding" options={{ headerShown: false }} />
-          </Stack.Protected>
+            <Stack.Protected guard={!user && !hasOnboarded}>
+              <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+            </Stack.Protected>
 
-          <Stack.Protected guard={!user && hasOnboarded}>
-            <Stack.Screen name="login" options={{ headerShown: false }} />
-          </Stack.Protected>
-        </Stack>
+            <Stack.Protected guard={!user && hasOnboarded}>
+              <Stack.Screen name="login" options={{ headerShown: false }} />
+            </Stack.Protected>
+          </Stack>
+        </ControleVersion>
       </NavigationThemeProvider>
     </PaperProvider>
   );

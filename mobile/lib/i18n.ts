@@ -14,6 +14,13 @@ export const LOCALES: { key: Locale; native: string }[] = [
 // (onboarding, tab bar) translated to match.
 const STRINGS = {
   fr: {
+    'maj.titre': 'Nouvelle version disponible',
+    'maj.message': 'Une nouvelle version de KalanNet est disponible sur le Play Store, avec des corrections et des améliorations.',
+    'maj.obligatoire_titre': 'Mise à jour nécessaire',
+    'maj.obligatoire_message': 'Cette version de KalanNet n’est plus prise en charge. Mettez à jour l’application pour continuer. Vos saisies en attente sont gardées.',
+    'maj.bouton': 'Mettre à jour',
+    'maj.plus_tard': 'Plus tard',
+    'maj.version': 'Votre version : :actuelle — nouvelle version : :nouvelle',
     'language.label': 'Langue',
     'auth.subtitle': 'SYSTÈME DE GESTION SCOLAIRE',
     'auth.identifier': 'Identifiant',
@@ -534,6 +541,13 @@ const STRINGS = {
     'configuration.eco_create_success_mobile': 'École créée avec succès.',
   },
   en: {
+    'maj.titre': 'New version available',
+    'maj.message': 'A new version of KalanNet is available on the Play Store, with fixes and improvements.',
+    'maj.obligatoire_titre': 'Update required',
+    'maj.obligatoire_message': 'This version of KalanNet is no longer supported. Update the app to continue. Your pending entries are kept.',
+    'maj.bouton': 'Update',
+    'maj.plus_tard': 'Later',
+    'maj.version': 'Your version: :actuelle — new version: :nouvelle',
     'language.label': 'Language',
     'auth.subtitle': 'SCHOOL MANAGEMENT SYSTEM',
     'auth.identifier': 'Identifier',
@@ -1054,6 +1068,13 @@ const STRINGS = {
     'configuration.eco_create_success_mobile': 'School created successfully.',
   },
   ar: {
+    'maj.titre': 'إصدار جديد متاح',
+    'maj.message': 'يتوفر إصدار جديد من KalanNet على متجر Play، مع تصحيحات وتحسينات.',
+    'maj.obligatoire_titre': 'التحديث مطلوب',
+    'maj.obligatoire_message': 'لم يعد هذا الإصدار من KalanNet مدعومًا. حدّث التطبيق للمتابعة. يتم الاحتفاظ بإدخالاتك المعلقة.',
+    'maj.bouton': 'تحديث',
+    'maj.plus_tard': 'لاحقًا',
+    'maj.version': 'إصدارك: :actuelle — الإصدار الجديد: :nouvelle',
     'language.label': 'اللغة',
     'auth.subtitle': 'نظام إدارة المدارس',
     'auth.identifier': 'المعرّف',
