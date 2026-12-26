@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { Button, Text } from 'react-native-paper';
+import { ActivityIndicator, Button, Chip, Searchbar, Text } from 'react-native-paper';
 
 import DateField from '@/components/DateField';
 import SuccessSnackbar from '@/components/SuccessSnackbar';
@@ -162,17 +162,122 @@ function SchoolRow({ row, onSaved }: { row: SubscriptionRow; onSaved: (message: 
   );
 }
 
+interface PageEcoles {
+  data: SubscriptionRow[];
+  page: number;
+  derniere: number;
+  total: number;
+}
+
+const ETATS: { cle: string | null; libelle: string }[] = [
+  { cle: null, libelle: 'Toutes' },
+  { cle: 'bientot', libelle: 'Fin ≤ 7 j' },
+  { cle: 'expire', libelle: 'Expirées' },
+  { cle: 'aucun', libelle: 'Sans abonnement' },
+  { cle: 'actif', libelle: 'Actives' },
+];
+
+/** Vue globale des écoles, 15 par page : recherche par nom et filtre par état de l'abonnement. */
+function VueEcoles({ initiales, onSaved, rafraichir }: { initiales: SubscriptionRow[]; onSaved: (message: string) => void; rafraichir: number }) {
+  const [recherche, setRecherche] = useState('');
+  const [etat, setEtat] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [resultat, setResultat] = useState<PageEcoles | null>(null);
+  const [chargement, setChargement] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const demande = useRef(0);
+
+  const charger = useCallback(async (q: string, e: string | null, p: number) => {
+    const numero = ++demande.current;
+    setChargement(true);
+    setErreur(null);
+    try {
+      const { data } = await api.get<PageEcoles>('/dashboard/ecoles', { params: { q: q || undefined, etat: e || undefined, page: p } });
+      if (numero === demande.current) setResultat(data);
+    } catch (err) {
+      if (numero === demande.current) setErreur(apiErrorMessage(err, 'Impossible de charger les écoles.'));
+    } finally {
+      if (numero === demande.current) setChargement(false);
+    }
+  }, []);
+
+  // La recherche part 400 ms après la dernière lettre tapée.
+  useEffect(() => {
+    const minuteur = setTimeout(() => charger(recherche.trim(), etat, page), recherche ? 400 : 0);
+    return () => clearTimeout(minuteur);
+  }, [recherche, etat, page, rafraichir, charger]);
+
+  const lignes = resultat?.data ?? initiales;
+
+  return (
+    <View>
+      <Text style={styles.sectionTitle}>Vue globale des écoles{resultat ? ` (${resultat.total})` : ''}</Text>
+      <Searchbar
+        placeholder="Rechercher une école"
+        value={recherche}
+        onChangeText={(t) => {
+          setRecherche(t);
+          setPage(1);
+        }}
+        style={styles.recherche}
+      />
+      <View style={styles.filtres}>
+        {ETATS.map((x) => (
+          <Chip
+            key={x.libelle}
+            compact
+            selected={etat === x.cle}
+            showSelectedCheck={false}
+            onPress={() => {
+              setEtat(x.cle);
+              setPage(1);
+            }}>
+            {x.libelle}
+          </Chip>
+        ))}
+      </View>
+      {erreur ? <Text style={styles.error}>{erreur}</Text> : null}
+      {chargement && !resultat ? <ActivityIndicator style={styles.chargement} /> : null}
+      {lignes.length === 0 && !chargement ? (
+        <Text style={styles.muted}>Aucune école trouvée.</Text>
+      ) : (
+        lignes.map((row) => <SchoolRow key={row.ecole.idEcole} row={row} onSaved={onSaved} />)
+      )}
+      {resultat && resultat.derniere > 1 ? (
+        <View style={styles.pagination}>
+          <Button compact mode="outlined" disabled={resultat.page <= 1 || chargement} onPress={() => setPage(resultat.page - 1)}>
+            Précédent
+          </Button>
+          <Text style={styles.muted}>
+            Page {resultat.page} / {resultat.derniere}
+          </Text>
+          <Button compact mode="outlined" disabled={resultat.page >= resultat.derniere || chargement} onPress={() => setPage(resultat.page + 1)}>
+            Suivant
+          </Button>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export default function SupAdminDashboardView({ data, onReload }: { data: SupAdminDashboardData; onReload: () => void }) {
   const [successMessage, setSuccessMessage] = useState('');
   const [successVisible, setSuccessVisible] = useState(false);
 
+  const [rafraichir, setRafraichir] = useState(0);
+
   function handleSaved(message: string) {
     setSuccessMessage(message);
     setSuccessVisible(true);
+    setRafraichir((n) => n + 1);
     onReload();
   }
 
-  const { health, connectedUsers, subscriptionOverview, pendingValidations } = data;
+  const { health, pendingValidations } = data;
+  // Une liste est attendue ; une réponse paginée ({ data: [...] }) ne doit jamais faire planter l'écran.
+  const enListe = <T,>(v: unknown): T[] => (Array.isArray(v) ? v : Array.isArray((v as { data?: unknown })?.data) ? (v as { data: T[] }).data : []);
+  const subscriptionOverview = enListe<SubscriptionRow>(data.subscriptionOverview);
+  const connectedUsers = enListe<ConnectedUser>(data.connectedUsers);
   const diskUsedPct =
     health.disk_free_space !== 'N/A' && health.disk_total_space !== 'N/A' && health.disk_total_space > 0
       ? Math.round(((health.disk_total_space - health.disk_free_space) / health.disk_total_space) * 100)
@@ -219,12 +324,7 @@ export default function SupAdminDashboardView({ data, onReload }: { data: SupAdm
         </View>
       ) : null}
 
-      <Text style={styles.sectionTitle}>Vue globale des écoles ({subscriptionOverview.length})</Text>
-      {subscriptionOverview.length === 0 ? (
-        <Text style={styles.muted}>Aucune école trouvée.</Text>
-      ) : (
-        subscriptionOverview.map((row) => <SchoolRow key={row.ecole.idEcole} row={row} onSaved={handleSaved} />)
-      )}
+      <VueEcoles initiales={subscriptionOverview.slice(0, 15)} onSaved={handleSaved} rafraichir={rafraichir} />
 
       <Text style={styles.sectionTitle}>En ligne · 15 min ({connectedUsers.length})</Text>
       {connectedUsers.length === 0 ? (
@@ -256,6 +356,24 @@ export default function SupAdminDashboardView({ data, onReload }: { data: SupAdm
 }
 
 const styles = StyleSheet.create({
+  recherche: {
+    marginBottom: 8,
+  },
+  filtres: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 10,
+  },
+  chargement: {
+    marginVertical: 12,
+  },
+  pagination: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+  },
   sectionTitle: {
     fontSize: 16,
     fontWeight: '700',

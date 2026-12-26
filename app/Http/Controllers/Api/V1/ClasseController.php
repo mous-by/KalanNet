@@ -15,11 +15,47 @@ class ClasseController extends WebClasseController
         $user = request()->user();
         $idEcole = session('idEcole');
 
-        $classes = $user->droit === 'SupAdmin'
-            ? Classe::with(['ecole', 'classeOfficielle', 'filiere'])->withCount('eleves')->get()
-            : Classe::with(['classeOfficielle', 'filiere'])->where('idEcole', $idEcole)->withCount('eleves')->get();
+        $estSup = $user->droit === 'SupAdmin';
+        $requete = $estSup
+            ? Classe::with(['ecole:idEcole,nomEcole', 'classeOfficielle', 'filiere'])
+            : Classe::with(['classeOfficielle', 'filiere'])->where('idEcole', $idEcole);
 
-        return response()->json(['data' => $classes]);
+        // Application d'avant la recherche (sans « page ») : liste complète de l'école,
+        // mais jamais toutes les classes de la plateforme d'un coup pour le SupAdmin.
+        if (!$request->has('page')) {
+            $classes = $requete->withCount('eleves')->when($estSup, fn ($q) => $q->orderBy('nom_classe')->limit(20))->get();
+
+            return response()->json(['data' => $classes]);
+        }
+
+        // Recherche (nom de la classe, ou de l'école pour le SupAdmin), ordre d'enseignement et 20 classes par page.
+        $request->validate([
+            'q' => 'nullable|string|max:100',
+            'ordre' => 'nullable|string|max:60',
+            'page' => 'integer|min:1',
+        ]);
+        $recherche = trim((string) $request->input('q'));
+        $ordres = (clone $requete)->whereNotNull('ordreEnseignement')->where('ordreEnseignement', '!=', '')
+            ->distinct()->orderBy('ordreEnseignement')->pluck('ordreEnseignement')->values();
+        $page = $requete
+            ->when($recherche !== '', function ($q) use ($recherche, $estSup) {
+                $motif = '%'.addcslashes($recherche, '%_\\').'%';
+                $q->where(fn ($w) => $w->where('nom_classe', 'like', $motif)
+                    ->when($estSup, fn ($w) => $w->orWhereHas('ecole', fn ($e) => $e->where('nomEcole', 'like', $motif))));
+            })
+            ->when($request->filled('ordre'), fn ($q) => $q->where('ordreEnseignement', $request->input('ordre')))
+            ->withCount('eleves')
+            ->when($estSup, fn ($q) => $q->orderBy('idEcole'))
+            ->orderBy('nom_classe')
+            ->paginate(20);
+
+        return response()->json([
+            'data' => $page->items(),
+            'page' => $page->currentPage(),
+            'derniere' => $page->lastPage(),
+            'total' => $page->total(),
+            'ordres' => $ordres,
+        ]);
     }
 
     public function show($id)

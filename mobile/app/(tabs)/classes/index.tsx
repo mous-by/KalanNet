@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, FAB, Text } from 'react-native-paper';
+import { useEffect, useState } from 'react';
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Button, Chip, FAB, Searchbar, Text } from 'react-native-paper';
 
 import OfflineBanner from '@/components/OfflineBanner';
 import { useAuth } from '@/context/AuthContext';
@@ -11,18 +12,67 @@ import { hasPermission } from '@/lib/permissions';
 import { useApiGet } from '@/lib/useApi';
 import { Classe } from '@/types/api';
 
+interface PageClasses {
+  data: Classe[];
+  page?: number;
+  derniere?: number;
+  total?: number;
+  ordres?: string[];
+}
+
 export default function ClassesScreen() {
   const { user } = useAuth();
   const { t } = useLocale();
   const { queue } = useOffline();
-  const { data, isLoading, error, reload } = useApiGet<{ data: Classe[] }>('/classes', [], { cacheKey: 'classes' });
+  const [saisie, setSaisie] = useState('');
+  const [recherche, setRecherche] = useState('');
+  const [ordre, setOrdre] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+
+  // La recherche part 400 ms après la dernière lettre tapée.
+  useEffect(() => {
+    const minuteur = setTimeout(() => {
+      setRecherche(saisie.trim());
+      setPage(1);
+    }, 400);
+    return () => clearTimeout(minuteur);
+  }, [saisie]);
+
+  const params = new URLSearchParams({ page: String(page) });
+  if (recherche) params.set('q', recherche);
+  if (ordre) params.set('ordre', ordre);
+  const sansFiltre = !recherche && !ordre;
+  // 20 classes par page ; les pages sans filtre restent consultables hors connexion.
+  const { data, isLoading, error, reload } = useApiGet<PageClasses>(`/classes?${params.toString()}`, [], sansFiltre ? { cacheKey: `classes:p${page}` } : undefined);
+  const estSup = user?.droit === 'SupAdmin';
+  const ordres = data?.ordres ?? [];
   const canManage = hasPermission(user, 'classes_creation');
   const queuedClasses = queue.filter((item) => item.kind === 'classe');
 
   return (
     <>
       <OfflineBanner />
-      {isLoading ? (
+      <View style={styles.entete}>
+        <Searchbar placeholder={estSup ? 'Classe ou école' : 'Rechercher une classe'} value={saisie} onChangeText={setSaisie} style={styles.recherche} />
+        {ordres.length > 1 || ordre ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filtres}>
+            {[null, ...ordres].map((o) => (
+              <Chip
+                key={o ?? 'tous'}
+                compact
+                selected={ordre === o}
+                showSelectedCheck={false}
+                onPress={() => {
+                  setOrdre(o);
+                  setPage(1);
+                }}>
+                {o ?? 'Tous'}
+              </Chip>
+            ))}
+          </ScrollView>
+        ) : null}
+      </View>
+      {isLoading && !data ? (
         <ActivityIndicator style={styles.spinner} size="large" />
       ) : (
         <FlatList
@@ -50,6 +100,21 @@ export default function ClassesScreen() {
               </View>
             ) : undefined
           }
+          ListFooterComponent={
+            data && (data.derniere ?? 1) > 1 ? (
+              <View style={styles.pagination}>
+                <Button compact mode="outlined" disabled={page <= 1 || isLoading} onPress={() => setPage(page - 1)}>
+                  Précédent
+                </Button>
+                <Text style={styles.meta}>
+                  Page {data.page} / {data.derniere} · {data.total}
+                </Text>
+                <Button compact mode="outlined" disabled={page >= (data.derniere ?? 1) || isLoading} onPress={() => setPage(page + 1)}>
+                  Suivant
+                </Button>
+              </View>
+            ) : null
+          }
           ListEmptyComponent={
             error ? <Text style={styles.error}>{error}</Text> : <Text style={styles.empty}>{t('classes.empty')}</Text>
           }
@@ -57,6 +122,7 @@ export default function ClassesScreen() {
             <Pressable style={styles.row} onPress={() => router.push(`/classes/${item.id_classe}`)}>
               <Text style={styles.name}>{item.nom_classe}</Text>
               <Text style={styles.meta}>
+                {estSup && item.ecole ? `${(item.ecole as { nomEcole?: string }).nomEcole ?? ''} · ` : ''}
                 {item.ordreEnseignement} · {item.eleves_count ?? 0} {t('classes.students_suffix')}
               </Text>
             </Pressable>
@@ -69,6 +135,24 @@ export default function ClassesScreen() {
 }
 
 const styles = StyleSheet.create({
+  entete: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+  },
+  recherche: {
+    marginBottom: 8,
+  },
+  filtres: {
+    gap: 6,
+    paddingBottom: 4,
+  },
+  pagination: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 6,
+    marginBottom: 72,
+  },
   content: {
     padding: 16,
     flexGrow: 1,

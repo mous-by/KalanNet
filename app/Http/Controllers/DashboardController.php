@@ -378,7 +378,7 @@ class DashboardController extends Controller
      * Abonnement retenu pour chaque école (l'actif d'abord, puis la fin la plus lointaine) :
      * deux requêtes au total, au lieu d'une par école.
      */
-    private function subscriptionOverview()
+    protected function subscriptionOverview()
     {
         $abonnements = Abonnement::with('offre')
             ->orderByRaw("CASE WHEN statut = 'actif' THEN 0 ELSE 1 END")

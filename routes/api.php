@@ -60,6 +60,7 @@ Route::prefix('v1')->group(function () {
         Route::put('/auth/password', [AuthController::class, 'updatePassword']);
 
         Route::get('/dashboard', [DashboardController::class, 'index']);
+        Route::get('/dashboard/ecoles', [DashboardController::class, 'ecoles'])->middleware('throttle:60,1');
         Route::put('/dashboard/abonnements/{abonnement}/dates', [DashboardController::class, 'updateSubscriptionDates']);
 
         // Accès d'assistance : demande en attente et réponse d'un Admin de l'école (application mobile).

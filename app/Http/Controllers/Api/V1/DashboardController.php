@@ -10,6 +10,7 @@ use App\Models\Revendeur;
 use App\Support\Api\Authorizer;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class DashboardController extends WebDashboardController
 {
@@ -28,7 +29,14 @@ class DashboardController extends WebDashboardController
         }
 
         if ($user->droit === 'SupAdmin') {
-            return response()->json($this->supAdminDashboardData($user));
+            // Vue globale des écoles : une page de 15 en liste (les écoles suivantes
+            // via /dashboard/ecoles) — jamais toutes d'un coup, l'écran ne le supporterait pas.
+            $data = $this->supAdminDashboardData($user);
+            $page = $data['subscriptionOverview'];
+            $data['subscriptionOverview'] = array_values($page->items());
+            $data['ecolesPage'] = ['page' => $page->currentPage(), 'derniere' => $page->lastPage(), 'total' => $page->total()];
+
+            return response()->json($data);
         }
 
         if ($user->droit === 'revendeur') {
@@ -36,6 +44,38 @@ class DashboardController extends WebDashboardController
         }
 
         return response()->json($this->adminDashboardData($user, $schoolId));
+    }
+
+    /** Vue globale des écoles du SupAdmin, page par page (recherche par nom et état de l'abonnement). */
+    public function ecoles(Request $request)
+    {
+        abort_unless($request->user()->droit === 'SupAdmin', 403);
+        $request->validate([
+            'q' => 'nullable|string|max:100',
+            'etat' => 'nullable|string|in:'.implode(',', array_keys(self::ETATS_ABONNEMENT)),
+            'page' => 'nullable|integer|min:1',
+        ]);
+        $q = Str::lower(Str::ascii(trim((string) $request->input('q'))));
+        $etat = $request->input('etat');
+        $lignes = $this->subscriptionOverview()
+            ->when($etat, fn ($c) => $c->where('etat', $etat))
+            ->when($q !== '', fn ($c) => $c->filter(fn ($row) => str_contains(Str::lower(Str::ascii((string) $row['ecole']->nomEcole)), $q)))
+            ->values();
+        $derniere = max(1, (int) ceil($lignes->count() / 15));
+        $page = min(max(1, (int) $request->input('page', 1)), $derniere);
+
+        return response()->json([
+            'data' => $lignes->forPage($page, 15)->map(fn ($row) => [
+                'ecole' => ['idEcole' => $row['ecole']->idEcole, 'nomEcole' => $row['ecole']->nomEcole],
+                'abonnement' => $row['abonnement'],
+                'days_remaining' => $row['days_remaining'],
+                'etat' => $row['etat'],
+            ])->values(),
+            'page' => $page,
+            'derniere' => $derniere,
+            'total' => $lignes->count(),
+            'etats' => self::ETATS_ABONNEMENT,
+        ]);
     }
 
     /**

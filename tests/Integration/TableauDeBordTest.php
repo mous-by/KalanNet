@@ -21,4 +21,38 @@ class TableauDeBordTest extends IntegrationTestCase
             $this->assertSame((clone $eleves)->whereIn('genre_eleve', ['Masculin', 'M', 'Garçon', 'Garcon', 'Homme', 'H'])->count(), $ligne['garcons'], $ligne['nom'].' : garçons');
         }
     }
+
+    /** Vue globale des écoles sur mobile : jamais plus de 15 écoles d'un coup, recherche et accès réservé au SupAdmin. */
+    public function test_superadmin_mobile_recoit_les_ecoles_page_par_page(): void
+    {
+        $sup = \App\Models\User::where('droit', 'SupAdmin')->first();
+        if (!$sup) {
+            $this->markTestSkipped('Aucun compte SupAdmin en local.');
+        }
+        $jeton = $sup->createToken('test')->plainTextToken;
+
+        // Tableau de bord : la première page seulement, en liste (aussi pour les anciennes versions de l'application).
+        $donnees = $this->withToken($jeton)->getJson('/api/v1/dashboard')->assertOk()->json();
+        $this->assertTrue(array_is_list($donnees['subscriptionOverview']));
+        $this->assertLessThanOrEqual(15, count($donnees['subscriptionOverview']));
+        $this->assertSame($donnees['totalEcoles'], $donnees['ecolesPage']['total']);
+
+        // Pages suivantes et recherche.
+        $page = $this->withToken($jeton)->getJson('/api/v1/dashboard/ecoles?page=1')->assertOk()->json();
+        $this->assertTrue(array_is_list($page['data']));
+        $this->assertLessThanOrEqual(15, count($page['data']));
+        $this->assertSame($donnees['totalEcoles'], $page['total']);
+        if ($page['data'] !== []) {
+            $nom = $page['data'][0]['ecole']['nomEcole'];
+            $trouve = $this->withToken($jeton)->getJson('/api/v1/dashboard/ecoles?q='.urlencode($nom))->assertOk()->json();
+            $this->assertContains($nom, array_column(array_column($trouve['data'], 'ecole'), 'nomEcole'));
+            $this->assertSame(['idEcole', 'nomEcole'], array_keys($trouve['data'][0]['ecole']));
+        }
+        $this->withToken($jeton)->getJson('/api/v1/dashboard/ecoles?etat=nimporte')->assertStatus(422);
+
+        // Un Admin d'école n'y a pas accès.
+        $admin = \App\Models\User::where('droit', 'Admin')->firstOrFail();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($admin->createToken('test')->plainTextToken)->getJson('/api/v1/dashboard/ecoles')->assertForbidden();
+    }
 }
