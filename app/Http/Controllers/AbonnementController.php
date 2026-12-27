@@ -41,6 +41,8 @@ class AbonnementController extends Controller
             $offres->each(function (AbonnementOffre $offre) use ($payments, $schoolId) {
                 // Premier paiement (fin de l'essai) : la formule plus les frais d'adhésion.
                 $offre->montant_effectif = $payments->montantAPayer((int) $schoolId, $offre);
+                // Détail de la somme due, comparé au montant lu sur la photo du reçu.
+                $offre->montant_du_detail = $payments->montantDu((int) $schoolId, $offre)['detail'];
             });
         } else {
             $offres->each(fn (AbonnementOffre $offre) => $offre->montant_effectif = (float) $offre->montant);
@@ -146,11 +148,20 @@ class AbonnementController extends Controller
             'transaction_ref' => 'nullable|string|max:120',
             'owner_note' => 'nullable|string|max:1000',
             'receipt' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
+            // Montant lu sur la photo du reçu, chez l'école ; l'école peut contester une lecture fausse.
+            'montant_lu' => 'nullable|numeric|min:0|max:100000000',
+            'montant_conteste' => 'nullable|boolean',
         ]);
+        $data['montant_conteste'] = $request->boolean('montant_conteste');
 
         if ($trancheSeule) {
             if (!\App\Support\Adhesion::tranche(Ecole::withoutGlobalScopes()->find($schoolId))) {
                 return back()->withErrors('Aucune tranche de frais d’adhésion n’est à payer pour votre école.')->withInput();
+            }
+            // Avant d'enregistrer la photo : un reçu qui montre moins que la somme due est refusé.
+            $refus = $payments->refusMontantInsuffisant($payments->montantDu((int) $schoolId, null, true), $data['montant_lu'] ?? null, $data['montant_conteste']);
+            if ($refus) {
+                return back()->withErrors(['montant_lu' => $refus])->withInput()->with('montant_refuse', true);
             }
             $data['preuve_url'] = $this->storeReceipt($request);
             try {
@@ -167,6 +178,10 @@ class AbonnementController extends Controller
         // La licence à vie (duree_jours = 0, ex: ACHAT) est attribuée par le SuperAdmin uniquement.
         abort_if($offre->duree_jours <= 0, 422, "Cette offre n'est pas disponible à la souscription en ligne.");
         abort_unless($this->offreMatchesEcole($offre, Ecole::withoutGlobalScopes()->find($schoolId)), 422, "Cette offre n'est pas disponible pour votre type d'école.");
+        $refus = $payments->refusMontantInsuffisant($payments->montantDu((int) $schoolId, $offre), $data['montant_lu'] ?? null, $data['montant_conteste']);
+        if ($refus) {
+            return back()->withErrors(['montant_lu' => $refus])->withInput()->with('montant_refuse', true);
+        }
         $data['preuve_url'] = $this->storeReceipt($request);
 
         try {
@@ -298,6 +313,8 @@ class AbonnementController extends Controller
 
         // Un revendeur ne valide que les paiements des écoles qu'il a apportées.
         if ($user->droit === 'revendeur') {
+            // Autorisé par le SupAdmin, et seulement pour l'argent qu'il a lui-même reçu sur ses numéros.
+            abort_unless($this->revendeurPeutValider($user) && $paiement->encaisse_revendeur, 403);
             $ecole = Ecole::withoutGlobalScopes()->find($paiement->ecole_id);
             if ($ecole && $user->id_revendeur && (int) $ecole->id_revendeur === (int) $user->id_revendeur) {
                 return;
@@ -467,12 +484,23 @@ class AbonnementController extends Controller
 
     protected function canReviewAbonnements($user): bool
     {
+        if ($user?->droit === 'revendeur') {
+            // Un revendeur ne valide les paiements de ses écoles qu'avec l'autorisation du SupAdmin
+            // (portée vérifiée par authorizePaiementReview). Le SupAdmin garde toujours le contrôle total.
+            return $this->revendeurPeutValider($user);
+        }
+
         return $user?->droit === 'SupAdmin'
-            // Un revendeur valide les paiements de ses propres écoles (portée
-            // vérifiée par authorizePaiementReview) — le SupAdmin garde
-            // toujours, en plus, le contrôle total sur tout.
-            || $user?->droit === 'revendeur'
             || $user?->userHasPermission('abonnements_validation');
+    }
+
+    /** Autorisation accordée par le SupAdmin à ce revendeur (désactivée par défaut). */
+    protected function revendeurPeutValider($user): bool
+    {
+        return $user?->droit === 'revendeur'
+            && $user->id_revendeur
+            && \App\Support\SchemaExiste::colonne('revendeurs', 'peut_valider_paiements')
+            && (bool) \App\Models\Revendeur::whereKey($user->id_revendeur)->where('actif', true)->value('peut_valider_paiements');
     }
 
     protected function storeReceipt(Request $request): string

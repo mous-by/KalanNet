@@ -65,6 +65,8 @@ class AbonnementController extends WebAbonnementController
             ->values();
         $offres->each(function (AbonnementOffre $offre) use ($payments, $schoolId) {
             $offre->montant_effectif = $schoolId ? $payments->montantAPayer((int) $schoolId, $offre) : (float) $offre->montant;
+            // Somme due et son détail, pour comparer avec le montant lu sur le reçu.
+            $offre->montant_du_detail = $schoolId ? $payments->montantDu((int) $schoolId, $offre)['detail'] : null;
         });
         $abonnement = Abonnement::with('offre')->where('ecole_id', $schoolId)->orderByDesc('id')->first();
         $paiements = AbonnementPaiement::with('offre')->where('ecole_id', $schoolId)->orderByDesc('id')->limit(12)->get();
@@ -77,7 +79,11 @@ class AbonnementController extends WebAbonnementController
                 ->orderByRaw("CASE WHEN statut = 'en_attente' THEN 0 ELSE 1 END")
                 ->orderByDesc('id')
                 ->limit(80)
-                ->get();
+                ->get()
+                ->each(function (AbonnementPaiement $p) {
+                    $p->setAttribute('controle_montant', $p->controleMontant());
+                    $p->setAttribute('detail_montant_du', $p->detail_montant_du);
+                });
         }
 
         return response()->json([
@@ -118,12 +124,20 @@ class AbonnementController extends WebAbonnementController
             'transaction_ref' => 'nullable|string|max:120',
             'owner_note' => 'nullable|string|max:1000',
             'receipt' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'montant_lu' => 'nullable|numeric|min:0|max:100000000',
+            'montant_conteste' => 'nullable|boolean',
         ]);
+        $data['montant_conteste'] = $request->boolean('montant_conteste');
 
         $offre = AbonnementOffre::where('actif', true)->findOrFail($data['offre_id']);
         abort_if($offre->duree_jours <= 0, 422, "Cette offre n'est pas disponible à la souscription en ligne.");
         $ecole = Ecole::withoutGlobalScopes()->find($schoolId);
         abort_unless($this->offreMatchesEcole($offre, $ecole), 422, "Cette offre n'est pas disponible pour votre école.");
+        // Avant d'enregistrer la photo : un reçu qui montre moins que la somme due est refusé (sauf contestation).
+        $refus = $payments->refusMontantInsuffisant($payments->montantDu((int) $schoolId, $offre), $data['montant_lu'] ?? null, $data['montant_conteste']);
+        if ($refus) {
+            return response()->json(['message' => $refus, 'montant_insuffisant' => true], 422);
+        }
         $data['preuve_url'] = $this->storeReceipt($request);
 
         try {

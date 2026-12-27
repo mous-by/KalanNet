@@ -53,7 +53,36 @@ class RevendeurController extends Controller
             ->get()
             ->groupBy(fn (AbonnementPaiement $p) => $p->ecole->id_revendeur);
 
-        return view('configuration.revendeurs.index', compact('revendeurs', 'offres', 'reversements'));
+        // Paiements encaissés par la plateforme (revendeur non autorisé) : commission due au revendeur.
+        $commissions = \App\Support\SchemaExiste::colonne('abonnement_paiements', 'commission_statut')
+            ? AbonnementPaiement::with(['offre', 'ecole'])
+                ->whereNotNull('commission_statut')
+                ->whereHas('ecole', fn ($q) => $q->whereNotNull('id_revendeur'))
+                ->orderByRaw("CASE WHEN commission_statut = 'a_verser' THEN 0 ELSE 1 END")
+                ->orderByDesc('paye_at')
+                ->get()
+                ->groupBy(fn (AbonnementPaiement $p) => $p->ecole->id_revendeur)
+            : collect();
+
+        return view('configuration.revendeurs.index', compact('revendeurs', 'offres', 'reversements', 'commissions'));
+    }
+
+    /** Le SupAdmin confirme avoir versé, hors application, la commission due au revendeur pour ce paiement. */
+    public function markCommissionVersee(AbonnementPaiement $paiement)
+    {
+        $this->authorizeSupAdminOnly();
+
+        if ($paiement->commission_statut !== 'a_verser') {
+            return back()->with('error', 'Ce paiement n’a pas de commission à verser.');
+        }
+
+        $paiement->update([
+            'commission_statut' => 'versee',
+            'commission_versee_at' => now(),
+            'commission_versee_par' => Auth::id(),
+        ]);
+
+        return back()->with('success', 'Commission marquée comme versée.');
     }
 
     /**
@@ -89,6 +118,8 @@ class RevendeurController extends Controller
             'pwd' => 'required|string|min:8',
             'numero_orange_wave' => 'nullable|string|max:30',
             'numero_mobicash' => 'nullable|string|max:30',
+            'peut_valider_paiements' => 'nullable|boolean',
+            'commission_pourcent' => 'nullable|numeric|min:0|max:100',
         ]);
 
         $revendeur = Revendeur::create([
@@ -96,7 +127,7 @@ class RevendeurController extends Controller
             'numero_orange_wave' => $data['numero_orange_wave'] ?? null,
             'numero_mobicash' => $data['numero_mobicash'] ?? null,
             'actif' => true,
-        ]);
+        ] + $this->autorisationValidation($request));
 
         $user = User::create([
             'nomPrenom' => $data['nomPrenom'],
@@ -128,13 +159,15 @@ class RevendeurController extends Controller
             'email' => ['required', 'email', 'max:150', Rule::unique('utilisateurs', 'email')->ignore($revendeur->utilisateur?->idUtilisateur, 'idUtilisateur')],
             'telephone' => ['required', 'string', 'max:20', new PaysPhone()],
             'pwd' => 'nullable|string|min:8',
+            'peut_valider_paiements' => 'nullable|boolean',
+            'commission_pourcent' => 'nullable|numeric|min:0|max:100',
         ]);
 
         $revendeur->update([
             'nom' => $data['nom'],
             'numero_orange_wave' => $data['numero_orange_wave'] ?? null,
             'numero_mobicash' => $data['numero_mobicash'] ?? null,
-        ]);
+        ] + $this->autorisationValidation($request));
 
         if ($revendeur->utilisateur) {
             $userPayload = [
@@ -150,6 +183,21 @@ class RevendeurController extends Controller
         }
 
         return back()->with('success', 'Revendeur modifié avec succès.');
+    }
+
+    /** Autorisation de valider les paiements de ses écoles : accordée par le SupAdmin seul (case décochée par défaut). */
+    protected function autorisationValidation(Request $request): array
+    {
+        if (!\App\Support\SchemaExiste::colonne('revendeurs', 'peut_valider_paiements')) {
+            return [];
+        }
+        $champs = ['peut_valider_paiements' => $request->boolean('peut_valider_paiements')];
+        if ($request->has('commission_pourcent') && \App\Support\SchemaExiste::colonne('revendeurs', 'commission_pourcent')) {
+            // Commission versée par la plateforme quand elle encaisse : réglée par le SupAdmin seul.
+            $champs['commission_pourcent'] = round((float) $request->input('commission_pourcent', 0), 2);
+        }
+
+        return $champs;
     }
 
     public function toggle(Revendeur $revendeur)
@@ -227,16 +275,29 @@ class RevendeurController extends Controller
             ];
         });
 
-        // Paiements de ses écoles en attente de sa propre validation — c'est
-        // le revendeur qui valide les paiements des écoles qu'il a apportées,
-        // pas le SupAdmin (qui garde néanmoins toujours accès à tout).
+        // Paiements de ses écoles en attente. Le SupAdmin les valide ; le revendeur seulement
+        // si le SupAdmin l'y a autorisé.
         $pendingValidations = AbonnementPaiement::with(['offre', 'ecole'])
             ->whereIn('ecole_id', $ecoles->pluck('idEcole'))
             ->where('statut', 'en_attente')
             ->orderByDesc('id')
             ->get();
 
-        return view('revendeur.dashboard', compact('revendeur', 'rows', 'pendingValidations'));
+        // Valider ou rejeter : seulement avec l'autorisation du SupAdmin (désactivée par défaut).
+        $peutValider = (bool) ($revendeur->peut_valider_paiements ?? false);
+
+        // Commissions que la plateforme lui doit (paiements qu'elle a encaissés) : à recevoir et reçues.
+        $commissions = \App\Support\SchemaExiste::colonne('abonnement_paiements', 'commission_statut')
+            ? AbonnementPaiement::with(['offre', 'ecole'])
+                ->whereIn('ecole_id', $ecoles->pluck('idEcole'))
+                ->whereNotNull('commission_statut')
+                ->orderByRaw("CASE WHEN commission_statut = 'a_verser' THEN 0 ELSE 1 END")
+                ->orderByDesc('paye_at')
+                ->limit(30)
+                ->get()
+            : collect();
+
+        return view('revendeur.dashboard', compact('revendeur', 'rows', 'pendingValidations', 'peutValider', 'commissions'));
     }
 
     public function updateNumeros(Request $request)

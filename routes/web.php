@@ -468,6 +468,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/configuration/revendeurs/{revendeur}/offres', [RevendeurController::class, 'storeOffre'])->name('configuration.revendeurs.offres.store');
     Route::patch('/configuration/revendeurs-offres/{revendeurOffre}/toggle', [RevendeurController::class, 'toggleOffre'])->name('configuration.revendeurs.offres.toggle');
     Route::patch('/configuration/reversements/{paiement}/recu', [RevendeurController::class, 'markReversementRecu'])->name('configuration.reversements.recu');
+    Route::patch('/configuration/commissions/{paiement}/versee', [RevendeurController::class, 'markCommissionVersee'])->name('configuration.commissions.versee');
 
     Route::post('/configuration/maintenance', [MaintenanceController::class, 'toggle'])->name('configuration.maintenance.toggle');
     Route::post('/configuration/campagne-paiement', [\App\Http\Controllers\CampagnePaiementController::class, 'enregistrer'])->name('configuration.campagne-paiement');

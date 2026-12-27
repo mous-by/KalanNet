@@ -74,12 +74,12 @@
                         <select name="offre_id" class="form-select" required>
                             <option value="">Choisir</option>
                             @if($trancheAdhesion ?? null)
-                                <option value="adhesion" @selected(old('offre_id') === 'adhesion')>
+                                <option value="adhesion" @selected(old('offre_id') === 'adhesion') data-du="{{ (int) round($trancheAdhesion['montant']) }}" data-detail="tranche d’adhésion {{ $trancheAdhesion['numero'] }}/{{ $trancheAdhesion['sur'] }} : {{ number_format($trancheAdhesion['montant'], 0, ',', ' ') }}">
                                     Tranche d’adhésion seule ({{ $trancheAdhesion['numero'] }} sur {{ $trancheAdhesion['sur'] }}) - {{ number_format($trancheAdhesion['montant'], 0, ',', ' ') }} XOF
                                 </option>
                             @endif
                             @foreach($offres as $offre)
-                                <option value="{{ $offre->id }}" @selected(old('offre_id') == $offre->id)>
+                                <option value="{{ $offre->id }}" @selected(old('offre_id') == $offre->id) data-du="{{ (int) round($offre->montant_effectif ?? $offre->montant) }}" data-detail="{{ $offre->montant_du_detail ?? '' }}">
                                     {{ $offre->nom }} - {{ number_format($offre->montant_effectif ?? $offre->montant, 0, ',', ' ') }} {{ $offre->devise }} / {{ $offre->duree_jours }} jours @if(($fraisAdhesion ?? 0) > 0)(dont adhésion {{ number_format($fraisAdhesion, 0, ',', ' ') }})@endif
                                 </option>
                             @endforeach
@@ -259,7 +259,9 @@
                     <td>{{ $paiement->ecole?->nomEcole ?? '-' }}</td>
                     <td class="fw-bold">{{ $paiement->reference }}</td>
                     <td>{{ $paiement->libelle_formule }}</td>
-                    <td>{{ number_format($paiement->montant, 0, ',', ' ') }} {{ $paiement->devise }}</td>
+                    <td>{{ number_format($paiement->montant, 0, ',', ' ') }} {{ $paiement->devise }}
+                        @include('abonnements._controle-montant', ['paiement' => $paiement])
+                    </td>
                     <td><span class="badge bg-{{ $statusClass($paiement->statut) }}">{{ \App\Services\Abonnements\AbonnementPaymentService::statusLabel($paiement->statut) }}</span>
                         @if($paiement->statut === 'paye')
                             <a href="{{ route('abonnements.paiements.recu', $paiement) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success ms-1 py-0" title="Reçu de paiement (PDF)"><i class="bi bi-receipt me-1"></i>Reçu</a>
@@ -481,8 +483,8 @@
                             <select name="offre_id" class="form-select" required>
                                 <option value="">Choisir</option>
                                 @foreach($offres as $offre)
-                                    <option value="{{ $offre->id }}">
-                                        {{ $offre->nom }} - {{ number_format($offre->montant, 0, ',', ' ') }} {{ $offre->devise }} / {{ $offre->duree_jours }} jours
+                                    <option value="{{ $offre->id }}" data-du="{{ (int) round($offre->montant_effectif ?? $offre->montant) }}" data-detail="{{ $offre->montant_du_detail ?? '' }}">
+                                        {{ $offre->nom }} - {{ number_format($offre->montant_effectif ?? $offre->montant, 0, ',', ' ') }} {{ $offre->devise }} / {{ $offre->duree_jours }} jours
                                     </option>
                                 @endforeach
                             </select>

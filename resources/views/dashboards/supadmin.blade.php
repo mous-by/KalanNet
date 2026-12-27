@@ -453,7 +453,7 @@
                                     {{ $pending->offre?->nom }}<br>
                                     <small class="text-muted">{{ $pending->reference }}</small>
                                 </td>
-                                <td>{{ number_format($pending->montant, 0, ',', ' ') }} {{ $pending->devise }}</td>
+                                <td>{{ number_format($pending->montant, 0, ',', ' ') }} {{ $pending->devise }}@include('abonnements._controle-montant', ['paiement' => $pending])</td>
                                 <td>
                                     @if($pending->preuve_url)
                                         <button type="button" class="btn btn-sm btn-outline-primary btn-view-proof" data-proof-url="{{ asset(ltrim($pending->preuve_url, '/')) }}" data-proof-title="Preuve {{ $pending->ecole?->nomEcole ?? '' }}" data-bs-toggle="modal" data-bs-target="#proofPreviewModal">Voir</button>

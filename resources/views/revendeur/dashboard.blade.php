@@ -25,7 +25,11 @@
             <h5 class="mb-0 fw-bold"><i class="bi bi-wallet2 me-2"></i>Mes numéros de dépôt</h5>
         </div>
         <div class="card-body">
-            <p class="text-muted small mb-3">Les écoles que vous apportez verront ces numéros (au lieu des numéros par défaut de KalanNet) pour vous régler directement.</p>
+            @if($peutValider)
+                <p class="text-muted small mb-3">Les écoles que vous apportez verront ces numéros (au lieu des numéros par défaut de KalanNet) pour vous régler directement.</p>
+            @else
+                <p class="text-muted small mb-3">Vos écoles paient KalanNet sur ses propres numéros ; KalanNet vous verse ensuite votre commission sur ces numéros.</p>
+            @endif
             <form method="POST" action="{{ route('revendeur.numeros.update') }}" class="row g-3">
                 @csrf
                 @method('PUT')
@@ -43,6 +47,44 @@
             </form>
         </div>
     </div>
+
+    @if($commissions->isNotEmpty())
+        {{-- Paiements de ses écoles encaissés par KalanNet : commission due au revendeur. --}}
+        @php($aRecevoir = $commissions->where('commission_statut', 'a_verser'))
+        <div class="card theme-card shadow-sm mb-4">
+            <div class="card-header theme-header d-flex align-items-center justify-content-between">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-cash-coin me-2"></i>Mes commissions</h5>
+                @if($aRecevoir->isNotEmpty())
+                    <span class="badge bg-warning text-dark">À recevoir : {{ number_format($aRecevoir->sum('commission_revendeur'), 0, ',', ' ') }} F CFA</span>
+                @else
+                    <span class="badge bg-success">Tout est reçu</span>
+                @endif
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light"><tr><th>École</th><th>Formule</th><th class="text-end">Commission</th><th>Statut</th></tr></thead>
+                        <tbody>
+                            @foreach($commissions as $commission)
+                                <tr>
+                                    <td>{{ $commission->ecole?->nomEcole ?? '—' }}</td>
+                                    <td>{{ $commission->libelle_formule }}<div class="small text-muted">payé le {{ $commission->paye_at?->format('d/m/Y') }}</div></td>
+                                    <td class="text-end fw-semibold">{{ number_format($commission->commission_revendeur, 0, ',', ' ') }} F CFA</td>
+                                    <td>
+                                        @if($commission->commission_statut === 'versee')
+                                            <span class="badge bg-success">Reçue le {{ $commission->commission_versee_at?->format('d/m/Y') }}</span>
+                                        @else
+                                            <span class="badge bg-warning text-dark">À recevoir</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
 
     @forelse($rows as $row)
         @php($ecole = $row['ecole'])
@@ -105,7 +147,15 @@
         </div>
     @endforelse
 
-    @if($pendingValidations->isNotEmpty())
+    @if(!$peutValider && $pendingValidations->isNotEmpty())
+        {{-- Sans l'autorisation du SupAdmin, le revendeur suit les demandes mais ne les valide pas. --}}
+        <div class="alert alert-info border-0 border-start border-info border-4 mt-3">
+            <i class="bi bi-hourglass-split me-1"></i>
+            <strong>{{ $pendingValidations->count() }}</strong> demande(s) d'abonnement de vos écoles en attente : la validation est faite par KalanNet.
+        </div>
+    @endif
+
+    @if($peutValider && $pendingValidations->isNotEmpty())
     <div class="modal fade" id="pendingValidationsModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content border-0 shadow">
@@ -134,7 +184,7 @@
                                         {{ $pending->offre?->nom }}<br>
                                         <small class="text-muted">{{ $pending->reference }}</small>
                                     </td>
-                                    <td>{{ number_format($pending->montant, 0, ',', ' ') }} {{ $pending->devise }}</td>
+                                    <td>{{ number_format($pending->montant, 0, ',', ' ') }} {{ $pending->devise }}@include('abonnements._controle-montant', ['paiement' => $pending])</td>
                                     <td>
                                         @if($pending->preuve_url)
                                             <button type="button" class="btn btn-sm btn-outline-primary btn-view-proof" data-proof-url="{{ asset(ltrim($pending->preuve_url, '/')) }}" data-proof-title="Preuve {{ $pending->ecole?->nomEcole ?? '' }}" data-bs-toggle="modal" data-bs-target="#proofPreviewModal">Voir</button>
@@ -143,6 +193,9 @@
                                         @endif
                                     </td>
                                     <td style="min-width: 200px;">
+                                        @if(!$pending->encaisse_revendeur)
+                                            <span class="small text-muted">Payé à KalanNet : validation par KalanNet.</span>
+                                        @else
                                         <form method="POST" action="{{ route('abonnements.paiements.approve', $pending) }}" class="d-inline-block w-100 mb-1">
                                             @csrf
                                             <div class="input-group input-group-sm">
@@ -157,6 +210,7 @@
                                                 <button class="btn btn-danger" type="submit" title="Rejeter"><i class="bi bi-x-lg" style="color: white !important; font-weight: bold;"></i></button>
                                             </div>
                                         </form>
+                                        @endif
                                     </td>
                                 </tr>
                                 @endforeach

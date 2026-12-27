@@ -101,7 +101,7 @@ class AbonnementPaymentService
                 'preuve_url' => $data['preuve_url'],
                 'montant' => $this->montantAPayer($schoolId, $offre),
                 'frais_adhesion' => $this->fraisAdhesionDus($schoolId) ?: null,
-            ] + $this->trancheAdhesion($schoolId) + [
+            ] + $this->trancheAdhesion($schoolId) + self::champsMontantLu($data) + $this->champEncaissement($schoolId) + [
                 'devise' => $offre->devise,
                 'statut' => 'en_attente',
             ]);
@@ -152,8 +152,91 @@ class AbonnementPaymentService
                 'adhesion_tranche' => $tranche['numero'].'/'.$tranche['sur'],
                 'devise' => 'XOF',
                 'statut' => 'en_attente',
-            ]);
+            ] + self::champsMontantLu($data) + $this->champEncaissement($schoolId));
         });
+    }
+
+    /**
+     * Somme due pour une demande de paiement, toujours calculée ici (jamais reprise du navigateur) :
+     * la formule (prix du revendeur s'il y en a un) + les frais d'adhésion encore dus (la tranche en cours
+     * si l'école a un accord), ou la tranche en cours seule. Avec le détail, pour les messages.
+     *
+     * @return array{total: float, formule: ?string, prix_formule: float, adhesion: float, tranche: ?array{numero: int, sur: int}, detail: string}
+     */
+    public function montantDu(int $schoolId, ?AbonnementOffre $offre, bool $trancheSeule = false): array
+    {
+        $ecole = Ecole::withoutGlobalScopes()->find($schoolId);
+        $tranche = \App\Support\Adhesion::tranche($ecole);
+        $f = fn ($n) => number_format($n, 0, ',', ' ');
+
+        if ($trancheSeule || !$offre) {
+            $montant = $tranche ? (float) $tranche['montant'] : 0.0;
+
+            return [
+                'total' => $montant, 'formule' => null, 'prix_formule' => 0.0, 'adhesion' => $montant,
+                'tranche' => $tranche ? ['numero' => $tranche['numero'], 'sur' => $tranche['sur']] : null,
+                'detail' => $tranche ? 'tranche d’adhésion '.$tranche['numero'].'/'.$tranche['sur'].' : '.$f($montant) : 'frais d’adhésion',
+            ];
+        }
+
+        $prix = (float) $this->resolveMontant($schoolId, $offre);
+        $adhesion = $this->fraisAdhesionDus($schoolId);
+        $detail = 'formule '.$offre->nom.' '.$f($prix);
+        if ($adhesion > 0) {
+            $detail .= $tranche
+                ? ' + tranche d’adhésion '.$tranche['numero'].'/'.$tranche['sur'].' : '.$f($adhesion)
+                : ' + frais d’adhésion '.$f($adhesion);
+        }
+
+        return [
+            'total' => $prix + $adhesion, 'formule' => $offre->nom, 'prix_formule' => $prix, 'adhesion' => $adhesion,
+            'tranche' => $tranche && $adhesion > 0 ? ['numero' => $tranche['numero'], 'sur' => $tranche['sur']] : null,
+            'detail' => $detail,
+        ];
+    }
+
+    /**
+     * Refus d'une demande dont le reçu montre moins que la somme due (sauf si l'école conteste la lecture).
+     * Null : la demande peut partir (montant suffisant, non lu, ou contesté).
+     */
+    public function refusMontantInsuffisant(array $du, $montantLu, bool $conteste): ?string
+    {
+        if ($montantLu === null || $montantLu === '' || $conteste) {
+            return null;
+        }
+        $lu = (int) round((float) $montantLu);
+        $total = (int) round((float) $du['total']);
+        if ($lu >= $total) {
+            return null;
+        }
+        $f = fn ($n) => number_format($n, 0, ',', ' ').' FCFA';
+
+        return 'Le reçu montre '.$f($lu).', mais le montant à payer est de '.$f($total).' ('.$du['detail'].'). '
+            .'Envoyez le complément ou choisissez la formule qui correspond à votre paiement.';
+    }
+
+    /** Qui reçoit l'argent de ce paiement par dépôt : le revendeur (autorisé) ou la plateforme. */
+    private function champEncaissement(int $schoolId): array
+    {
+        if (!\App\Support\SchemaExiste::colonne('abonnement_paiements', 'encaisse_revendeur')) {
+            return [];
+        }
+
+        return ['encaisse_revendeur' => $this->revendeurEncaisse(Ecole::withoutGlobalScopes()->find($schoolId))];
+    }
+
+    /** Champs du contrôle de montant à enregistrer avec la demande. */
+    public static function champsMontantLu(array $data): array
+    {
+        if (!\App\Support\SchemaExiste::colonne('abonnement_paiements', 'montant_lu')) {
+            return [];
+        }
+        $lu = $data['montant_lu'] ?? null;
+
+        return [
+            'montant_lu' => ($lu === null || $lu === '') ? null : round((float) $lu),
+            'montant_conteste' => (bool) ($data['montant_conteste'] ?? false),
+        ];
     }
 
     /** Tranche d'adhésion comprise dans ce paiement (« 1/3 »), si l'école a un accord de paiement en tranches. */
@@ -196,9 +279,23 @@ class AbonnementPaymentService
      *
      * @return array<string, array{canal: string, libelle: string, mode: string, type: string, valeur: string, qr: ?string, actif: bool}>
      */
+    /**
+     * L'école paie-t-elle son revendeur ? Seulement s'il est actif et que le SupAdmin l'a autorisé à valider
+     * les paiements de ses écoles ; sinon elle paie la plateforme, qui verse ensuite sa commission au revendeur.
+     */
+    public function revendeurEncaisse(?Ecole $ecole): bool
+    {
+        if (!$ecole?->id_revendeur || !\App\Support\SchemaExiste::colonne('revendeurs', 'peut_valider_paiements')) {
+            return false;
+        }
+
+        return (bool) Revendeur::whereKey($ecole->id_revendeur)->where('actif', true)->value('peut_valider_paiements');
+    }
+
     public function canauxDepot(?Ecole $ecole): array
     {
-        $revendeur = $ecole?->id_revendeur ? Revendeur::find($ecole->id_revendeur) : null;
+        // Numéros du revendeur seulement s'il encaisse lui-même (autorisation du SupAdmin).
+        $revendeur = $this->revendeurEncaisse($ecole) ? Revendeur::find($ecole->id_revendeur) : null;
         $numerosRevendeur = [
             'orange_money' => $revendeur?->numero_orange_wave,
             'wave' => $revendeur?->numero_orange_wave,
@@ -332,6 +429,17 @@ class AbonnementPaymentService
             return [];
         }
 
+        // Payé à la plateforme (revendeur non autorisé) : la plateforme doit au revendeur sa commission,
+        // un pourcentage réglé par le SupAdmin, sur l'abonnement seulement (jamais sur les frais d'adhésion).
+        if (\App\Support\SchemaExiste::colonne('abonnement_paiements', 'encaisse_revendeur') && !$paiement->encaisse_revendeur) {
+            $pourcent = (float) Revendeur::whereKey($ecole->id_revendeur)->value('commission_pourcent');
+            $abonnement = max(0, (float) $paiement->montant - (float) ($paiement->frais_adhesion ?? 0));
+            $commission = round($abonnement * $pourcent / 100);
+
+            return $commission > 0 ? ['commission_revendeur' => $commission, 'commission_statut' => 'a_verser'] : [];
+        }
+
+        // Payé au revendeur sur ses numéros : il reverse à la plateforme le prix de gros et les frais d'adhésion.
         return [
             'montant_du_developpeur' => (float) ($paiement->offre->montant ?? 0) + (float) ($paiement->frais_adhesion ?? 0),
             'reverse_statut' => 'en_attente',

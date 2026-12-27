@@ -1,6 +1,9 @@
 {{-- Gestion de la caméra et de l'aperçu pour les champs de preuve photo
      (`.js-receipt-wrapper`) — partagé entre abonnements/index.blade.php et
      abonnements/blocked.blade.php pour éviter de dupliquer cette logique. --}}
+{{-- Lecture du montant sur la photo du reçu et comparaison avec la somme due (dans le navigateur). --}}
+<script src="{{ asset('assets/js/analyse-recu.js') }}?v={{ filemtime(public_path('assets/js/analyse-recu.js')) }}"></script>
+<script src="{{ asset('assets/js/lecture-recu.js') }}?v={{ filemtime(public_path('assets/js/lecture-recu.js')) }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('.js-receipt-wrapper').forEach(wrapper => {

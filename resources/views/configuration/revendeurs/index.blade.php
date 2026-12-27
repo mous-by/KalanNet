@@ -65,6 +65,22 @@
                             <label class="form-label small fw-bold">{{ __('configuration.rv_numero_mobicash') }}</label>
                             <input name="numero_mobicash" class="form-control" placeholder="Ex: 67205736">
                         </div>
+                        <div class="col-12">
+                            <div class="form-check">
+                                <input type="hidden" name="peut_valider_paiements" value="0">
+                                <input type="checkbox" name="peut_valider_paiements" value="1" class="form-check-input" id="peut_valider_{{ 'nouveau' }}" >
+                                <label class="form-check-label fw-semibold" for="peut_valider_{{ 'nouveau' }}">{{ __('configuration.rv_peut_valider') }}</label>
+                            </div>
+                            <div class="form-text">{{ __('configuration.rv_peut_valider_aide') }}</div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">{{ __('configuration.rv_commission_pourcent') }}</label>
+                            <div class="input-group">
+                                <input type="number" name="commission_pourcent" class="form-control text-end" min="0" max="100" step="0.5" value="{{ old('commission_pourcent', 0) }}">
+                                <span class="input-group-text">%</span>
+                            </div>
+                            <div class="form-text">{{ __('configuration.rv_commission_pourcent_aide') }}</div>
+                        </div>
                         <div class="col-md-4 d-flex align-items-end">
                             <button class="btn theme-action-btn w-100" type="submit">{{ __('configuration.rv_creer_revendeur') }}</button>
                         </div>
@@ -200,6 +216,59 @@
                                 </table>
                             </div>
                         @endif
+
+                        {{-- Paiements encaissés par la plateforme : commission due au revendeur (pourcentage de l'abonnement). --}}
+                        @php($revendeurCommissions = $commissions->get($revendeur->id, collect()))
+                        @php($aVerser = $revendeurCommissions->where('commission_statut', 'a_verser'))
+                        @if($revendeurCommissions->isNotEmpty())
+                            <hr class="my-3">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <h6 class="fw-bold mb-0">{{ __('configuration.rv_commission_title', ['taux' => rtrim(rtrim(number_format((float) $revendeur->commission_pourcent, 2, ',', ' '), '0'), ',')]) }}</h6>
+                                @if($aVerser->isNotEmpty())
+                                    <span class="badge bg-danger">{{ __('configuration.rv_commission_a_verser', ['montant' => number_format($aVerser->sum('commission_revendeur'), 0, ',', ' ')]) }}</span>
+                                @else
+                                    <span class="badge bg-success">{{ __('configuration.rv_a_jour') }}</span>
+                                @endif
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>{{ __('configuration.th_ecole') }}</th>
+                                            <th>{{ __('configuration.rv_th_formule') }}</th>
+                                            <th class="text-end">{{ __('configuration.rv_th_commission') }}</th>
+                                            <th>{{ __('configuration.th_statut') }}</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach($revendeurCommissions as $commission)
+                                            <tr>
+                                                <td>{{ $commission->ecole->nomEcole ?? '—' }}</td>
+                                                <td>{{ $commission->libelle_formule }}</td>
+                                                <td class="text-end">{{ number_format($commission->commission_revendeur, 0, ',', ' ') }} {{ $commission->devise }}</td>
+                                                <td>
+                                                    @if($commission->commission_statut === 'versee')
+                                                        <span class="badge bg-success">{{ __('configuration.rv_commission_versee_le', ['date' => $commission->commission_versee_at?->format('d/m/Y')]) }}</span>
+                                                    @else
+                                                        <span class="badge bg-warning text-dark">{{ __('configuration.rv_en_attente') }}</span>
+                                                    @endif
+                                                </td>
+                                                <td class="text-end">
+                                                    @if($commission->commission_statut === 'a_verser')
+                                                        <form method="POST" action="{{ route('configuration.commissions.versee', $commission) }}">
+                                                            @csrf
+                                                            @method('PATCH')
+                                                            <button class="btn btn-sm btn-outline-success" type="submit">{{ __('configuration.rv_marquer_versee') }}</button>
+                                                        </form>
+                                                    @endif
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @endif
                     </div>
                 </div>
 
@@ -227,6 +296,22 @@
                                         <div class="col-md-6">
                                             <label class="form-label small fw-bold">{{ __('configuration.rv_numero_mobicash_sans_optionnel') }}</label>
                                             <input name="numero_mobicash" class="form-control" value="{{ $revendeur->numero_mobicash }}" placeholder="Ex: 67205736">
+                                        </div>
+                                        <div class="col-12">
+                                            <div class="form-check">
+                                                <input type="hidden" name="peut_valider_paiements" value="0">
+                                                <input type="checkbox" name="peut_valider_paiements" value="1" class="form-check-input" id="peut_valider_{{ $revendeur->id }}" @checked($revendeur->peut_valider_paiements)>
+                                                <label class="form-check-label fw-semibold" for="peut_valider_{{ $revendeur->id }}">{{ __('configuration.rv_peut_valider') }}</label>
+                                            </div>
+                                            <div class="form-text">{{ __('configuration.rv_peut_valider_aide') }}</div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label small fw-bold">{{ __('configuration.rv_commission_pourcent') }}</label>
+                                            <div class="input-group">
+                                                <input type="number" name="commission_pourcent" class="form-control text-end" min="0" max="100" step="0.5" value="{{ (float) $revendeur->commission_pourcent }}">
+                                                <span class="input-group-text">%</span>
+                                            </div>
+                                            <div class="form-text">{{ __('configuration.rv_commission_pourcent_aide') }}</div>
                                         </div>
                                         <div class="col-12"><hr class="my-1"></div>
                                         <div class="col-12 small text-muted fw-bold text-uppercase">{{ __('configuration.rv_compte_connexion') }}</div>

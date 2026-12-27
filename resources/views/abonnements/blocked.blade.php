@@ -46,7 +46,7 @@
                 <select name="offre_id" class="form-select" required>
                     <option value="">Choisir</option>
                     @foreach($offres as $offre)
-                        <option value="{{ $offre->id }}" @selected(old('offre_id') == $offre->id)>
+                        <option value="{{ $offre->id }}" @selected(old('offre_id') == $offre->id) data-du="{{ (int) round($offre->montant_effectif ?? $offre->montant) }}" data-detail="{{ $offre->montant_du_detail ?? '' }}">
                             {{ $offre->nom }} - {{ number_format($offre->montant_effectif ?? $offre->montant, 0, ',', ' ') }} {{ $offre->devise }} / {{ $offre->duree_jours }} jours @if(($fraisAdhesion ?? 0) > 0)(dont adhésion {{ number_format($fraisAdhesion, 0, ',', ' ') }})@endif
                         </option>
                     @endforeach
