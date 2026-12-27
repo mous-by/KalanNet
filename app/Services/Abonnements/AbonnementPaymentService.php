@@ -5,9 +5,11 @@ namespace App\Services\Abonnements;
 use App\Models\Abonnement;
 use App\Models\AbonnementOffre;
 use App\Models\AbonnementPaiement;
+use App\Models\AppNotification;
 use App\Models\Ecole;
 use App\Models\Revendeur;
 use App\Models\RevendeurOffre;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -82,7 +84,7 @@ class AbonnementPaymentService
             throw new RuntimeException('Une demande en attente existe déjà pour votre école.');
         }
 
-        return DB::transaction(function () use ($schoolId, $offre, $data) {
+        $paiement = DB::transaction(function () use ($schoolId, $offre, $data) {
             $anchor = Abonnement::create([
                 'ecole_id' => $schoolId,
                 'offre_id' => $offre->id,
@@ -106,6 +108,9 @@ class AbonnementPaymentService
                 'statut' => 'en_attente',
             ]);
         });
+        $this->signalerPaiementAValider($paiement);
+
+        return $paiement;
     }
 
     /**
@@ -130,7 +135,7 @@ class AbonnementPaymentService
             throw new RuntimeException('Une demande en attente existe déjà pour votre école.');
         }
 
-        return DB::transaction(function () use ($schoolId, $data) {
+        $paiement = DB::transaction(function () use ($schoolId, $data) {
             $ecole = Ecole::withoutGlobalScopes()->lockForUpdate()->find($schoolId);
             $tranche = \App\Support\Adhesion::tranche($ecole);
             if (!$tranche) {
@@ -154,6 +159,49 @@ class AbonnementPaymentService
                 'statut' => 'en_attente',
             ] + self::champsMontantLu($data) + $this->champEncaissement($schoolId));
         });
+        $this->signalerPaiementAValider($paiement);
+
+        return $paiement;
+    }
+
+    /**
+     * Une preuve de paiement vient d'arriver : notification à ceux qui la valident (les SupAdmin, et le revendeur
+     * quand l'école l'a payé sur ses numéros). Elle part aussi en push sur leurs téléphones et ordinateurs, même
+     * application fermée. Une panne ici ne bloque jamais l'envoi de la preuve.
+     */
+    protected function signalerPaiementAValider(AbonnementPaiement $paiement): void
+    {
+        try {
+            $ecole = Ecole::withoutGlobalScopes()->find($paiement->ecole_id);
+            $montant = number_format((float) $paiement->montant, 0, ',', ' ').' '.($paiement->devise ?: 'XOF');
+            $objet = $paiement->adhesion_tranche
+                ? 'tranche '.$paiement->adhesion_tranche.' des frais d’adhésion'
+                : (AbonnementOffre::find($paiement->offre_id)?->nom ?? 'abonnement');
+            $message = ($ecole->nomEcole ?? 'Une école').' a envoyé une preuve de paiement de '.$montant.' ('.$objet.', '
+                .$paiement->fournisseur.'). À vérifier et valider.';
+
+            $destinataires = User::withoutGlobalScopes()->where('droit', 'SupAdmin')->where('statut', 1)
+                ->pluck('idUtilisateur')->map(fn ($id) => [$id, route('abonnements.index', [], false)]);
+            if ($paiement->encaisse_revendeur && $ecole?->id_revendeur) {
+                $destinataires = $destinataires->merge(
+                    User::withoutGlobalScopes()->where('droit', 'revendeur')->where('id_revendeur', $ecole->id_revendeur)
+                        ->where('statut', 1)->pluck('idUtilisateur')->map(fn ($id) => [$id, route('revendeur.dashboard', [], false)])
+                );
+            }
+
+            foreach ($destinataires as [$userId, $lien]) {
+                AppNotification::create([
+                    'user_id' => $userId,
+                    'type' => 'abonnement',
+                    'title' => 'Nouveau paiement à valider',
+                    'message' => $message,
+                    'link' => $lien,
+                    'data' => ['event' => 'SUBSCRIPTION_PAYMENT_SUBMITTED', 'paiement_id' => $paiement->id, 'ecole_id' => $paiement->ecole_id],
+                ]);
+            }
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
     }
 
     /**

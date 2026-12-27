@@ -45,6 +45,7 @@ class SupportCsbController extends Controller
 
         return $this->ouIndisponible(function () use ($request, $data) {
             $ticket = $this->csb->open(Auth::user(), collect($data)->except('attachment')->all(), $request->file('attachment'));
+            $this->prevenirSupAdmins('Nouveau ticket '.$ticket['number'], $data['subject']);
 
             return redirect()->route('support-csb.show', $ticket['number'])->with('success', __('support_csb.envoye', ['numero' => $ticket['number']]));
         }, back: true);
@@ -61,6 +62,7 @@ class SupportCsbController extends Controller
 
         return $this->ouIndisponible(function () use ($request, $numero, $data) {
             $this->csb->reply(Auth::user(), $numero, $data['body'], $request->file('attachment'));
+            $this->prevenirSupAdmins('Nouvelle réponse au ticket '.$numero, $data['body']);
 
             return redirect()->route('support-csb.show', $numero)->with('success', __('support_csb.reponse_envoyee'));
         }, back: true);
@@ -76,6 +78,33 @@ class SupportCsbController extends Controller
                 'Content-Disposition' => $response->header('Content-Disposition') ?: 'attachment',
             ]));
         });
+    }
+
+    /**
+     * Ticket ouvert ou réponse d'un utilisateur : les SupAdmin sont prévenus (cloche et push, même KalanNet fermé),
+     * avec le lien vers les tickets sur le site CSB. Une panne ici ne bloque jamais l'envoi du ticket.
+     */
+    private function prevenirSupAdmins(string $titre, string $texte): void
+    {
+        try {
+            $auteur = Auth::user();
+            $ecole = $auteur->idEcole ? \App\Models\Ecole::withoutGlobalScopes()->whereKey($auteur->idEcole)->value('nomEcole') : null;
+            $message = trim($auteur->nomPrenom.($ecole ? ' ('.$ecole.')' : '').' : '.\Illuminate\Support\Str::limit(trim($texte), 140));
+            $lien = rtrim((string) config('services.csb_support.url'), '/').'/tickets';
+
+            \App\Models\User::withoutGlobalScopes()->where('droit', 'SupAdmin')->where('statut', 1)
+                ->where('idUtilisateur', '!=', $auteur->idUtilisateur)->pluck('idUtilisateur')
+                ->each(fn ($id) => \App\Models\AppNotification::create([
+                    'user_id' => $id,
+                    'type' => 'support',
+                    'title' => $titre,
+                    'message' => $message,
+                    'link' => $lien,
+                    'data' => ['event' => 'SUPPORT_TICKET'],
+                ]));
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
     }
 
     /** CSB injoignable : la page l'explique au lieu d'une erreur (ou retour au formulaire, saisie conservée). */

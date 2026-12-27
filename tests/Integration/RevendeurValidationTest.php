@@ -129,4 +129,29 @@ class RevendeurValidationTest extends IntegrationTestCase
         $this->assertSame('en_attente', $this->paiement->fresh()->reverse_statut);
         $this->assertNull($this->paiement->fresh()->commission_statut);
     }
+
+    public function test_une_preuve_envoyee_previent_le_superadmin_et_le_revendeur_seulement_s_il_encaisse(): void
+    {
+        config(['services.push.actif' => false]);
+        $service = app(\App\Services\Abonnements\AbonnementPaymentService::class);
+        $offre = AbonnementOffre::find($this->paiement->offre_id);
+        $alertes = fn (int $userId, int $paiementId) => \App\Models\AppNotification::where('user_id', $userId)
+            ->where('data->event', 'SUBSCRIPTION_PAYMENT_SUBMITTED')->where('data->paiement_id', $paiementId)->count();
+        $supAdmin = User::withoutGlobalScopes()->where('droit', 'SupAdmin')->where('statut', 1)->first();
+
+        // Payé à la plateforme : le SupAdmin est prévenu, pas le revendeur.
+        $this->paiement->delete();
+        $demande = $service->initiateManual($this->ecole, $offre, ['mode_paiement' => 'Orange Money', 'preuve_url' => 'x.jpg']);
+        $this->assertSame(1, $alertes($supAdmin->idUtilisateur, $demande->id));
+        $this->assertSame(0, $alertes($this->revendeur->idUtilisateur, $demande->id));
+        $this->assertSame('/abonnements', \App\Models\AppNotification::where('user_id', $supAdmin->idUtilisateur)->latest('id')->value('link'));
+
+        // Payé sur les numéros du revendeur autorisé : il est prévenu aussi.
+        $demande->delete();
+        DB::table('revendeurs')->where('id', $this->revendeur->id_revendeur)->update(['peut_valider_paiements' => 1]);
+        $demande = $service->initiateManual($this->ecole, $offre, ['mode_paiement' => 'Orange Money', 'preuve_url' => 'x.jpg']);
+        $this->assertTrue((bool) $demande->encaisse_revendeur);
+        $this->assertSame(1, $alertes($supAdmin->idUtilisateur, $demande->id));
+        $this->assertSame(1, $alertes($this->revendeur->idUtilisateur, $demande->id));
+    }
 }

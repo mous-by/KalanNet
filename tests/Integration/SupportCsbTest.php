@@ -87,4 +87,31 @@ class SupportCsbTest extends IntegrationTestCase
         $this->get('/eleves')->assertRedirect(route('abonnements.index'));
         $this->get('/support-csb')->assertOk()->assertSee('Bulletins vides');
     }
+
+    public function test_un_ticket_ou_une_reponse_previent_les_superadmins(): void
+    {
+        config(['services.csb_support.url' => 'https://csb.test', 'services.csb_support.token' => 'csb_test', 'services.push.actif' => false]);
+        Http::fake([
+            'csb.test/api/v1/tickets/TCK-2026-0042/messages' => Http::response(['data' => $this->ticket()], 201),
+            'csb.test/api/v1/tickets' => Http::response(['data' => $this->ticket()], 201),
+        ]);
+        $admin = \App\Models\User::withoutGlobalScopes()->where('droit', 'Admin')->where('idEcole', 44)->where('statut', 1)->first()
+            ?? $this->markTestSkipped('Aucun Admin pour l\'école 44.');
+        $supAdmin = \App\Models\User::withoutGlobalScopes()->where('droit', 'SupAdmin')->where('statut', 1)->first();
+        $alertes = fn () => \App\Models\AppNotification::where('user_id', $supAdmin->idUtilisateur)->where('data->event', 'SUPPORT_TICKET');
+        $avant = $alertes()->count();
+
+        $this->withoutMiddleware([\App\Http\Middleware\EnsureActiveSubscription::class]);
+        $this->actingAs($admin)->withSession(['idEcole' => 44])->post('/support-csb', ['subject' => 'Bulletins vides', 'category' => 'logiciel', 'priority' => 'haute', 'message' => 'Page blanche à l\'impression.'])
+            ->assertRedirect('/support-csb/TCK-2026-0042');
+        $this->assertSame($avant + 1, $alertes()->count());
+        $derniere = $alertes()->latest('id')->first();
+        $this->assertSame('Nouveau ticket TCK-2026-0042', $derniere->title);
+        $this->assertStringContainsString('Bulletins vides', $derniere->message);
+        $this->assertSame('https://csb.test/tickets', $derniere->link);
+
+        $this->post('/support-csb/TCK-2026-0042/messages', ['body' => 'Toujours vide.'])->assertRedirect('/support-csb/TCK-2026-0042');
+        $this->assertSame($avant + 2, $alertes()->count());
+        $this->assertSame('Nouvelle réponse au ticket TCK-2026-0042', $alertes()->latest('id')->value('title'));
+    }
 }
