@@ -342,7 +342,7 @@ return [
     'rv_commission_versee_le' => 'دُفعت في :date',
     'rv_marquer_versee' => 'تحديد كمدفوعة',
     'rv_commission_pourcent' => 'عمولة الموزع',
-    'rv_commission_pourcent_aide' => 'نسبة من الاشتراك تُدفع للموزع عن كل دفعة من مدارسه تستلمها المنصة (لا تشمل رسوم الانخراط أبدًا).',
+    'rv_commission_pourcent_aide' => 'نسبة من المبلغ الإجمالي (بما في ذلك رسوم الانخراط) تُدفع للموزع عن كل دفعة من مدارسه تستلمها المنصة.',
     'rv_nom_contact_court' => 'اسم جهة الاتصال',
     'rv_nouveau_mot_de_passe' => 'كلمة المرور الجديدة',
     'rv_laisser_vide_ne_pas_changer' => 'اتركه فارغًا لعدم التغيير',

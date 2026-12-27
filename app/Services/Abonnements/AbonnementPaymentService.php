@@ -430,11 +430,10 @@ class AbonnementPaymentService
         }
 
         // Payé à la plateforme (revendeur non autorisé) : la plateforme doit au revendeur sa commission,
-        // un pourcentage réglé par le SupAdmin, sur l'abonnement seulement (jamais sur les frais d'adhésion).
+        // un pourcentage réglé par le SupAdmin, sur le total payé (frais d'adhésion compris).
         if (\App\Support\SchemaExiste::colonne('abonnement_paiements', 'encaisse_revendeur') && !$paiement->encaisse_revendeur) {
             $pourcent = (float) Revendeur::whereKey($ecole->id_revendeur)->value('commission_pourcent');
-            $abonnement = max(0, (float) $paiement->montant - (float) ($paiement->frais_adhesion ?? 0));
-            $commission = round($abonnement * $pourcent / 100);
+            $commission = round(max(0, (float) $paiement->montant) * $pourcent / 100);
 
             return $commission > 0 ? ['commission_revendeur' => $commission, 'commission_statut' => 'a_verser'] : [];
         }

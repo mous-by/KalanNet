@@ -2,44 +2,37 @@
 
 @php
     $connectedUser = Auth::user();
-    $administrateurs = $utilisateurs->filter(fn ($u) => empty($u->id_enseignant) && empty($u->id_parent) && !in_array($u->droit, ['DAE', 'DCAP', 'revendeur'], true));
-    $revendeursUsers = $utilisateurs->filter(fn ($u) => $u->droit === 'revendeur');
-    $enseignants = $utilisateurs->filter(fn ($u) => !empty($u->id_enseignant));
-    $parents = $utilisateurs->filter(fn ($u) => !empty($u->id_parent));
-    $daeUsers = $utilisateurs->filter(fn ($u) => $u->droit === 'DAE');
-    $dcapUsers = $utilisateurs->filter(fn ($u) => $u->droit === 'DCAP');
-
     $tabs = [
         'administrateurs' => [
             'label' => __('configuration.ut_tab_administrateurs'),
             'permission' => 'administrateur_tabsConfig',
-            'users' => $administrateurs,
+            'users' => $onglets['administrateurs'],
         ],
         'enseignants' => [
             'label' => __('configuration.ut_tab_enseignants'),
             'permission' => 'enseignants_tabsConfig',
-            'users' => $enseignants,
+            'users' => $onglets['enseignants'],
         ],
         'parents' => [
             'label' => __('configuration.ut_tab_parents'),
             'permission' => 'parents_tabsConfig',
-            'users' => $parents,
+            'users' => $onglets['parents'],
         ],
         'dae' => [
             'label' => 'DAE',
             'permission' => 'dae_apercu',
-            'users' => $daeUsers,
+            'users' => $onglets['dae'],
         ],
         'dcap' => [
             'label' => 'DCAP',
             'permission' => 'dcap_apercu',
-            'users' => $dcapUsers,
+            'users' => $onglets['dcap'],
         ],
         // Visible par le SupAdmin seulement (aucune permission ne l'ouvre).
         'revendeurs' => [
             'label' => __('configuration.menu_revendeurs'),
             'permission' => null,
-            'users' => $revendeursUsers,
+            'users' => $onglets['revendeurs'],
         ],
     ];
 
@@ -59,20 +52,8 @@
     }
     $activeTab = in_array(request('tab'), $visibleTabs->keys()->all(), true) ? request('tab') : $visibleTabs->keys()->first();
 
-    // 50 comptes par page et par onglet : la liste entière (des milliers de comptes pour le SupAdmin)
-    // faisait une page de plusieurs mégaoctets, longue à afficher.
-    $parPage = 50;
-    $visibleTabs = $visibleTabs->map(function ($tab, $key) use ($parPage) {
-        $nomPage = 'page_'.$key;
-        $page = max(1, (int) request($nomPage, 1));
-        $tab['total'] = $tab['users']->count();
-        $tab['users'] = (new \Illuminate\Pagination\LengthAwarePaginator(
-            $tab['users']->values()->forPage($page, $parPage), $tab['total'], $parPage, $page,
-            ['path' => request()->url(), 'pageName' => $nomPage]
-        ))->withQueryString()->appends('tab', $key);
-
-        return $tab;
-    });
+    // Les comptes de chaque onglet arrivent déjà paginés par le contrôleur (50 par page).
+    $visibleTabs = $visibleTabs->map(fn ($tab) => $tab + ['total' => $tab['users']->total()]);
 
     $canSeeDaeActions = $connectedUser->droit === 'SupAdmin' || $connectedUser->userHasPermission('dae_voiraction');
     $canSeeDcapActions = $connectedUser->droit === 'SupAdmin' || $connectedUser->userHasPermission('dcap_voiraction');

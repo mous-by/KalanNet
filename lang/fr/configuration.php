@@ -342,7 +342,7 @@ return [
     'rv_commission_versee_le' => 'Versée le :date',
     'rv_marquer_versee' => 'Marquer versée',
     'rv_commission_pourcent' => 'Commission du revendeur',
-    'rv_commission_pourcent_aide' => 'Pourcentage de l’abonnement versé au revendeur pour chaque paiement de ses écoles encaissé par la plateforme (jamais sur les frais d’adhésion).',
+    'rv_commission_pourcent_aide' => 'Pourcentage du montant total (frais d’adhésion compris) versé au revendeur pour chaque paiement de ses écoles encaissé par la plateforme.',
     'rv_nom_contact_court' => 'Nom du contact',
     'rv_nouveau_mot_de_passe' => 'Nouveau mot de passe',
     'rv_laisser_vide_ne_pas_changer' => 'Laisser vide pour ne pas changer',

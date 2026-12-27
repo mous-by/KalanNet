@@ -342,7 +342,7 @@ return [
     'rv_commission_versee_le' => 'Paid on :date',
     'rv_marquer_versee' => 'Mark as paid',
     'rv_commission_pourcent' => 'Reseller commission',
-    'rv_commission_pourcent_aide' => 'Percentage of the subscription paid to the reseller for each payment from their schools received by the platform (never on membership fees).',
+    'rv_commission_pourcent_aide' => 'Percentage of the total amount (membership fees included) paid to the reseller for each payment from their schools received by the platform.',
     'rv_nom_contact_court' => 'Contact name',
     'rv_nouveau_mot_de_passe' => 'New password',
     'rv_laisser_vide_ne_pas_changer' => 'Leave empty to keep unchanged',

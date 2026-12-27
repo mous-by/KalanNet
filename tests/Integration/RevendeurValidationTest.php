@@ -101,12 +101,11 @@ class RevendeurValidationTest extends IntegrationTestCase
         DB::table('revendeurs')->where('id', $this->revendeur->id_revendeur)->update(['peut_valider_paiements' => 1]);
         $this->actingAs($this->revendeur)->post(route('abonnements.paiements.approve', $demande))->assertForbidden();
 
-        // Le SupAdmin valide : commission de 20 % sur l'abonnement seulement, rien à reverser par le revendeur.
+        // Le SupAdmin valide : commission de 20 % sur le total (frais d'adhésion compris), rien à reverser par le revendeur.
         $this->actingAs($this->compte('SupAdmin'))->post(route('abonnements.paiements.approve', $demande))->assertRedirect();
         $demande->refresh();
-        $abonnement = (float) $demande->montant - (float) $demande->frais_adhesion;
         $this->assertGreaterThan(0, (float) $demande->frais_adhesion);
-        $this->assertSame(round($abonnement * 0.2), (float) $demande->commission_revendeur);
+        $this->assertSame(round((float) $demande->montant * 0.2), (float) $demande->commission_revendeur);
         $this->assertSame('a_verser', $demande->commission_statut);
         $this->assertNull($demande->reverse_statut);
 

@@ -501,15 +501,7 @@ class ConfigurationController extends Controller
         // n'ont pas d'école) ; le filtre « école » de la page sert à réduire la liste.
         $sansEcole = fn ($relation) => $user->droit === 'SupAdmin' ? $relation->withoutGlobalScopes() : $relation;
         $requete = $user->droit === 'SupAdmin' ? User::withoutGlobalScope('school') : User::query();
-        $utilisateurs = $this->userScope(
-            $requete->with([
-                'ecole' => $sansEcole, 'academie', 'cap',
-                'enseignant' => $sansEcole, 'enseignant.ecole' => $sansEcole,
-                'parent' => $sansEcole, 'parent.ecole' => $sansEcole,
-            ])->select('utilisateurs.*')->addSelect(['permissions_count' => self::nombrePermissions()]),
-            $user,
-            $idEcole
-        )
+        $base = $this->userScope($requete, $user, $idEcole)
             ->when($schoolFilter && $availableSchools->contains('idEcole', $schoolFilter), function ($query) use ($schoolFilter) {
                 $query->where(function ($inner) use ($schoolFilter) {
                     $inner->where('idEcole', $schoolFilter)
@@ -524,11 +516,36 @@ class ConfigurationController extends Controller
                         ->orWhere('fonction', 'like', "%{$search}%")
                         ->orWhere('droit', 'like', "%{$search}%");
                 });
-            })
-            ->orderBy('nomPrenom')
-            ->get();
+            });
 
-        return view('configuration.utilisateurs', compact('utilisateurs', 'availableSchools', 'schoolFilter'));
+        // Chaque onglet est paginé en base (50 comptes) : le SupAdmin a des dizaines de milliers
+        // de comptes, les charger tous pour n'en afficher que 50 rendait la page très lente.
+        $sansValeur = fn (string $colonne) => fn ($q) => $q->whereNull($colonne)->orWhere($colonne, 0);
+        $filtres = [
+            'administrateurs' => fn ($q) => $q->where($sansValeur('id_enseignant'))->where($sansValeur('id_parent'))
+                ->where(fn ($d) => $d->whereNull('droit')->orWhereNotIn('droit', ['DAE', 'DCAP', 'revendeur'])),
+            'enseignants' => fn ($q) => $q->whereNotNull('id_enseignant')->where('id_enseignant', '!=', 0),
+            'parents' => fn ($q) => $q->whereNotNull('id_parent')->where('id_parent', '!=', 0),
+            'dae' => fn ($q) => $q->where('droit', 'DAE'),
+            'dcap' => fn ($q) => $q->where('droit', 'DCAP'),
+            'revendeurs' => fn ($q) => $q->where('droit', 'revendeur'),
+        ];
+        $onglets = collect($filtres)->map(function ($filtre, $cle) use ($base, $sansEcole) {
+            $nomPage = 'page_'.$cle;
+
+            return (clone $base)->where($filtre)
+                ->with([
+                    'ecole' => $sansEcole, 'academie', 'cap',
+                    'enseignant' => $sansEcole, 'enseignant.ecole' => $sansEcole,
+                    'parent' => $sansEcole, 'parent.ecole' => $sansEcole,
+                ])
+                ->select('utilisateurs.*')->addSelect(['permissions_count' => self::nombrePermissions()])
+                ->orderBy('nomPrenom')
+                ->paginate(50, ['*'], $nomPage)
+                ->withQueryString()->appends('tab', $cle);
+        });
+
+        return view('configuration.utilisateurs', compact('onglets', 'availableSchools', 'schoolFilter'));
     }
 
     public function createUtilisateur()
