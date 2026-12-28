@@ -591,7 +591,8 @@
                                         </div>
                                     @endif
                                     <input type="file" class="form-control form-control-sm" id="qr_{{ $code }}" name="qr[{{ $code }}]" accept="image/png,image/jpeg,image/webp">
-                                    <div class="small text-muted mt-1">{{ $canal['qr'] ? 'Choisir une image pour le remplacer.' : 'PNG, JPG ou WebP, 2 Mo au plus.' }}</div>
+                                    <div class="small text-muted mt-1">{{ $canal['qr'] ? 'Choisir une image pour le remplacer.' : 'PNG, JPG ou WebP, 2 Mo au plus.' }}
+                                        Recadrez l'image sur le code QR seul (pas l'affiche entière ni une photo floue) : il sera affiché en grand et se scannera mieux.</div>
                                 </div>
                             </div>
                         @endforeach

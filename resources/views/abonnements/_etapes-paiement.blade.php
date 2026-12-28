@@ -109,7 +109,13 @@
                                         @endif
                                         @if($canal['qr'])
                                             <figure class="etapes-paiement-qr mb-0 mt-2 text-center">
-                                                <img src="{{ asset($canal['qr']) }}" alt="Code QR {{ $canal['libelle'] }} pour le transfert">
+                                                <button type="button" class="etapes-paiement-qr-agrandir" data-qr-agrandir data-qr-src="{{ asset($canal['qr']) }}" data-qr-libelle="{{ $canal['libelle'] }}" title="Agrandir le code QR">
+                                                    <img src="{{ asset($canal['qr']) }}" alt="Code QR {{ $canal['libelle'] }} pour le transfert">
+                                                </button>
+                                                <div class="d-flex justify-content-center gap-2 mt-2">
+                                                    <button type="button" class="btn btn-sm btn-primary" data-qr-agrandir data-qr-src="{{ asset($canal['qr']) }}" data-qr-libelle="{{ $canal['libelle'] }}"><i class="bi bi-arrows-fullscreen me-1"></i>Plein écran</button>
+                                                    <a class="btn btn-sm btn-outline-secondary" href="{{ asset($canal['qr']) }}" download="code-qr-{{ \Illuminate\Support\Str::slug($canal['libelle']) }}.{{ pathinfo($canal['qr'], PATHINFO_EXTENSION) ?: 'png' }}"><i class="bi bi-download me-1"></i>Télécharger</a>
+                                                </div>
                                                 <figcaption class="small text-muted mt-1"><i class="bi bi-qr-code-scan me-1"></i>À scanner avec l'application {{ $canal['libelle'] }}</figcaption>
                                             </figure>
                                         @endif
@@ -182,10 +188,44 @@
         .etapes-paiement-liste li { margin-bottom: 6px; }
         .etapes-paiement-numero-depot { border: 1px solid var(--bs-border-color, #dee2e6); border-radius: 10px; padding: 10px 18px; background: #f8f9fa; }
         .etapes-paiement-qr { border: 1px solid var(--bs-border-color, #dee2e6); border-radius: 10px; padding: 10px; background: #fff; }
-        .etapes-paiement-qr img { width: 150px; height: 150px; object-fit: contain; display: block; }
+        .etapes-paiement-qr { max-width: 300px; }
+        .etapes-paiement-qr-agrandir { border: 0; padding: 12px; background: #fff; border-radius: 8px; cursor: zoom-in; display: block; margin: 0 auto; }
+        .etapes-paiement-qr-agrandir img { width: min(240px, 70vw); height: auto; aspect-ratio: 1; object-fit: contain; display: block; }
+        /* Plein écran : fond blanc, code le plus grand possible, pour un scan facile depuis un autre téléphone. */
+        .qr-plein-ecran { position: fixed; inset: 0; z-index: 2000; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; }
+        .qr-plein-ecran img { width: min(88vw, 72vh); height: min(88vw, 72vh); object-fit: contain; image-rendering: crisp-edges; }
+        .qr-plein-ecran .qr-plein-ecran-texte { font-size: 1.05rem; font-weight: 600; color: #111827; text-align: center; }
         .etapes-paiement-exemple { border: 1px dashed var(--bs-border-color, #dee2e6); border-radius: 10px; padding: 10px 14px; background: #f8f9fa; margin-top: 12px; max-width: 520px; }
     </style>
     <script>
+        // Code QR de paiement en plein écran (fond blanc, très grand), fermé par le bouton, Échap ou un toucher.
+        document.addEventListener('click', function (event) {
+            const bouton = event.target.closest('[data-qr-agrandir]');
+            if (!bouton) return;
+            event.preventDefault();
+            const fond = document.createElement('div');
+            fond.className = 'qr-plein-ecran';
+            fond.setAttribute('role', 'dialog');
+            fond.setAttribute('aria-modal', 'true');
+            const image = document.createElement('img');
+            image.src = bouton.dataset.qrSrc;
+            image.alt = 'Code QR ' + bouton.dataset.qrLibelle;
+            const texte = document.createElement('div');
+            texte.className = 'qr-plein-ecran-texte';
+            texte.textContent = 'Scannez ce code avec l\'application ' + bouton.dataset.qrLibelle + ' de votre téléphone.';
+            const fermer = document.createElement('button');
+            fermer.type = 'button';
+            fermer.className = 'btn btn-dark px-4';
+            fermer.innerHTML = '<i class="bi bi-x-lg me-1"></i>Fermer';
+            fond.append(image, texte, fermer);
+            const fin = function () { fond.remove(); document.removeEventListener('keydown', echap, true); };
+            const echap = function (e) { if (e.key === 'Escape') { e.stopPropagation(); fin(); } };
+            fond.addEventListener('click', fin);
+            document.addEventListener('keydown', echap, true);
+            document.body.appendChild(fond);
+            fermer.focus();
+        });
+
         document.addEventListener('DOMContentLoaded', function () {
             const carousel = document.getElementById('etapesPaiementCarousel');
             if (!carousel) return;
