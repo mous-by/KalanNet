@@ -36,18 +36,20 @@
         });
     }
 
+    // Le serveur dit si cette session de connexion a déjà reçu l'abonnement (data-deja) : après une déconnexion,
+    // qui retire l'appareil, la nouvelle connexion le renvoie, même dans le même onglet.
+    var dejaEnvoye = meta.dataset.deja === '1';
+
     function confierAuServeur(abonnement, force) {
         var json = abonnement.toJSON();
-        var deja = null;
-        try { deja = sessionStorage.getItem('kalannet_push_envoye'); } catch (e) {}
-        if (!force && deja === json.endpoint) return Promise.resolve();
+        if (!force && dejaEnvoye) return Promise.resolve();
         return fetch(urlAbonner, {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
             body: JSON.stringify({ endpoint: json.endpoint, keys: json.keys })
         }).then(function (r) {
-            if (r.ok) { try { sessionStorage.setItem('kalannet_push_envoye', json.endpoint); } catch (e) {} }
+            if (r.ok) dejaEnvoye = true;
         });
     }
 

@@ -77,6 +77,36 @@ class PushNotificationsTest extends IntegrationTestCase
         $this->assertSame(0, DB::table('push_abonnements')->where('user_id', $admin->idUtilisateur)->where('type', 'web')->count());
     }
 
+    public function test_apres_une_reconnexion_le_navigateur_renvoie_son_abonnement(): void
+    {
+        $admin = $this->compte('Admin');
+        $page = fn (array $session) => $this->actingAs($admin)->withSession(['idEcole' => $admin->idEcole] + $session)->get('/profil');
+
+        // Nouvelle session (après une déconnexion, qui a retiré l'appareil) : le navigateur doit renvoyer l'abonnement.
+        $reponse = $page([]);
+        if ($reponse->status() !== 200) {
+            $this->markTestSkipped('Page du profil indisponible pour ce compte (abonnement de l\'école).');
+        }
+        $reponse->assertSee('data-deja="0"', false);
+        // Déjà envoyé dans cette session : pas de nouvel envoi à chaque page.
+        $page(['push_empreinte' => 'x'])->assertSee('data-deja="1"', false);
+    }
+
+    public function test_l_essai_rend_la_reponse_d_expo_pour_chaque_telephone(): void
+    {
+        $admin = $this->compte('Admin');
+        PushNotifications::abonner((int) $admin->idUtilisateur, 'expo', 'ExponentPushToken[ok' . uniqid() . ']', null, null, 'iPhone de test');
+        Http::fake(['exp.host/*' => Http::response(['data' => [['status' => 'error', 'message' => 'Could not find APNs credentials', 'details' => ['error' => 'InvalidCredentials']]]])]);
+        config(['services.push.actif' => false]);
+        $notification = AppNotification::create(['user_id' => $admin->idUtilisateur, 'type' => 'test', 'title' => 'Essai', 'message' => 'Essai', 'link' => '/dashboard']);
+
+        $resultats = app(PushNotifications::class)->essayer($notification);
+        $iphone = collect($resultats)->firstWhere('appareil', 'iPhone de test');
+        $this->assertFalse($iphone['ok']);
+        $this->assertStringContainsString('InvalidCredentials', $iphone['resultat']);
+        $this->assertStringContainsString('APNs', $iphone['resultat']);
+    }
+
     public function test_telephone_abonne_puis_retire_a_la_deconnexion(): void
     {
         $admin = $this->compte('Admin');

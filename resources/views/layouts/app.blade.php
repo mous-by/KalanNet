@@ -241,7 +241,7 @@
     @auth
         @if(config('services.webpush.public_key'))
             {{-- Notifications sur cet appareil, même KalanNet fermé (site installé ou navigateur). --}}
-            <meta name="kalannet-push" content="{{ config('services.webpush.public_key') }}" data-url="{{ route('push.abonner') }}" data-csrf="{{ csrf_token() }}"
+            <meta name="kalannet-push" content="{{ config('services.webpush.public_key') }}" data-url="{{ route('push.abonner') }}" data-csrf="{{ csrf_token() }}" data-deja="{{ session()->has('push_empreinte') ? 1 : 0 }}"
                 data-question="{{ __('messages.push.question') }}" data-activer="{{ __('messages.push.activer') }}" data-plus-tard="{{ __('messages.push.plus_tard') }}"
                 data-ok="{{ __('messages.push.ok') }}" data-refuse="{{ __('messages.push.refuse') }}">
             <script src="{{ asset('assets/js/notifications-push.js') }}?v={{ filemtime(public_path('assets/js/notifications-push.js')) }}"></script>

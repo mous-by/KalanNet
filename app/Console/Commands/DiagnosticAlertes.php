@@ -9,6 +9,7 @@ use App\Support\SchemaExiste;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 
 /**
  * Pourquoi un SupAdmin n'est pas prévenu d'un paiement à valider ? Montre, pour chaque SupAdmin actif, ses appareils
@@ -51,13 +52,23 @@ class DiagnosticAlertes extends Command
             $this->line(sprintf('  #%d  téléphone(s): %d  navigateur(s): %d  e-mail: %s',
                 $admin->idUtilisateur, $mobile, $web, filter_var($email, FILTER_VALIDATE_EMAIL) ? $this->masquer($email) : 'AUCUNE'));
         }
+        if ($pushActif) {
+            // Tous comptes confondus : montre si les téléphones et navigateurs arrivent à s'enregistrer sur ce serveur.
+            $tous = DB::table('push_abonnements')->selectRaw('type, COUNT(*) n, MAX(vu_le) dernier')->groupBy('type')->get()->keyBy('type');
+            foreach (['expo' => 'Téléphones', 'web' => 'Navigateurs'] as $type => $libelle) {
+                $t = $tous->get($type);
+                $this->line(sprintf('  %s enregistrés (tous comptes) : %d%s', $libelle, $t->n ?? 0, $t && $t->dernier ? ', dernier vu le '.date('d/m/Y H:i', strtotime($t->dernier)) : ''));
+            }
+        }
         if ($appareils->isEmpty()) {
             $this->warn('Aucun appareil abonné : connectez-vous à l\'application mobile, ou activez les notifications du navigateur.');
         }
 
         if ($this->option('essai')) {
+            // Le push de l'essai part ici, appareil par appareil, pour afficher la réponse de chaque service.
+            config(['services.push.actif' => false]);
             foreach ($admins as $admin) {
-                AppNotification::create([
+                $notification = AppNotification::create([
                     'user_id' => $admin->idUtilisateur,
                     'type' => 'abonnement',
                     'title' => 'Test des alertes de paiement',
@@ -65,6 +76,12 @@ class DiagnosticAlertes extends Command
                     'link' => route('abonnements.index', [], false),
                     'data' => ['event' => 'TEST_ALERTE'],
                 ]);
+                if ($pushActif) {
+                    foreach (app(\App\Services\Notifications\PushNotifications::class)->essayer($notification) as $r) {
+                        $texte = sprintf('  #%d %s (%s) : %s', $admin->idUtilisateur, $r['type'] === 'expo' ? 'application' : 'navigateur', Str::limit($r['appareil'], 40), $r['resultat']);
+                        $r['ok'] ? $this->info($texte) : $this->error($texte);
+                    }
+                }
                 $email = trim((string) $admin->email);
                 if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
                     try {
@@ -76,7 +93,7 @@ class DiagnosticAlertes extends Command
                     }
                 }
             }
-            $this->info('Alerte de test créée : le push part à la fin de la commande.');
+            $this->info('Alerte de test créée dans la cloche. « accepté » = parti vers l\'appareil : elle doit s\'afficher dans la minute.');
         }
 
         return self::SUCCESS;

@@ -96,6 +96,48 @@ class PushNotifications
         $this->envoyerExpo($expo);
     }
 
+    /**
+     * Essai (commande kalannet:alertes --essai) : envoie la notification à chaque appareil de son destinataire tout de
+     * suite et rend la réponse du service pour chacun (Expo pour l'application, service du navigateur sinon).
+     *
+     * @return array<int, array{appareil: string, type: string, resultat: string, ok: bool}>
+     */
+    public function essayer(AppNotification $notification): array
+    {
+        $contenu = $this->contenu($notification);
+        $resultats = [];
+        foreach (DB::table('push_abonnements')->where('user_id', $notification->user_id)->get() as $abonnement) {
+            $ligne = ['appareil' => (string) ($abonnement->appareil ?: '—'), 'type' => $abonnement->type, 'resultat' => '', 'ok' => false];
+            try {
+                if ($abonnement->type === 'expo') {
+                    $requete = Http::timeout(15)->acceptJson();
+                    if ($jeton = config('services.push.expo_access_token')) {
+                        $requete = $requete->withToken($jeton);
+                    }
+                    $reponse = $requete->post('https://exp.host/--/api/v2/push/send', [[
+                        'to' => $abonnement->jeton, 'title' => $contenu['titre'], 'body' => $contenu['message'],
+                        'data' => ['lien' => $contenu['lien'], 'id' => $contenu['id']], 'sound' => 'default', 'channelId' => 'default', 'priority' => 'high',
+                    ]]);
+                    $ticket = (array) ($reponse->json('data.0') ?? []);
+                    $ligne['ok'] = ($ticket['status'] ?? '') === 'ok';
+                    $ligne['resultat'] = $ligne['ok']
+                        ? 'accepté par Expo'
+                        : 'refusé par Expo : '.trim(($ticket['details']['error'] ?? '').' '.($ticket['message'] ?? $reponse->json('errors.0.message') ?? ('HTTP '.$reponse->status())));
+                } else {
+                    $webPush = WebPush::depuisConfig();
+                    $code = $webPush ? $webPush->envoyer($abonnement->jeton, (string) $abonnement->cle_p256dh, (string) $abonnement->cle_auth, $contenu) : 0;
+                    $ligne['ok'] = $code >= 200 && $code < 300;
+                    $ligne['resultat'] = $webPush ? ($ligne['ok'] ? 'accepté par le navigateur' : 'refusé (code '.$code.')') : 'clés Web Push manquantes';
+                }
+            } catch (\Throwable $exception) {
+                $ligne['resultat'] = 'erreur : '.Str::limit($exception->getMessage(), 150);
+            }
+            $resultats[] = $ligne;
+        }
+
+        return $resultats;
+    }
+
     /** Titre, texte court et lien d'une notification (rien de plus ne quitte le serveur). */
     private function contenu(AppNotification $notification): array
     {
