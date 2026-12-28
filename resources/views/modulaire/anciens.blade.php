@@ -19,13 +19,16 @@
         <div class="card-body">
             <p class="text-muted small">Diplômés : apprenants qui ont validé tous les modules du référentiel. Depuis une cohorte, le bouton
                 <strong>« Ajouter les diplômés aux anciens »</strong> les inscrit ici. Insertion : <strong>{{ $insertion['embauches'] }}</strong> en emploi sur {{ $insertion['total'] }}.</p>
+            @if(count($anciens) > 5)
+                @include('partials.filtre-liste', ['cible' => '.ligne-ancien', 'placeholder' => 'Filtrer : nom, matricule, employeur…'])
+            @endif
             <div class="table-responsive">
                 <table class="table table-sm align-middle">
                     <thead><tr><th>Apprenant</th><th>Promotion</th><th>Attestation</th><th>Employeur</th><th>Poste</th><th>Embauche</th><th>Téléphone</th>@if($peutModifier)<th></th>@endif</tr></thead>
                     <tbody>
                         @forelse($anciens as $a)
-                            <tr>
-                                <td><div class="fw-semibold">{{ mb_strtoupper($a->nom_eleve) }} {{ $a->prenom_eleve }}</div><div class="small text-muted">{{ $a->matricule }} · {{ $a->nom_classe }}</div></td>
+                            <tr class="ligne-ancien" data-filtre-texte="{{ $a->prenom_eleve }} {{ $a->nom_eleve }} {{ $a->matricule }} {{ $a->nom_classe }} {{ $a->promotion }} {{ $a->employeur ?? '' }} {{ $a->poste ?? '' }}">
+                                <td><div class="fw-semibold">{{ \App\Support\NomEleve::complet($a) }}</div><div class="small text-muted">{{ $a->matricule }} · {{ $a->nom_classe }}</div></td>
                                 <td>{{ $a->promotion }}</td>
                                 @if($peutModifier)
                                     <td colspan="5">

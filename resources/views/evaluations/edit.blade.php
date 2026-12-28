@@ -69,7 +69,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('evaluations.update', $evaluation->id_evaluation) }}">
+    <form method="POST" action="{{ route('evaluations.update', $evaluation->id_evaluation) }}" id="form-notes-evaluation">
         @csrf
         @method('PUT')
 
@@ -120,6 +120,10 @@
                 <h5 class="mb-0 fw-bold">Saisie des notes</h5>
             </div>
             <div class="card-body">
+                <div class="form-check form-switch small mb-2">
+                    <input class="form-check-input" type="checkbox" id="auto-suivant" data-auto-suivant checked>
+                    <label class="form-check-label" for="auto-suivant">Passer seul à l'élève suivant dès que la note est complète ; sinon, appuyez sur Entrée.</label>
+                </div>
                 <div class="table-responsive">
                     <table class="table table-bordered table-striped align-middle">
                         <thead>
@@ -146,9 +150,10 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="d-flex justify-content-between mt-4">
-                    <a href="{{ route('evaluations.index') }}" class="btn btn-light px-4">Retour</a>
-                    <button type="submit" class="btn btn-primary px-4" id="save-notes-button">Enregistrer les notes</button>
+                <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mt-4">
+                    <a href="{{ route('evaluations.index') }}" class="btn btn-light px-4" data-quitter-saisie>Retour</a>
+                    <span class="small text-muted" data-etat-enregistrement aria-live="polite"><i class="bi bi-cloud-check me-1"></i>Enregistrement automatique : chaque note est enregistrée dès que vous passez à la suivante.</span>
+                    <button type="submit" class="btn btn-outline-primary px-4" id="save-notes-button">Enregistrer maintenant</button>
                 </div>
             </div>
         </div>
@@ -157,6 +162,7 @@
 
 @push('scripts')
     @include('evaluations.partials.aide-sur-dix')
+    @include('partials.saisie-suivante')
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const inputs = document.querySelectorAll('.evaluation-note-input');
@@ -181,6 +187,71 @@
 
             inputs.forEach((input) => input.addEventListener('input', validateNotes));
             validateNotes();
+
+            // Entrée : élève suivant ; tout seul dès que la note est complète ; dernière note : bouton d'enregistrement.
+            const form = document.getElementById('form-notes-evaluation');
+            const liste = Array.from(inputs);
+            const suivant = (input) => {
+                const n = liste[liste.indexOf(input) + 1];
+                if (n) { n.focus(); n.select(); n.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+                else { input.blur(); saveButton?.focus(); }
+            };
+            liste.forEach((input) => {
+                input.addEventListener('focus', () => input.select());
+                input.addEventListener('keydown', (e) => {
+                    if (e.key !== 'Enter') return;
+                    e.preventDefault();
+                    if (input.classList.contains('is-invalid')) { input.select(); return; }
+                    suivant(input);
+                });
+            });
+            KalanSaisieSuivante.interrupteur(document.querySelector('[data-auto-suivant]'));
+            KalanSaisieSuivante.surveiller({
+                conteneur: form, selecteur: '.evaluation-note-input',
+                max: (input) => Number(input.dataset.maxNote || input.max || 20),
+                suivant,
+            });
+
+            // Enregistrement automatique : chaque changement part peu après, sans recharger la page.
+            const etat = document.querySelector('[data-etat-enregistrement]');
+            let minuterie = null, enCours = null, aRefaire = false, sale = false;
+            const afficher = (icone, texte, classe = 'text-muted') => {
+                etat.className = 'small ' + classe;
+                etat.innerHTML = `<i class="bi ${icone} me-1"></i>`;
+                etat.appendChild(document.createTextNode(texte));
+            };
+            const envoyer = () => {
+                minuterie = null;
+                if (enCours) { aRefaire = true; return enCours; }
+                validateNotes();
+                const faux = liste.filter((i) => i.classList.contains('is-invalid')).length;
+                if (faux) { afficher('bi-exclamation-triangle-fill', `${faux} note(s) à corriger (en rouge) : rien n'est enregistré tant qu'elles sont fausses.`, 'text-danger fw-semibold'); return Promise.resolve(); }
+                // Case vide : pas d'envoi (une case vidée effacerait la note). Mettre 0 si l'élève a 0.
+                const vides = liste.filter((i) => i.value.trim() === '').length;
+                if (vides) { afficher('bi-info-circle', `${vides} case(s) vide(s) : saisissez une note (0 si besoin) pour que l'enregistrement reprenne.`, 'text-warning fw-semibold'); return Promise.resolve(); }
+                afficher('bi-arrow-repeat', 'Enregistrement…');
+                sale = false;
+                enCours = fetch(form.action, {
+                    method: 'POST', body: new FormData(form), credentials: 'same-origin', keepalive: true,
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                })
+                    .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error((r.status === 419 || r.status === 401 ? 'votre session a expiré : rechargez la page (F5) et reconnectez-vous ; les notes non enregistrées restent à ressaisir.' : null) || (d.message && !d.errors ? d.message : Object.values(d.errors || {})[0]?.[0] || 'Enregistrement impossible.')); return d; })
+                    .then((d) => afficher('bi-cloud-check-fill', `Enregistré à ${d.heure}.` + (d.message.includes('attente') ? ' En attente de validation avant bulletin.' : ''), 'text-success'))
+                    .catch((e) => { sale = true; afficher('bi-exclamation-triangle-fill', `Non enregistré : ${e.message} Réessayez avec « Enregistrer maintenant ».`, 'text-danger fw-semibold'); })
+                    .finally(() => { enCours = null; if (aRefaire) { aRefaire = false; envoyer(); } });
+                return enCours;
+            };
+            const planifier = () => { sale = true; afficher('bi-pencil', 'Modifications en attente…'); clearTimeout(minuterie); minuterie = setTimeout(envoyer, 900); };
+            liste.forEach((input) => input.addEventListener('input', planifier));
+            form.addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(minuterie); envoyer(); });
+            // Quitter la page : ce qui reste part d'abord.
+            document.querySelectorAll('[data-quitter-saisie]').forEach((a) => a.addEventListener('click', (e) => {
+                if (!sale && !minuterie && !enCours) return;
+                e.preventDefault();
+                clearTimeout(minuterie);
+                Promise.resolve(envoyer()).then(() => { if (!sale || confirm('Des notes ne sont pas enregistrées. Quitter quand même ?')) window.location.href = a.href; });
+            }));
+            window.addEventListener('beforeunload', (e) => { if (sale || minuterie) { clearTimeout(minuterie); envoyer(); e.preventDefault(); e.returnValue = ''; } });
 
             // Trimestre de 6e (Fondamental I) : rappel « sur 10 » et coefficient si la note dépasse 10.
             const aideSurDix = @json($aideSurDix ?? null);

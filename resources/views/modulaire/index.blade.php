@@ -57,9 +57,12 @@
             @if($cohortes->isEmpty())
                 <p class="text-muted text-center py-4 mb-0">{{ $masquees > 0 ? 'Aucune classe en formation pour cette année.' : 'Aucune classe modulaire. Créez-la dans Configuration › Formation modulaire.' }}</p>
             @else
+                @if($cohortes->count() > 3)
+                    @include('partials.filtre-liste', ['cible' => '.carte-cohorte', 'placeholder' => 'Filtrer : classe, promotion, filière…'])
+                @endif
                 <div class="row g-3">
                     @foreach($cohortes as $cohorte)
-                        <div class="col-12 col-sm-6 col-xl-4">
+                        <div class="col-12 col-sm-6 col-xl-4 carte-cohorte">
                             <a href="{{ route('modulaire.classe', $cohorte->id_classe) }}" class="card h-100 border shadow-sm text-decoration-none">
                                 <div class="card-body">
                                     <div class="fw-bold fs-5 text-body">{{ $cohorte->nom_classe }}</div>

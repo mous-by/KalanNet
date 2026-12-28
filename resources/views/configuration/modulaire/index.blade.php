@@ -273,6 +273,32 @@
                     @endif
                 </div>
             </div>
+
+            {{-- Signature du Directeur des études sur le résultat de module --}}
+            <div class="card theme-card shadow-sm mt-3">
+                <div class="card-header theme-header">
+                    <h5 class="mb-0 fw-bold"><i class="bi bi-pen me-2"></i>Signature du Directeur des études</h5>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small">Imprimés sous la signature du « Résultat de module ». Laissés vides : seulement « Le Directeur des études », sans nom.</p>
+                    @if($peutParametrer)
+                        <form method="POST" action="{{ route('configuration.modulaire.signataire') }}" class="row g-2 align-items-end">
+                            @csrf @method('PUT')
+                            <div class="col-md-5">
+                                <label class="form-label small mb-1" for="de_titre">Titre</label>
+                                <input type="text" name="de_titre" id="de_titre" class="form-control form-control-sm" maxlength="100" value="{{ old('de_titre', $ecole->modulaire_de_titre) }}" placeholder="Le Directeur des études">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small mb-1" for="de_nom">Prénom et nom</label>
+                                <input type="text" name="de_nom" id="de_nom" class="form-control form-control-sm" maxlength="150" value="{{ old('de_nom', $ecole->modulaire_de_nom) }}" placeholder="Ex. : Moussa Traoré">
+                            </div>
+                            <div class="col-md-3"><button class="btn btn-sm btn-primary w-100">Enregistrer</button></div>
+                        </form>
+                    @else
+                        <p class="mb-0">{{ $ecole->modulaire_de_titre ?: 'Le Directeur des études' }}@if($ecole->modulaire_de_nom) : <b>{{ $ecole->modulaire_de_nom }}</b>@endif</p>
+                    @endif
+                </div>
+            </div>
                 </div>
                 <div class="tab-pane fade {{ $actif('referentiel') ? 'show active' : '' }}" id="referentiel" role="tabpanel">
             {{-- Chargement d'un référentiel de modules --}}

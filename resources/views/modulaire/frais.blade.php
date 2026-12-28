@@ -38,8 +38,11 @@
                 </div>
             @endif
 
+            @if(count($etat['enseignants']) > 3)
+                @include('partials.filtre-liste', ['cible' => '.bloc-frais-enseignant', 'placeholder' => 'Filtrer : enseignant, classe ou module'])
+            @endif
             @forelse($etat['enseignants'] as $e)
-                <div class="border rounded-3 mb-3">
+                <div class="border rounded-3 mb-3 bloc-frais-enseignant">
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 bg-light-subtle">
                         <div class="fw-bold">{{ $e['enseignant']->nom_prenom_enseignant }} <span class="text-muted small fw-normal">{{ $e['enseignant']->type_contrat_enseignant }}</span></div>
                         <div class="d-flex flex-wrap align-items-center gap-3 small">

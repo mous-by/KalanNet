@@ -55,6 +55,9 @@ class DocumentsModulaires
             'promotion' => $this->classe->promotion,
             'groupe' => $this->classe->groupe,
             'date' => now()->format('d/m/Y'),
+            // Signature du Directeur des études (Configuration → Formation modulaire) ; vide = titre par défaut, sans nom.
+            'de_titre' => trim((string) ($this->ecole?->modulaire_de_titre ?? '')) ?: 'Le Directeur des études',
+            'de_nom' => trim((string) ($this->ecole?->modulaire_de_nom ?? '')),
         ];
     }
 

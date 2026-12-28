@@ -177,6 +177,23 @@ class FraisCorrectionController extends Controller
         return back()->with('success', 'Frais de correction réglés. Les sessions déjà arrêtées gardent leur tarif.');
     }
 
+    /** Titre et nom du Directeur des études, imprimés sous sa signature sur le résultat de module ; vides = titre par défaut. */
+    public function signataire(Request $request)
+    {
+        $ecole = $this->autoriser(Acces::peutParametrer());
+        $data = $request->validate([
+            'de_titre' => 'nullable|string|max:100',
+            'de_nom' => 'nullable|string|max:150',
+        ], [], ['de_titre' => 'titre', 'de_nom' => 'nom']);
+
+        Ecole::withoutGlobalScopes()->whereKey($ecole->idEcole)->update([
+            'modulaire_de_titre' => trim((string) ($data['de_titre'] ?? '')) ?: null,
+            'modulaire_de_nom' => trim((string) ($data['de_nom'] ?? '')) ?: null,
+        ]);
+
+        return back()->with('success', 'Signature du Directeur des études enregistrée.');
+    }
+
     /**
      * Règles de calcul de l'école (public ou privé) : note retenue, moyenne, coefficients des catégories.
      * « defaut » remet les règles par défaut.

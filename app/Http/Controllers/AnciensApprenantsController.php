@@ -29,8 +29,8 @@ class AnciensApprenantsController extends Controller
 
         if ($request->query('format') === 'xlsx') {
             return ExcelTableau::telecharger('Anciens apprenants', [$promotion ? 'Promotion '.$promotion : 'Toutes les promotions', 'Édité le '.now()->format('d/m/Y')],
-                ['Nom', 'Prénom', 'Matricule', 'Classe', 'Promotion', 'Attestation', 'Employeur', 'Poste', 'Embauche', 'Téléphone'],
-                $anciens->map(fn ($a) => [$a->nom_eleve, $a->prenom_eleve, $a->matricule, $a->nom_classe, $a->promotion,
+                ['Prénom', 'Nom', 'Matricule', 'Classe', 'Promotion', 'Attestation', 'Employeur', 'Poste', 'Embauche', 'Téléphone'],
+                $anciens->map(fn ($a) => [$a->prenom_eleve, mb_strtoupper($a->nom_eleve), $a->matricule, $a->nom_classe, $a->promotion,
                     $a->date_attestation ? date('d/m/Y', strtotime($a->date_attestation)) : '', $a->employeur, $a->poste,
                     $a->date_embauche ? date('d/m/Y', strtotime($a->date_embauche)) : '', $a->telephone]),
                 'anciens-apprenants.xlsx');

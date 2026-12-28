@@ -538,6 +538,11 @@ class EvaluationController extends Controller
             ? 'Notes enregistrées. Elles sont en attente de validation avant bulletin.'
             : 'Notes enregistrées avec succès.';
 
+        // Enregistrement automatique de la page : réponse courte, sans recharger.
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message, 'heure' => now()->format('H:i')]);
+        }
+
         return redirect()->route('evaluations.edit', $evaluation->id_evaluation)->with('success', $message);
     }
 

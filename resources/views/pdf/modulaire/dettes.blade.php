@@ -8,7 +8,7 @@
     @include('pdf.modulaire._grille_dettes', [
         'numeros' => $d['modules']->pluck('numero')->all(), 'evalues' => $d['evalues'],
         'rangs' => $lignes->values()->map(fn ($l) => [
-            'nom' => mb_strtoupper($l['apprenant']->nom_eleve).' '.$l['apprenant']->prenom_eleve, 'matricule' => $l['apprenant']->matricule,
+            'nom' => \App\Support\NomEleve::complet($l['apprenant']), 'matricule' => $l['apprenant']->matricule,
             'notes' => $d['modules']->mapWithKeys(fn ($m) => [$m->numero => $l['notes'][$m->id_module]['retenue']])->all(),
             'valides' => $l['valides'], 'a_reprendre' => $l['a_reprendre'], 'moyenne' => $l['moyenne_competences'], 'mention' => $l['mention'],
         ])->all(),

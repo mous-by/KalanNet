@@ -31,7 +31,7 @@
             @if(!empty($entete['palier']))<tr><td class="l">Palier</td><td>{{ $entete['palier'] }}</td></tr>@endif
             @isset($releve)
                 <tr><td class="l">Document</td><td>{{ $releve['competences'] ? 'Relevé de compétences' : 'Relevé de notes' }}</td></tr>
-                <tr><td class="l">Apprenant</td><td><strong>{{ mb_strtoupper($releve['apprenant']->nom_eleve) }} {{ $releve['apprenant']->prenom_eleve }}</strong></td></tr>
+                <tr><td class="l">Apprenant</td><td><strong>{{ \App\Support\NomEleve::complet($releve['apprenant']) }}</strong></td></tr>
                 <tr><td class="l">Matricule</td><td>{{ $releve['apprenant']->matricule ?: '—' }}</td></tr>
                 <tr><td class="l">Modules validés</td><td>{{ $releve['valides'] }} / {{ $releve['lignes']->count() }}</td></tr>
                 <tr><td class="l">Moyenne</td><td>{{ $releve['moyenne'] === null ? '—' : $n($releve['moyenne']).' / 100' }}</td></tr>
@@ -56,7 +56,7 @@
             <table style="margin-top:14px">
                 <tr><th>Apprenant</th><th>Matricule</th></tr>
                 @foreach($liste as $l)
-                    <tr><td>{{ mb_strtoupper($l['apprenant']->nom_eleve) }} {{ $l['apprenant']->prenom_eleve }}</td><td>{{ $l['apprenant']->matricule }}</td></tr>
+                    <tr><td>{{ \App\Support\NomEleve::complet($l['apprenant']) }}</td><td>{{ $l['apprenant']->matricule }}</td></tr>
                 @endforeach
             </table>
         @endisset

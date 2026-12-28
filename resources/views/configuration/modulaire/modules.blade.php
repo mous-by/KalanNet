@@ -55,6 +55,9 @@
                     @if($modules->isEmpty())
                         <p class="text-muted text-center py-4 mb-0">Aucun module. Ajoutez-les un par un ou importez le modèle Excel rempli.</p>
                     @else
+                        @if($modules->count() > 5)
+                            @include('partials.filtre-liste', ['cible' => '.ligne-module-config', 'placeholder' => 'Filtrer : n°, intitulé ou rubrique'])
+                        @endif
                         <div class="table-responsive">
                             <table class="table table-bordered table-sm align-middle mb-0">
                                 <thead>
@@ -62,7 +65,7 @@
                                 </thead>
                                 <tbody>
                                     @foreach($modules as $module)
-                                        <tr>
+                                        <tr class="ligne-module-config">
                                             <td class="text-center fw-bold">{{ $module->numero }}</td>
                                             <td>
                                                 {{ $module->intitule }}

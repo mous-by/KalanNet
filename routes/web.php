@@ -221,6 +221,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/modulaire/frais-correction/paiements', 'payer')->name('modulaire.frais.payer');
         Route::put('/configuration/modulaire/frais-correction', 'reglage')->name('configuration.modulaire.frais');
         Route::put('/configuration/modulaire/regles-calcul', 'regles')->name('configuration.modulaire.regles');
+        Route::put('/configuration/modulaire/signataire', 'signataire')->name('configuration.modulaire.signataire');
     });
     Route::prefix('/modulaire/classes/{id}/documents')->whereNumber('id')->name('modulaire.documents.')->controller(DocumentsModulairesController::class)->group(function () {
         Route::get('/liste', 'liste')->name('liste');

@@ -10,12 +10,15 @@
         <form method="POST" action="{{ route('modulaire.formateurs.enregistrer', $classe->id_classe) }}" class="card-body">
             @csrf
             <p class="text-muted small">Le formateur d'un module corrige ses sessions : il est proposé comme correcteur, et seul lui (avec la direction) peut en saisir les notes. Ses copies corrigées comptent dans ses frais de correction.</p>
+            @if($modules->count() > 5)
+                @include('partials.filtre-liste', ['cible' => '.ligne-module-formateur', 'placeholder' => 'Filtrer : n°, module ou formateur'])
+            @endif
             <div class="table-responsive">
                 <table class="table table-bordered table-sm align-middle">
                     <thead class="table-light"><tr><th class="text-center" style="width:4rem">N°</th><th>Module</th><th class="text-center" style="width:6rem">Année</th><th style="width:22rem">Formateur</th></tr></thead>
                     <tbody>
                         @forelse($modules as $m)
-                            <tr>
+                            <tr class="ligne-module-formateur" data-filtre-texte="{{ $m->numero }} {{ $m->intitule }} {{ $enseignants->firstWhere('id_enseignant', $affectations[$m->id_module] ?? 0)?->nom_prenom_enseignant }}">
                                 <td class="text-center fw-bold">{{ $m->numero }}</td>
                                 <td>{{ $m->intitule }}</td>
                                 <td class="text-center">{{ $m->annee_formation ? $m->annee_formation.'e' : '—' }}</td>

@@ -126,9 +126,16 @@ class NotesModulairesController extends Controller
         $peutEcrire = $arretee ? Acces::peutModifierArretees() : Acces::peutSaisirNotes();
         $peutEcrire = $peutEcrire && $this->correcteurAutorise($session, $classe, $module);
 
+        // Modules de la cohorte dans l'ordre de la page de la classe (année, puis numéro) : passer au suivant sans sortir.
+        $modulesCohorte = $resultats->modules->groupBy(fn ($m) => $m->annee_formation ?? 0)->sortKeys()->flatten(1)->values();
+        $rang = $modulesCohorte->search(fn ($m) => (int) $m->id_module === (int) $module->id_module);
+
         return view('modulaire.saisie', [
             'classe' => $classe,
             'module' => $module,
+            'modulesCohorte' => $modulesCohorte,
+            'modulePrecedent' => $rang !== false && $rang > 0 ? $modulesCohorte[$rang - 1] : null,
+            'moduleSuivant' => $rang !== false ? $modulesCohorte->get($rang + 1) : null,
             'resultats' => $resultats,
             'apprenants' => $apprenants,
             'sessions' => $sessions,
@@ -249,8 +256,25 @@ class NotesModulairesController extends Controller
             $session->touch();
         });
 
+        $message = "Notes enregistrées : {$bilan['saisies']} nouvelle(s), {$bilan['modifiees']} modifiée(s).";
+
+        // Enregistrement automatique (page de saisie) : réponse JSON avec les résultats recalculés de chaque apprenant.
+        if ($request->expectsJson()) {
+            $recalcul = new ResultatsCohorte($classe);
+            $lignes = [];
+            foreach ($apprenants as $idEleve) {
+                $r = $recalcul->resultat((int) $idEleve, $module->id_module);
+                $lignes[$idEleve] = [
+                    'session1' => $r['session1'], 'session2' => $r['session2'],
+                    'observation' => $r['observation'], 'libelle' => CalculModulaire::LIBELLES[$r['observation']] ?? $r['observation'],
+                ];
+            }
+
+            return response()->json(['message' => $message, 'bilan' => $bilan, 'resultats' => $lignes, 'heure' => now()->format('H:i')]);
+        }
+
         return redirect()->route('modulaire.saisie', [$classe->id_classe, $module->id_module, 'session' => $numero])
-            ->with('success', "Notes enregistrées : {$bilan['saisies']} nouvelle(s), {$bilan['modifiees']} modifiée(s).");
+            ->with('success', $message);
     }
 
     /** Arrêt de la session : les convoqués sans note sont notés absents (0), puis plus rien ne change sans droit et sans trace. */
@@ -364,7 +388,7 @@ class NotesModulairesController extends Controller
             $a = $presents->get($choisis->first());
 
             return redirect()->route('modulaire.classe', $cible->id_classe)
-                ->with('success', "{$a->nom_eleve} {$a->prenom_eleve} passe dans la cohorte {$cible->nom_classe} ; ses modules validés restent acquis.");
+                ->with('success', \App\Support\NomEleve::complet($a)." passe dans la cohorte {$cible->nom_classe} ; ses modules validés restent acquis.");
         }
 
         // Plusieurs : on reste sur la cohorte de départ pour continuer à répartir les autres.

@@ -13,7 +13,7 @@
             @foreach($lignes as $i => $l)
                 <tr>
                     <td class="c">{{ $i + 1 }}</td>
-                    <td>{{ mb_strtoupper($l['apprenant']->nom_eleve) }} {{ $l['apprenant']->prenom_eleve }}</td>
+                    <td>{{ \App\Support\NomEleve::complet($l['apprenant']) }}</td>
                     <td>{{ $l['apprenant']->matricule }}</td>
                     <td class="c">{{ $n($l['session1']) }}</td>
                     <td class="c">{{ $n($l['session2']) }}</td>
@@ -24,5 +24,5 @@
     </table>
     @php $obs = $lignes->countBy('observation'); @endphp
     <p class="petit">Validé : {{ $obs['valide'] ?? 0 }} · Session : {{ $obs['session'] ?? 0 }} · Effectif : {{ $lignes->count() }} · Édité le {{ $e['date'] }}</p>
-    <table class="signatures"><tr><td style="width:50%">Le formateur</td><td>Le Directeur des études</td></tr></table>
+    <table class="signatures"><tr><td style="width:50%">Le formateur</td><td>{{ $e['de_titre'] }}@if($e['de_nom'] !== '')<br><br><br><b>{{ $e['de_nom'] }}</b>@endif</td></tr></table>
 </body></html>

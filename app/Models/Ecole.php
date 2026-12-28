@@ -38,6 +38,8 @@ class Ecole extends Model
         'adhesion_payee',
         'formation_modulaire',
         'modulaire_frais_mode',
+        'modulaire_de_titre',
+        'modulaire_de_nom',
         'modulaire_frais_montant',
         'modulaire_note_retenue',
         'modulaire_moyenne',

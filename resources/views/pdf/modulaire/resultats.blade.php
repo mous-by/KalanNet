@@ -18,7 +18,7 @@
             @foreach($tableau['lignes']->values() as $i => $l)
                 <tr>
                     <td class="c">{{ $i + 1 }}</td>
-                    <td style="white-space:nowrap">{{ mb_strtoupper($l['apprenant']->nom_eleve) }} {{ $l['apprenant']->prenom_eleve }}</td>
+                    <td style="white-space:nowrap">{{ \App\Support\NomEleve::complet($l['apprenant']) }}</td>
                     <td style="white-space:nowrap">{{ $l['apprenant']->matricule }}</td>
                     @foreach($modules as $m)
                         @php $r = $l['notes'][$m->id_module]; @endphp

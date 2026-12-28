@@ -19,7 +19,9 @@
             @php
                 $doc = fn ($route, $params = []) => route('modulaire.documents.'.$route, [$classe->id_classe, ...$params]);
                 $parametrer = \App\Support\Modulaire\Acces::peutParametrer();
-                $changer = $autresCohortes->isNotEmpty() && $apprenants->isNotEmpty();
+                // Onglet présent dès qu'il y a des apprenants : il explique aussi le transfert, même sans autre cohorte.
+                $changer = $apprenants->isNotEmpty();
+                $autreCohorte = $autresCohortes->isNotEmpty();
                 // Année ouverte d'emblée : celle d'une session en cours, sinon la dernière année évaluée, sinon la première.
                 $anneeOuverte = $lignes->search(fn ($g) => collect($g)->contains(fn ($l) => $l['etat'] === 'en_cours'))
                     ?: ($lignes->filter(fn ($g) => collect($g)->contains(fn ($l) => $l['etat'] !== 'non_commence'))->keys()->last() ?? $lignes->keys()->first());
@@ -35,7 +37,7 @@
                     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#academie" type="button"><i class="bi bi-send me-1"></i>Académie et anciens</button></li>
                 @endif
                 @if($changer)
-                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#changement" type="button"><i class="bi bi-arrow-left-right me-1"></i>Changer de cohorte @if($filiereAPreciser)<span class="badge bg-warning text-dark ms-1">{{ $effectif }}</span>@endif</button></li>
+                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#changement" type="button"><i class="bi bi-arrow-left-right me-1"></i>{{ $autreCohorte ? 'Changer de cohorte' : 'Transfert' }} @if($filiereAPreciser)<span class="badge bg-warning text-dark ms-1">{{ $effectif }}</span>@endif</button></li>
                 @endif
             </ul>
 
@@ -76,6 +78,10 @@
                                 @endforeach
                                 <button type="button" class="btn btn-outline-secondary" data-annee="*">Toutes</button>
                             </div>
+                            <div class="input-group input-group-sm" style="max-width: 300px;">
+                                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                                <input type="search" class="form-control" data-filtre-module autocomplete="off" placeholder="Filtrer : n°, module ou formateur" aria-label="Filtrer les modules">
+                            </div>
                             <select class="form-select form-select-sm w-auto" data-filtre-etat data-sans-recherche aria-label="État des modules">
                                 <option value="">Tous les modules</option>
                                 @foreach(\App\Support\Modulaire\SuiviCohorte::ETATS as $e => [$libelle])
@@ -111,7 +117,7 @@
                                                     <td class="text-center"><a href="{{ route('modulaire.saisie', [$classe->id_classe, $l['module']->id_module]) }}" class="btn btn-sm btn-light"><i class="bi bi-pencil-square text-primary me-1"></i>Notes</a></td>
                                                 </tr>
                                             @endforeach
-                                            <tr class="d-none" data-vide><td colspan="8" class="text-center text-muted small">Aucun module dans cet état.</td></tr>
+                                            <tr class="d-none" data-vide><td colspan="8" class="text-center text-muted small">Aucun module ne correspond.</td></tr>
                                         </tbody>
                                     </table>
                                 </div>
@@ -165,7 +171,7 @@
                                         @foreach($avecDette as $l)
                                             <div class="form-check small">
                                                 <input class="form-check-input" type="checkbox" name="reserve[]" value="{{ $l['apprenant']->id_eleve }}" id="reserve-{{ $l['apprenant']->id_eleve }}">
-                                                <label class="form-check-label" for="reserve-{{ $l['apprenant']->id_eleve }}">{{ mb_strtoupper($l['apprenant']->nom_eleve) }} {{ $l['apprenant']->prenom_eleve }} <span class="text-muted">· module(s) {{ implode(', ', $l['a_reprendre']) }} à valider</span></label>
+                                                <label class="form-check-label" for="reserve-{{ $l['apprenant']->id_eleve }}">{{ \App\Support\NomEleve::complet($l['apprenant']) }} <span class="text-muted">· module(s) {{ implode(', ', $l['a_reprendre']) }} à valider</span></label>
                                             </div>
                                         @endforeach
                                     </details>
@@ -190,7 +196,7 @@
                                                 @foreach($suiviAttestations as $a)
                                                     @php [$libelleEtat, $couleurEtat] = $etatsAttestation[$a->etat]; @endphp
                                                     <tr>
-                                                        <td>{{ mb_strtoupper($a->apprenant->nom_eleve) }} {{ $a->apprenant->prenom_eleve }}</td>
+                                                        <td>{{ \App\Support\NomEleve::complet($a->apprenant) }}</td>
                                                         <td>{{ \Illuminate\Support\Carbon::parse($a->envoye_le)->format('d/m/Y') }}</td>
                                                         <td><span class="badge bg-{{ $couleurEtat }}-subtle text-{{ $couleurEtat }}">{{ $libelleEtat }}</span>
                                                             @if($a->etat === 'gardee')<span class="text-muted">· module(s) {{ implode(', ', $a->a_valider) }} à valider</span>@endif
@@ -218,7 +224,7 @@
                                     <select name="eleve" class="form-select form-select-sm" required>
                                         <option value="">Choisir un apprenant</option>
                                         @foreach($apprenants as $a)
-                                            <option value="{{ $a->id_eleve }}">{{ mb_strtoupper($a->nom_eleve) }} {{ $a->prenom_eleve }}</option>
+                                            <option value="{{ $a->id_eleve }}">{{ \App\Support\NomEleve::complet($a) }}</option>
                                         @endforeach
                                     </select>
                                     <select name="type" class="form-select form-select-sm" data-sans-recherche>
@@ -306,6 +312,12 @@
                                 Cochez ceux d'une même filière et envoyez-les dans leur vraie cohorte ; leurs inscriptions des années passées suivent.
                             </div>
                         @endif
+                        <div class="alert alert-light border small py-2 mb-3">
+                            <i class="bi bi-box-arrow-right me-1"></i><b>Un apprenant a quitté l'établissement (transfert) ?</b>
+                            Dans <a href="{{ route('eleves.index', ['id_classe' => $classe->id_classe]) }}">la liste des élèves</a> de cette cohorte, menu <b>⋯</b> de sa ligne, <b>Transférer</b> :
+                            la fiche de transfert est éditée, il sort des notes, des résultats et des rapports, et ses notes restent gardées. S'il revient : Dossiers des élèves, statut <b>Transférés</b>, bouton <b>Réintégrer</b>.
+                        </div>
+                        @if($autreCohorte)
                         <h6 class="fw-bold mb-1">Changer des apprenants de cohorte</h6>
                         <p class="small text-muted mb-3">Cochez un ou plusieurs apprenants, choisissez la cohorte, validez. Les modules déjà validés restent acquis ; les autres notes sont reprises dans la nouvelle cohorte.</p>
                         <form method="POST" action="{{ route('modulaire.changer-cohorte', $classe->id_classe) }}" data-changement-groupe
@@ -339,7 +351,7 @@
                                         @foreach($apprenants as $a)
                                             <tr data-apprenant="{{ mb_strtolower($a->nom_eleve.' '.$a->prenom_eleve.' '.$a->matricule) }}">
                                                 <td><input type="checkbox" class="form-check-input" name="id_eleves[]" value="{{ $a->id_eleve }}" id="chg{{ $a->id_eleve }}"></td>
-                                                <td><label for="chg{{ $a->id_eleve }}" class="mb-0">{{ mb_strtoupper($a->nom_eleve) }} {{ $a->prenom_eleve }}</label></td>
+                                                <td><label for="chg{{ $a->id_eleve }}" class="mb-0">{{ \App\Support\NomEleve::complet($a) }}</label></td>
                                                 <td class="small text-muted">{{ $a->matricule }}</td>
                                                 <td class="small text-muted">{{ $a->genre_eleve }}</td>
                                             </tr>
@@ -348,6 +360,7 @@
                                 </table>
                             </div>
                         </form>
+                        @endif
                     </div>
                 @endif
             </div>
@@ -381,19 +394,25 @@
                 const volet = document.getElementById('modules');
                 if (!volet) return;
                 const filtre = volet.querySelector('[data-filtre-etat]');
+                const recherche = volet.querySelector('[data-filtre-module]');
+                const normaliser = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
                 let annee = (volet.querySelector('[data-annee].active') || {}).dataset?.annee ?? '*';
                 const afficher = function () {
+                    // Recherche tapée : elle porte sur toutes les années.
+                    const mots = normaliser(recherche?.value).split(/\s+/).filter(Boolean);
+                    const toutes = annee === '*' || mots.length > 0;
                     volet.querySelectorAll('[data-bloc-annee]').forEach(function (bloc) {
-                        const visible = annee === '*' || bloc.dataset.blocAnnee === annee;
+                        const visible = toutes || bloc.dataset.blocAnnee === annee;
                         let lignes = 0;
                         bloc.querySelectorAll('tr[data-etat]').forEach(function (tr) {
-                            const ok = !filtre.value || tr.dataset.etat === filtre.value;
+                            const texte = normaliser(tr.textContent);
+                            const ok = (!filtre.value || tr.dataset.etat === filtre.value) && mots.every((m) => texte.includes(m));
                             tr.style.display = ok ? '' : 'none';
                             lignes += ok ? 1 : 0;
                         });
                         bloc.querySelector('[data-vide]').classList.toggle('d-none', lignes > 0);
-                        bloc.querySelector('[data-titre-annee]').classList.toggle('d-none', annee !== '*');
-                        bloc.style.display = visible && (lignes > 0 || annee !== '*') ? '' : 'none';
+                        bloc.querySelector('[data-titre-annee]').classList.toggle('d-none', !toutes);
+                        bloc.style.display = visible && (lignes > 0 || !toutes) ? '' : 'none';
                     });
                 };
                 volet.querySelectorAll('[data-annee]').forEach(function (b) {
@@ -404,6 +423,11 @@
                     });
                 });
                 filtre?.addEventListener('change', afficher);
+                recherche?.addEventListener('input', afficher);
+                recherche?.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape' && recherche.value) { e.preventDefault(); recherche.value = ''; afficher(); }
+                    if (e.key === 'Enter') e.preventDefault();
+                });
                 volet.querySelectorAll('[data-suivi-filtre]').forEach(function (b) {
                     b.addEventListener('click', function () {
                         const meme = filtre.value === b.dataset.suiviFiltre;

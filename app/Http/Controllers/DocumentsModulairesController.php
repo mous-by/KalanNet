@@ -25,8 +25,8 @@ class DocumentsModulairesController extends Controller
     {
         $doc = $this->documents($id);
         if ($request->query('format') === 'xlsx') {
-            return ExcelTableau::telecharger('Liste de la classe '.$doc->classe->nom_classe, $this->contexte($doc), ['N°', 'Nom', 'Prénom', 'Matricule', 'Sexe'],
-                $doc->apprenants->values()->map(fn ($a, $i) => [$i + 1, $a->nom_eleve, $a->prenom_eleve, $a->matricule, $a->genre_eleve]),
+            return ExcelTableau::telecharger('Liste de la classe '.$doc->classe->nom_classe, $this->contexte($doc), ['N°', 'Prénom', 'Nom', 'Matricule', 'Sexe'],
+                $doc->apprenants->values()->map(fn ($a, $i) => [$i + 1, $a->prenom_eleve, mb_strtoupper($a->nom_eleve), $a->matricule, $a->genre_eleve]),
                 $this->fichier($doc, 'liste', 'xlsx'));
         }
 
@@ -42,8 +42,8 @@ class DocumentsModulairesController extends Controller
 
         if ($request->query('format') === 'xlsx') {
             return ExcelTableau::telecharger($titre, [...$this->contexte($doc), $module->intitule, 'Seuil de validation : '.DocumentsModulaires::note($module->seuil).'/100'],
-                ['N°', 'Nom', 'Prénom', 'Matricule', 'Session 1', 'Session 2', 'Observation'],
-                $lignes->map(fn ($l, $i) => [$i + 1, $l['apprenant']->nom_eleve, $l['apprenant']->prenom_eleve, $l['apprenant']->matricule,
+                ['N°', 'Prénom', 'Nom', 'Matricule', 'Session 1', 'Session 2', 'Observation'],
+                $lignes->map(fn ($l, $i) => [$i + 1, $l['apprenant']->prenom_eleve, mb_strtoupper($l['apprenant']->nom_eleve), $l['apprenant']->matricule,
                     $l['session1'], $l['session2'], CalculModulaire::LIBELLES[$l['observation']]]),
                 $this->fichier($doc, 'module-'.$module->numero, 'xlsx'));
         }
@@ -59,7 +59,7 @@ class DocumentsModulairesController extends Controller
         $competences = $type === 'competences';
 
         return $this->pdf('releves', $doc, ['releves' => [$doc->releve($apprenant, $competences)], 'competences' => $competences],
-            $this->fichier($doc, ($competences ? 'releve-competences-' : 'releve-notes-').Str::slug($apprenant->nom_eleve.' '.$apprenant->prenom_eleve)));
+            $this->fichier($doc, ($competences ? 'releve-competences-' : 'releve-notes-').Str::slug($apprenant->prenom_eleve.' '.$apprenant->nom_eleve)));
     }
 
     /**
@@ -113,10 +113,10 @@ class DocumentsModulairesController extends Controller
         $t = $doc->tableau();
 
         if ($request->query('format') === 'xlsx') {
-            $entetes = ['N°', 'Nom', 'Prénom', 'Matricule', ...$t['modules']->map(fn ($m) => 'M'.$m->numero)->all(), 'Validés', 'Moy. générale', 'Moy. compétences', 'Mention'];
+            $entetes = ['N°', 'Prénom', 'Nom', 'Matricule', ...$t['modules']->map(fn ($m) => 'M'.$m->numero)->all(), 'Validés', 'Moy. générale', 'Moy. compétences', 'Mention'];
 
             return ExcelTableau::telecharger('Résultats des modules'.$this->suffixe($doc), $this->contexte($doc), $entetes,
-                $t['lignes']->values()->map(fn ($l, $i) => [$i + 1, $l['apprenant']->nom_eleve, $l['apprenant']->prenom_eleve, $l['apprenant']->matricule,
+                $t['lignes']->values()->map(fn ($l, $i) => [$i + 1, $l['apprenant']->prenom_eleve, mb_strtoupper($l['apprenant']->nom_eleve), $l['apprenant']->matricule,
                     ...$t['modules']->map(fn ($m) => $l['notes'][$m->id_module]['retenue'])->all(),
                     $l['valides'].'/'.$t['modules']->count(), $l['moyenne'], $l['moyenne_competences'], $l['mention']]),
                 $this->fichier($doc, 'resultats', 'xlsx'));
@@ -141,10 +141,10 @@ class DocumentsModulairesController extends Controller
 
         if ($request->query('format') === 'xlsx') {
             $colonnes = $d['modules']->map(fn ($m) => 'M'.$m->numero)->all();
-            $entetes = $avec ? ['N°', 'Nom', 'Prénom', 'Matricule', ...$colonnes, 'Modules validés', 'Modules à reprendre'] : ['N°', 'Nom', 'Prénom', 'Matricule', ...$colonnes, 'Moyenne', 'Mention'];
+            $entetes = $avec ? ['N°', 'Prénom', 'Nom', 'Matricule', ...$colonnes, 'Modules validés', 'Modules à reprendre'] : ['N°', 'Prénom', 'Nom', 'Matricule', ...$colonnes, 'Moyenne', 'Mention'];
 
             return ExcelTableau::telecharger($titre, [...$this->contexte($doc), "{$d['evalues']} module(s) évalué(s) sur {$d['referentiel']}"], $entetes,
-                $lignes->values()->map(fn ($l, $i) => [$i + 1, $l['apprenant']->nom_eleve, $l['apprenant']->prenom_eleve, $l['apprenant']->matricule,
+                $lignes->values()->map(fn ($l, $i) => [$i + 1, $l['apprenant']->prenom_eleve, mb_strtoupper($l['apprenant']->nom_eleve), $l['apprenant']->matricule,
                     ...$d['modules']->map(fn ($m) => $l['notes'][$m->id_module]['retenue'])->all(),
                     ...($avec ? [$l['valides'].'/'.$d['evalues'], implode(', ', $l['a_reprendre'])] : [$l['moyenne_competences'], $l['mention']])]),
                 $this->fichier($doc, $avec ? 'avec-dette' : 'sans-dette', 'xlsx'));

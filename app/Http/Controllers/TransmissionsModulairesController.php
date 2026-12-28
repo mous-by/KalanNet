@@ -37,7 +37,7 @@ class TransmissionsModulairesController extends Controller
         $d = $doc->dettes();
         $avec = $data['sorte'] === 'avec';
         $lignes = ($avec ? $d['avec'] : $d['sans'])->values()->map(fn ($l) => [
-            'nom' => mb_strtoupper($l['apprenant']->nom_eleve).' '.$l['apprenant']->prenom_eleve,
+            'nom' => \App\Support\NomEleve::complet($l['apprenant']),
             'matricule' => $l['apprenant']->matricule,
             'valides' => $l['valides'],
             'a_reprendre' => $l['a_reprendre'],

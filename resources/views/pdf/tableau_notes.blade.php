@@ -103,7 +103,7 @@
                 @php $notes = collect($r['matieres'])->keyBy('id_matiere'); @endphp
                 <tr>
                     <td class="mat">{{ $r['apercu']->matricule }}</td>
-                    <td class="nom">{{ \App\Support\ArabePdf::texte(trim($r['apercu']->nom_eleve.' '.$r['apercu']->prenom_eleve)) }}</td>
+                    <td class="nom">{{ \App\Support\ArabePdf::texte(trim($r['apercu']->prenom_eleve.' '.$r['apercu']->nom_eleve)) }}</td>
                     @foreach($matieres as $m)
                         @php $n = $notes->get($m->id_matiere); @endphp
                         @if($n && ($n->a_des_notes ?? true))

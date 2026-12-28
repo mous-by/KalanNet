@@ -51,7 +51,14 @@
                     <span class="small text-muted d-none" data-sr-filtre-resultat></span>
                 </div>
                 <div class="d-flex flex-wrap gap-1" data-sr-sommaire></div>
-                <div class="small text-muted mt-2"><i class="bi bi-keyboard me-1"></i>Entrée ou ↓ : élève suivant · ↑ : précédent · virgule ou point acceptés</div>
+                <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
+                    <span class="small text-muted"><i class="bi bi-keyboard me-1"></i>Entrée ou ↓ : élève suivant · ↑ : précédent · virgule ou point acceptés</span>
+                    <div class="form-check form-switch small mb-0">
+                        <input class="form-check-input" type="checkbox" id="sr_auto_suivant" data-auto-suivant checked>
+                        <label class="form-check-label" for="sr_auto_suivant">Passer seul à l'élève suivant dès que la note est complète</label>
+                    </div>
+                    <span class="small text-muted ms-auto" data-sr-auto aria-live="polite"><i class="bi bi-cloud-check me-1"></i>Enregistrement automatique des notes</span>
+                </div>
             </div>
             <div class="modal-body">
                 {{-- Étape 1 : classe --}}
@@ -187,6 +194,7 @@
 
 @push('scripts')
 @include('evaluations.partials.aide-sur-dix')
+@include('partials.saisie-suivante')
 <script>
 (function () {
     const modal = document.getElementById('saisieRapideModal');
@@ -508,7 +516,62 @@
     });
     $('[data-sr-grille]').addEventListener('input', (e) => {
         if (!e.target.classList.contains('saisie-rapide-note')) return;
-        modifie = true; valider(e.target); compter();
+        modifie = true; valider(e.target); compter(); planifierAuto();
+    });
+
+    // Enregistrement automatique : peu après chaque note, les notes justes partent (les fausses attendent d'être corrigées).
+    let minAuto = null, autoEnCours = null, autoRefaire = false, sauveAuto = false;
+    function etatAuto(icone, texte, classe = 'text-muted') {
+        const el = $('[data-sr-auto]');
+        el.className = 'small ms-auto ' + classe;
+        el.innerHTML = `<i class="bi ${icone} me-1"></i>`;
+        el.appendChild(document.createTextNode(texte));
+    }
+    function planifierAuto() {
+        if (!chargee) return;
+        etatAuto('bi-pencil', 'Modifications en attente…');
+        clearTimeout(minAuto);
+        minAuto = setTimeout(envoyerAuto, 1200);
+    }
+    function envoyerAuto() {
+        minAuto = null;
+        if (!chargee) return Promise.resolve();
+        if (autoEnCours) { autoRefaire = true; return autoEnCours; }
+        const cle = chargee;
+        const champs = [...modal.querySelectorAll('.saisie-rapide-note')];
+        const notes = {};
+        let n = 0;
+        champs.forEach((c) => { if (c.value.trim() !== '' && valider(c)) { (notes[c.dataset.matiere] ??= {})[c.dataset.eleve] = c.value.trim(); n++; } });
+        const faux = champs.filter((c) => c.classList.contains('is-invalid')).length;
+        compter();
+        if (!n) { etatAuto('bi-info-circle', faux ? `${faux} note(s) à corriger (en rouge) avant l'enregistrement.` : 'Aucune note à enregistrer.', faux ? 'text-danger fw-semibold' : 'text-muted'); return Promise.resolve(); }
+        etatAuto('bi-arrow-repeat', 'Enregistrement…');
+        // Le choix envoyé est celui de la grille affichée, même si l'étape 3 a été modifiée entre-temps.
+        autoEnCours = fetch(urlEnregistrer, {
+            method: 'POST', credentials: 'same-origin', keepalive: true,
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': @json(csrf_token()) },
+            body: JSON.stringify({ ...JSON.parse(cle), date_evaluation: $('#sr_date').value, notes }),
+        })
+            .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error((r.status === 419 || r.status === 401 ? 'votre session a expiré : rechargez la page (F5) et reconnectez-vous ; « Fermer et garder ma saisie » garde vos notes sur cet ordinateur.' : null) || (d.message && !d.errors ? d.message : Object.values(d.errors || {})[0]?.[0] || 'Enregistrement impossible.')); return d; })
+            .then(() => {
+                sauveAuto = true;
+                if (chargee === cle && !minAuto && !autoRefaire && !faux) { modifie = false; oublierBrouillon(cle); }
+                etatAuto('bi-cloud-check-fill', `Enregistré à ${KalanSaisieSuivante.heure()}` + (faux ? ` · ${faux} note(s) en rouge pas encore enregistrée(s).` : '.'), faux ? 'text-warning fw-semibold' : 'text-success');
+            })
+            .catch((e) => etatAuto('bi-exclamation-triangle-fill', `Non enregistré : ${e.message}`, 'text-danger fw-semibold'))
+            .finally(() => { autoEnCours = null; if (autoRefaire) { autoRefaire = false; envoyerAuto(); } });
+        return autoEnCours;
+    }
+    // Descente automatique : même ordre que la touche Entrée.
+    KalanSaisieSuivante.interrupteur($('[data-auto-suivant]'));
+    KalanSaisieSuivante.surveiller({
+        conteneur: $('[data-sr-grille]'), selecteur: '.saisie-rapide-note',
+        max: () => sur,
+        suivant: (champ) => {
+            const champs = [...modal.querySelectorAll('.saisie-rapide-note')].filter((c) => !c.closest('.sr-cache'));
+            const n = champs[champs.indexOf(champ) + 1];
+            if (n) { n.focus(); n.select(); n.scrollIntoView({ block: 'center', behavior: 'smooth' }); } else { $('[data-sr-enregistrer]').focus(); }
+        },
     });
     // Trimestre de 6e (Fondamental I) : rappel « sur 10 » et coefficient de la matière si la note dépasse 10.
     $('[data-sr-grille]').addEventListener('change', (e) => {
@@ -517,7 +580,7 @@
         const valeur = Number(champ.value.trim().replace(',', '.'));
         if (champ.value.trim() === '' || Number.isNaN(valeur) || valeur <= 10) return;
         window.KalanAideSurDix({ valeur, matiere: champ.dataset.nomMatiere, coef: champ.dataset.coef, cible: modal, convertir: (note) => {
-            if (note !== null) champ.value = String(note).replace('.', ',');
+            if (note !== null) { champ.value = String(note).replace('.', ','); modifie = true; planifierAuto(); }
             valider(champ); compter();
             champ.focus(); champ.select();
         } });
@@ -545,6 +608,8 @@
     $('[data-sr-grille]').addEventListener('focusin', (e) => { if (e.target.classList.contains('saisie-rapide-note')) e.target.select(); });
 
     $('[data-sr-enregistrer]').addEventListener('click', () => {
+        if (autoEnCours) { autoEnCours.then(() => $('[data-sr-enregistrer]').click()); return; }
+        clearTimeout(minAuto); minAuto = null;
         const champs = [...modal.querySelectorAll('.saisie-rapide-note')];
         const faux = champs.filter((c) => !valider(c));
         if (faux.length) {
@@ -565,7 +630,7 @@
             .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.message && !d.errors ? d.message : Object.values(d.errors || {})[0]?.[0] || 'Enregistrement impossible.'); return d; })
             .then((d) => {
                 oublierBrouillon();
-                modifie = false; chargee = '';
+                modifie = false; chargee = ''; sauveAuto = false; // le message ci-dessous recharge la page lui-même
                 fenetre.hide();
                 if (typeof Swal !== 'undefined') Swal.fire({ icon: 'success', title: 'Notes enregistrées', text: d.message, confirmButtonText: 'OK' }).then(() => location.reload());
                 else { alert(d.message); location.reload(); }
@@ -576,6 +641,13 @@
 
     // Fermer avec des notes non enregistrées : trois choix. La croix ou Échap de la question = revenir à la saisie.
     function demanderFermeture() {
+        // Un enregistrement automatique attend ou part : on le laisse finir avant de décider.
+        if (minAuto || autoEnCours) {
+            clearTimeout(minAuto);
+            Promise.resolve(minAuto !== null ? envoyerAuto() : autoEnCours).then(() => { minAuto = null; demanderFermeture(); });
+            minAuto = null;
+            return;
+        }
         if (!modifie || !chargee) { fenetre.hide(); return; }
         if (typeof Swal === 'undefined') {
             if (confirm('Les notes saisies ne sont pas enregistrées. Fermer quand même ?')) { modifie = false; fenetre.hide(); }
@@ -585,7 +657,7 @@
             target: modal,
             icon: 'question',
             title: 'Notes non enregistrées',
-            text: 'Que voulez-vous faire des notes que vous venez de saisir ?',
+            text: sauveAuto ? 'Les notes justes sont déjà enregistrées. Que faire de celles qui ne le sont pas encore ?' : 'Que voulez-vous faire des notes que vous venez de saisir ?',
             showDenyButton: true, showCancelButton: true, showCloseButton: true,
             confirmButtonText: '<i class="bi bi-check2-circle me-1"></i>Enregistrer et fermer',
             denyButtonText: '<i class="bi bi-bookmark-check me-1"></i>Fermer et garder ma saisie',
@@ -604,6 +676,8 @@
         if (e.key === 'Escape' && !document.querySelector('.swal2-container')) { e.preventDefault(); demanderFermeture(); }
     });
     // Saisie gardée en mémoire dans la page (fermée sans enregistrer ni effacer) : on la rouvre directement sur les notes.
+    // Des notes sont parties automatiquement : la liste des évaluations est rafraîchie à la fermeture.
+    modal.addEventListener('hidden.bs.modal', () => { if (sauveAuto) { sauveAuto = false; location.reload(); } });
     modal.addEventListener('show.bs.modal', () => { periodes(); rang(); afficher(modifie && chargee ? 4 : 1); });
 })();
 </script>

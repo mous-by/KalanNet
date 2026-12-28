@@ -30,6 +30,6 @@ class ParentModulaireController extends Controller
         return Pdf::loadView('pdf.modulaire.releves', [
             'releves' => [$doc->releve($apprenant, $competences)], 'competences' => $competences,
             'e' => $doc->entete(), 'doc' => $doc, 'libelles' => CalculModulaire::LIBELLES, 'rubriques' => Rubriques::LIBELLES,
-        ])->setPaper('a4')->stream(($competences ? 'releve-competences-' : 'releve-notes-').Str::slug($enfant->nom_eleve.' '.$enfant->prenom_eleve).'.pdf');
+        ])->setPaper('a4')->stream(($competences ? 'releve-competences-' : 'releve-notes-').Str::slug($enfant->prenom_eleve.' '.$enfant->nom_eleve).'.pdf');
     }
 }

@@ -9,7 +9,7 @@
         @include('pdf.modulaire._contexte')
         <table class="contexte">
             <tr>
-                <td><b>Apprenant :</b> {{ mb_strtoupper($r['apprenant']->nom_eleve) }} {{ $r['apprenant']->prenom_eleve }}</td>
+                <td><b>Apprenant :</b> {{ \App\Support\NomEleve::complet($r['apprenant']) }}</td>
                 <td class="r"><b>Matricule :</b> {{ $r['apprenant']->matricule ?: '—' }}</td>
             </tr>
         </table>
