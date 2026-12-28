@@ -61,6 +61,25 @@
                 @endif
             </form>
 
+            {{-- Filtre immédiat ; pour les cohortes modulaires, choix du cycle, de la filière et de la promotion. --}}
+            @php
+                $cohortes = $classes->filter(fn ($c) => $c->estModulaire());
+                $cyclesCohortes = \App\Models\CycleFormation::withoutGlobalScopes()->whereIn('id_cycle', $cohortes->pluck('id_cycle')->filter()->unique())->pluck('code', 'id_cycle');
+                $filtresCohortes = $cohortes->isEmpty() ? [] : [
+                    ['cle' => 'cycle', 'tous' => 'Tous les cycles', 'options' => $cyclesCohortes->sort()->all()],
+                    ['cle' => 'filiere', 'tous' => 'Toutes les filières', 'options' => $cohortes->filter(fn ($c) => $c->id_filiere)->mapWithKeys(fn ($c) => [$c->id_filiere => $c->filiere->nom_filiere ?? __('classes.filiere_supprimee')])->sort()->all()],
+                    ['cle' => 'promotion', 'tous' => 'Toutes les promotions', 'options' => $cohortes->pluck('promotion')->filter()->unique()->sortDesc()->mapWithKeys(fn ($p) => [$p => 'Promotion '.$p])->all()],
+                ];
+            @endphp
+            @if($classes->count() > 1)
+                @include('partials.filtre-liste', [
+                    'cible' => '.ligne-classe',
+                    'placeholder' => $cohortes->isEmpty() ? 'Filtrer : nom de la classe ou ordre' : 'Filtrer : nom, filière, cycle ou promotion',
+                    'classe' => 'mt-3',
+                    'selects' => $filtresCohortes,
+                ])
+            @endif
+
             <div class="table-responsive mt-3">
                 <table class="table table-actions-fixes table-striped table-bordered align-middle" style="width:100%">
                     <thead class="bg-light">
@@ -77,7 +96,9 @@
                     </thead>
                     <tbody>
                         @forelse($classes as $classe)
-                            <tr>
+                            <tr class="ligne-classe"
+                                data-filtre-texte="{{ $classe->nom_classe }} {{ $classe->id_filiere ? ($classe->filiere->nom_filiere ?? '') : $classe->ordreEnseignement }} {{ $classe->estModulaire() ? ($cyclesCohortes[$classe->id_cycle] ?? '').' '.$classe->promotion.' '.$classe->groupe : '' }}"
+                                @if($classe->estModulaire()) data-filtre-cycle="{{ $classe->id_cycle }}" data-filtre-filiere="{{ $classe->id_filiere }}" data-filtre-promotion="{{ $classe->promotion }}" @endif>
                                 <td class="fw-bold">{{ $classe->nom_classe }}</td>
                                 @if(Auth::user()->droit === 'SupAdmin')
                                     <td>{{ $classe->classeOfficielle->nom_classe_officielle ?? __('classes.non_associee') }}</td>

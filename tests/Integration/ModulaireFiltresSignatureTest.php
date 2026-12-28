@@ -34,6 +34,21 @@ class ModulaireFiltresSignatureTest extends IntegrationTestCase
         $this->get('/modulaire/classes')->assertOk();
     }
 
+    public function test_la_liste_des_classes_filtre_les_cohortes(): void
+    {
+        $c = $this->classe->fresh();
+        // Une 2e promotion de la même filière : la liste des promotions a un choix à faire.
+        \App\Models\Classe::withoutGlobalScopes()->create([
+            'nom_classe' => 'TBT TST 2024', 'idEcole' => $this->ecole, 'ordreEnseignement' => $c->ordreEnseignement,
+            'mode_evaluation' => 'modulaire', 'id_cycle' => $c->id_cycle, 'id_filiere' => $c->id_filiere, 'promotion' => 2024,
+        ]);
+        $this->get('/classes?annee='.\App\Support\ClassesAnnee::TOUTES)->assertOk()
+            ->assertSee('data-filtre-liste=".ligne-classe"', false)
+            ->assertSee('data-filtre-cle="promotion"', false)
+            ->assertSee('<option value="2024">Promotion 2024</option>', false)
+            ->assertSee('data-filtre-cycle="'.$c->id_cycle.'" data-filtre-filiere="'.$c->id_filiere.'" data-filtre-promotion="'.$c->promotion.'"', false);
+    }
+
     public function test_titre_et_nom_du_directeur_des_etudes_reglables(): void
     {
         $doc = fn () => (new DocumentsModulaires($this->classe->fresh()))->entete();
