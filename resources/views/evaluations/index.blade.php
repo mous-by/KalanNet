@@ -13,6 +13,8 @@
         </div>
     </div>
 
+    @include('partials.guide-vocal', ['guide' => 'notes'])
+
     @if($compositionsEnDouble->isNotEmpty())
         <div class="alert alert-warning border-0 border-start border-warning border-4">
             <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle me-1"></i>Plusieurs compositions dans un même trimestre : le bulletin n'en retient qu'une.</div>

@@ -14,6 +14,8 @@
         </div>
     </div>
 
+    @include('partials.guide-vocal', ['guide' => Auth::user()->droit === 'enseignant' ? 'emargement_enseignant' : 'emargement_pour_enseignant'])
+
     @if(session('success'))
         <div class="alert alert-success border-0 shadow-sm">{{ session('success') }}</div>
     @endif

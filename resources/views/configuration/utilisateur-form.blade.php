@@ -22,6 +22,10 @@
         </div>
     </div>
 
+    @unless($isEdit)
+        @include('partials.guide-vocal', ['variantes' => ['1' => 'compte_administrateur', '0' => 'compte_enseignant', '2' => 'compte_parent'], 'selon' => '.user-type-radio', 'defaut' => 'compte_administrateur'])
+    @endunless
+
     @include('configuration.partials.flash')
 
     <div class="row g-4">

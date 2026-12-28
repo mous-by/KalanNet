@@ -82,6 +82,7 @@
             @include('configuration._menu')
         </div>
         <div class="col-12 col-lg-9">
+            @include('partials.guide-vocal', ['guide' => 'comptes'])
             <div class="card theme-card shadow-sm">
                 <div class="card-header theme-header d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <h5 class="mb-0 fw-bold"><i class="bx bx-group me-2"></i>{{ __('configuration.ut_liste_title') }}

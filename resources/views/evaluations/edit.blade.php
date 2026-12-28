@@ -22,6 +22,8 @@
         </div>
     </div>
 
+    @include('partials.guide-vocal', ['guide' => 'notes_saisie'])
+
     @if($errors->any())
         <div class="alert alert-danger border-0 border-start border-danger border-4">{{ $errors->first() }}</div>
     @endif

@@ -27,6 +27,20 @@
                     <li data-sr-pastille="4"><span>4</span>Notes</li>
                 </ol>
             </div>
+            {{-- Étape 4 : bandeau d'avancement, hors de la zone qui défile pour rester toujours visible. --}}
+            <div class="saisie-rapide-barre px-3 pt-2 d-none" data-sr-bandeau>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <span class="sr-pastille" data-sr-compteur>0 note</span>
+                    <span class="sr-legende sr-etat-complete"><i class="bi bi-check-circle-fill"></i><b data-sr-nb="complete">0</b> complète(s)</span>
+                    <span class="sr-legende sr-etat-encours"><i class="bi bi-hourglass-split"></i><b data-sr-nb="encours">0</b> en cours</span>
+                    <span class="sr-legende sr-etat-vide"><i class="bi bi-circle"></i><b data-sr-nb="vide">0</b> à saisir</span>
+                    <span class="sr-legende sr-etat-erreur d-none" data-sr-nb-erreurs-bloc><i class="bi bi-exclamation-triangle-fill"></i><b data-sr-nb="erreurs">0</b> à corriger</span>
+                    <button type="button" class="btn btn-sm btn-primary ms-auto" data-sr-suite><i class="bi bi-skip-forward-fill me-1"></i>Matière suivante à saisir</button>
+                </div>
+                <div class="sr-progression sr-progression-generale mb-2" role="progressbar" aria-label="Notes saisies" aria-valuemin="0" aria-valuemax="100" data-sr-generale-aria><div data-sr-generale></div></div>
+                <div class="d-flex flex-wrap gap-1" data-sr-sommaire></div>
+                <div class="small text-muted mt-2"><i class="bi bi-keyboard me-1"></i>Entrée ou ↓ : élève suivant · ↑ : précédent · virgule ou point acceptés</div>
+            </div>
             <div class="modal-body">
                 {{-- Étape 1 : classe --}}
                 <div data-sr-etape="1">
@@ -94,17 +108,6 @@
 
                 {{-- Étape 4 : notes de toutes les matières, à la suite --}}
                 <div data-sr-etape="4" class="d-none">
-                    <div class="saisie-rapide-barre mb-3">
-                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                            <span class="sr-pastille" data-sr-compteur>0 note</span>
-                            <span class="sr-legende sr-etat-complete"><i class="bi bi-check-circle-fill"></i><b data-sr-nb="complete">0</b> complète(s)</span>
-                            <span class="sr-legende sr-etat-encours"><i class="bi bi-hourglass-split"></i><b data-sr-nb="encours">0</b> en cours</span>
-                            <span class="sr-legende sr-etat-vide"><i class="bi bi-circle"></i><b data-sr-nb="vide">0</b> à saisir</span>
-                            <button type="button" class="btn btn-sm btn-primary ms-auto" data-sr-suite><i class="bi bi-skip-forward-fill me-1"></i>Matière suivante à saisir</button>
-                        </div>
-                        <div class="d-flex flex-wrap gap-1" data-sr-sommaire></div>
-                        <div class="small text-muted mt-2"><i class="bi bi-keyboard me-1"></i>Entrée ou ↓ : élève suivant · ↑ : précédent · virgule ou point acceptés</div>
-                    </div>
                     <div data-sr-grille></div>
                 </div>
             </div>
@@ -158,7 +161,13 @@
     #saisieRapideModal .saisie-rapide-note.is-invalid, #saisieRapideModal .saisie-rapide-note.is-invalid:focus { background: #fee2e2 !important; border: 2px solid #dc2626 !important; color: #b91c1c !important; }
     .saisie-rapide-note:focus { box-shadow: 0 0 0 .2rem rgba(37, 99, 235, .25); }
     tr:has(.saisie-rapide-note:focus) { background: rgba(37, 99, 235, .06); }
-    .saisie-rapide-barre { position: sticky; top: -16px; z-index: 2; background: var(--bg-card, #fff); padding: 8px 0; }
+    .saisie-rapide-barre { background: var(--bg-card, #fff); border-bottom: 1px solid var(--border-color, #e5e7eb); padding-bottom: 8px; }
+    .sr-progression-generale { height: 8px; border-radius: 999px; overflow: hidden; }
+    .sr-progression-generale > div { background: #16a34a; }
+    .sr-legende.sr-etat-erreur { color: #b91c1c; }
+    .sr-legende.sr-etat-erreur i { color: #dc2626; }
+    .sr-aide-note { display: block; margin-top: 3px; font-size: .78rem; font-weight: 600; color: #b91c1c; line-height: 1.25; text-align: start; }
+    .sr-aide-note button { font-size: .78rem; padding: 0 6px; }
 </style>
 
 @push('scripts')
@@ -206,6 +215,7 @@
         $('[data-sr-precedent]').classList.toggle('invisible', n === 1);
         $('[data-sr-suivant]').classList.toggle('d-none', n === 4);
         $('[data-sr-enregistrer]').classList.toggle('d-none', n !== 4);
+        $('[data-sr-bandeau]').classList.toggle('d-none', n !== 4);
         const premier = modal.querySelector(`[data-sr-etape="${n}"] select, [data-sr-etape="${n}"] .saisie-rapide-note`);
         setTimeout(() => premier?.focus(), 150);
     }
@@ -220,6 +230,12 @@
         const remplis = champs.filter((c) => c.value.trim() !== '').length;
         $('[data-sr-compteur]').textContent = `${remplis} / ${champs.length} note(s) saisie(s)`;
         $('[data-sr-compteur]').className = 'sr-pastille ' + (remplis === 0 ? '' : remplis === champs.length ? 'ok' : 'partiel');
+        const pourcent = champs.length ? Math.round(100 * remplis / champs.length) : 0;
+        $('[data-sr-generale]').style.width = pourcent + '%';
+        $('[data-sr-generale-aria]').setAttribute('aria-valuenow', pourcent);
+        const erreurs = champs.filter((c) => c.classList.contains('is-invalid')).length;
+        $('[data-sr-nb="erreurs"]').textContent = erreurs;
+        $('[data-sr-nb-erreurs-bloc]').classList.toggle('d-none', erreurs === 0);
         const nb = { complete: 0, encours: 0, vide: 0 };
         const icones = { complete: 'bi-check-circle-fill', encours: 'bi-hourglass-split', vide: 'bi-circle' };
         const libelles = { complete: 'Complète', encours: 'En cours', vide: 'À saisir' };
@@ -246,12 +262,55 @@
         if (suite) suite.disabled = nb.encours + nb.vide === 0;
     }
 
+    const nombre = (n) => String(n).replace('.', ',');
+
+    // Ce qui ne va pas dans la note tapée, et ce qu'il faut taper : affiché tout de suite sous la case.
+    // Renvoie null si la note est bonne (ou vide), sinon { texte, proposition } (proposition = note probable).
+    function probleme(brut) {
+        const v = brut.trim().replace(/,/g, '.');
+        if (v === '') return null;
+        if (/^\d{1,3}(\.\d{1,2})?$/.test(v)) {
+            const n = Number(v);
+            if (n <= sur) return null;
+            // 125 au lieu de 12,5, ou 155 au lieu de 15,5 : virgule oubliée.
+            const sansVirgule = /^\d{3}$/.test(v) && n / 10 <= sur ? n / 10 : null;
+            return {
+                texte: `Trop grand : ${nombre(n)} dépasse ${nombre(sur)}. Tapez une note de 0 à ${nombre(sur)}.`,
+                proposition: sansVirgule,
+            };
+        }
+        if (/^-/.test(v)) return { texte: `Pas de note négative : tapez une note de 0 à ${nombre(sur)}.` };
+        if (/^\d+\.\d{3,}$/.test(v)) return { texte: 'Deux chiffres au plus après la virgule, par exemple 12,25.' };
+        if ((v.match(/\./g) || []).length > 1) return { texte: 'Une seule virgule, par exemple 12,5.' };
+        return { texte: `Seulement des chiffres, par exemple 12 ou 12,5 (de 0 à ${nombre(sur)}).` };
+    }
+
     function valider(champ) {
-        const v = champ.value.trim().replace(',', '.');
-        const ok = v === '' || (/^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= sur);
-        champ.classList.toggle('is-invalid', !ok);
-        champ.title = ok ? '' : `Note invalide : un nombre de 0 à ${sur}`;
-        return ok;
+        const p = probleme(champ.value);
+        champ.classList.toggle('is-invalid', !!p);
+        champ.title = p ? p.texte : '';
+        let aide = champ.parentElement.querySelector('.sr-aide-note');
+        if (!p) { aide?.remove(); return true; }
+        if (!aide) {
+            aide = document.createElement('span');
+            aide.className = 'sr-aide-note';
+            aide.setAttribute('role', 'alert');
+            champ.after(aide);
+        }
+        aide.textContent = p.texte;
+        if (p.proposition !== null && p.proposition !== undefined) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn btn-sm btn-outline-danger ms-1';
+            b.textContent = `Vouliez-vous ${nombre(p.proposition)} ?`;
+            b.addEventListener('click', () => {
+                champ.value = nombre(p.proposition);
+                modifie = true; valider(champ); compter();
+                champ.focus(); champ.select();
+            });
+            aide.append(' ', b);
+        }
+        return false;
     }
 
     function texte(t) { const s = document.createElement('span'); s.textContent = t ?? ''; return s.innerHTML; }
@@ -320,7 +379,12 @@
         if (!e.target.classList.contains('saisie-rapide-note')) return;
         const champs = [...modal.querySelectorAll('.saisie-rapide-note')];
         const i = champs.indexOf(e.target);
-        if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); valider(e.target); (champs[i + 1] || $('[data-sr-enregistrer]')).focus(); champs[i + 1]?.select(); }
+        if (e.key === 'Enter' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            // Note fausse : on reste sur la case, l'explication est dessous (corriger tout de suite, pas à l'enregistrement).
+            if (!valider(e.target)) { compter(); e.target.select(); return; }
+            (champs[i + 1] || $('[data-sr-enregistrer]')).focus(); champs[i + 1]?.select();
+        }
         if (e.key === 'ArrowUp') { e.preventDefault(); champs[i - 1]?.focus(); champs[i - 1]?.select(); }
     });
     $('[data-sr-grille]').addEventListener('input', (e) => {
@@ -364,7 +428,12 @@
     $('[data-sr-enregistrer]').addEventListener('click', () => {
         const champs = [...modal.querySelectorAll('.saisie-rapide-note')];
         const faux = champs.filter((c) => !valider(c));
-        if (faux.length) { faux[0].focus(); return erreur(`${faux.length} note(s) invalide(s), en rouge : un nombre de 0 à ${sur}.`); }
+        if (faux.length) {
+            compter();
+            faux[0].scrollIntoView({ block: 'center' });
+            faux[0].focus();
+            return erreur(`${faux.length} note(s) à corriger, en rouge. L'explication est sous chaque case : une note de 0 à ${nombre(sur)}.`);
+        }
         const notes = {};
         champs.forEach((c) => { (notes[c.dataset.matiere] ??= {})[c.dataset.eleve] = c.value.trim(); });
         const bouton = $('[data-sr-enregistrer]');

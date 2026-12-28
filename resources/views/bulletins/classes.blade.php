@@ -16,6 +16,8 @@
         </div>
     </div>
 
+    @include('partials.guide-vocal', ['guide' => 'bulletins'])
+
     <div class="card theme-card shadow-sm">
         <div class="card-header theme-header d-flex align-items-center justify-content-between flex-wrap gap-2">
             <div>

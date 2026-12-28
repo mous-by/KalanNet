@@ -17,6 +17,8 @@
         </div>
     </div>
 
+    @include('partials.guide-vocal', ['guide' => 'bulletins'])
+
     @if(session('error'))
         <div class="alert alert-danger border-0 border-start border-danger border-4">{{ session('error') }}</div>
     @endif
