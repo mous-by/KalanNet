@@ -9,7 +9,7 @@
     $typesNote = $notes->unique(fn ($n) => strtolower((string) $n->typeNote))
         ->sortBy(fn ($n) => [array_search(strtolower((string) $n->typeNote), ['devoir', 'composition'], true) === false ? 9 : array_search(strtolower((string) $n->typeNote), ['devoir', 'composition'], true), (string) $n->typeNote])->values();
 @endphp
-<div class="modal fade" id="saisieRapideModal" tabindex="-1" aria-labelledby="saisieRapideTitre" aria-hidden="true" data-bs-backdrop="static">
+<div class="modal fade" id="saisieRapideModal" tabindex="-1" aria-labelledby="saisieRapideTitre" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down">
         <div class="modal-content border-0 saisie-rapide">
             <div class="modal-header saisie-rapide-entete">
@@ -38,6 +38,18 @@
                     <button type="button" class="btn btn-sm btn-primary ms-auto" data-sr-suite><i class="bi bi-skip-forward-fill me-1"></i>Matière suivante à saisir</button>
                 </div>
                 <div class="sr-progression sr-progression-generale mb-2" role="progressbar" aria-label="Notes saisies" aria-valuemin="0" aria-valuemax="100" data-sr-generale-aria><div data-sr-generale></div></div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <div class="input-group input-group-sm sr-filtre">
+                        <span class="input-group-text"><i class="bi bi-search"></i></span>
+                        <input type="search" class="form-control" data-sr-filtre placeholder="Filtrer : matière, élève ou enseignant" aria-label="Filtrer les matières et les élèves" autocomplete="off">
+                    </div>
+                    <select class="form-select form-select-sm sr-filtre-etat" data-sr-filtre-etat aria-label="Afficher">
+                        <option value="">Toutes les matières</option>
+                        <option value="a-faire">À saisir ou en cours</option>
+                        <option value="erreurs">Avec des notes à corriger</option>
+                    </select>
+                    <span class="small text-muted d-none" data-sr-filtre-resultat></span>
+                </div>
                 <div class="d-flex flex-wrap gap-1" data-sr-sommaire></div>
                 <div class="small text-muted mt-2"><i class="bi bi-keyboard me-1"></i>Entrée ou ↓ : élève suivant · ↑ : précédent · virgule ou point acceptés</div>
             </div>
@@ -166,6 +178,9 @@
     .sr-progression-generale > div { background: #16a34a; }
     .sr-legende.sr-etat-erreur { color: #b91c1c; }
     .sr-legende.sr-etat-erreur i { color: #dc2626; }
+    .sr-filtre { max-width: 320px; }
+    .sr-filtre-etat { max-width: 230px; }
+    .sr-cache { display: none !important; }
     .sr-aide-note { display: block; margin-top: 3px; font-size: .78rem; font-weight: 600; color: #b91c1c; line-height: 1.25; text-align: start; }
     .sr-aide-note button { font-size: .78rem; padding: 0 6px; }
 </style>
@@ -181,6 +196,54 @@
     const urlCharger = @json(route('evaluations.saisie-rapide.charger'));
     const urlEnregistrer = @json(route('evaluations.saisie-rapide.enregistrer'));
     let etape = 1, sur = 20, modifie = false, chargee = '';
+
+    // Saisie gardée sur cet ordinateur (« Fermer et garder ma saisie ») : par compte, par classe, devoir et période,
+    // reprise à la réouverture même après un rechargement de la page, effacée à l'enregistrement. 14 jours au plus.
+    const CLE_BROUILLONS = 'kalannet_saisie_rapide_' + @json((int) auth()->id());
+    const DUREE_BROUILLON = 14 * 24 * 3600 * 1000;
+    function brouillons() {
+        try {
+            const tous = JSON.parse(localStorage.getItem(CLE_BROUILLONS) || '{}');
+            Object.keys(tous).forEach((k) => { if (!tous[k]?.date || Date.now() - tous[k].date > DUREE_BROUILLON) delete tous[k]; });
+            return tous;
+        } catch { return {}; }
+    }
+    function ecrireBrouillons(tous) {
+        try {
+            if (Object.keys(tous).length) localStorage.setItem(CLE_BROUILLONS, JSON.stringify(tous));
+            else localStorage.removeItem(CLE_BROUILLONS);
+        } catch { /* stockage plein ou interdit : la saisie reste seulement dans la page */ }
+    }
+    function garderBrouillon() {
+        if (!chargee) return;
+        const valeurs = {};
+        modal.querySelectorAll('.saisie-rapide-note').forEach((c) => { if (c.value.trim() !== '') (valeurs[c.dataset.matiere] ??= {})[c.dataset.eleve] = c.value.trim(); });
+        const tous = brouillons();
+        tous[chargee] = { date: Date.now(), valeurs };
+        ecrireBrouillons(tous);
+    }
+    function oublierBrouillon(cle) {
+        const tous = brouillons();
+        delete tous[cle || chargee];
+        ecrireBrouillons(tous);
+    }
+    // Remet dans la grille les notes gardées : elles remplacent celles du serveur, comme avant la fermeture.
+    function reprendreBrouillon(cle) {
+        const b = brouillons()[cle];
+        if (!b) return;
+        let n = 0;
+        modal.querySelectorAll('.saisie-rapide-note').forEach((c) => {
+            const v = b.valeurs?.[c.dataset.matiere]?.[c.dataset.eleve];
+            if (v !== undefined && v !== c.value) { c.value = v; n++; }
+        });
+        if (!n) return;
+        modifie = true;
+        const quand = new Date(b.date).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+        const bandeau = document.createElement('div');
+        bandeau.className = 'alert alert-info d-flex flex-wrap align-items-center gap-2 small';
+        bandeau.innerHTML = `<i class="bi bi-clock-history"></i><span>Saisie reprise : ${n} note(s) gardée(s) le ${quand}, pas encore enregistrée(s).</span>`;
+        $('[data-sr-grille]').prepend(bandeau);
+    }
 
     const typeChoisi = () => modal.querySelector('input[name="sr_type"]:checked');
     const choix = () => ({
@@ -218,6 +281,16 @@
         $('[data-sr-bandeau]').classList.toggle('d-none', n !== 4);
         const premier = modal.querySelector(`[data-sr-etape="${n}"] select, [data-sr-etape="${n}"] .saisie-rapide-note`);
         setTimeout(() => premier?.focus(), 150);
+    }
+
+    // Question oui / non en SweetAlert (repli sur confirm si SweetAlert n'est pas chargé).
+    function confirmer(titre, texte, oui) {
+        if (typeof Swal === 'undefined') return Promise.resolve(confirm(titre + '\n' + texte));
+        return Swal.fire({
+            target: modal, // dans la fenêtre de saisie : le clavier y reste utilisable
+            icon: 'warning', title: titre, text: texte, showCancelButton: true, reverseButtons: true, focusCancel: true,
+            confirmButtonText: oui, cancelButtonText: 'Continuer la saisie', confirmButtonColor: '#dc2626',
+        }).then((r) => r.isConfirmed);
     }
 
     function erreur(texte) {
@@ -260,6 +333,7 @@
         Object.entries(nb).forEach(([k, v]) => { const el = modal.querySelector(`[data-sr-nb="${k}"]`); if (el) el.textContent = v; });
         const suite = $('[data-sr-suite]');
         if (suite) suite.disabled = nb.encours + nb.vide === 0;
+        if ($('[data-sr-filtre-etat]').value) filtrer();
     }
 
     const nombre = (n) => String(n).replace('.', ',');
@@ -283,6 +357,38 @@
         if (/^\d+\.\d{3,}$/.test(v)) return { texte: 'Deux chiffres au plus après la virgule, par exemple 12,25.' };
         if ((v.match(/\./g) || []).length > 1) return { texte: 'Une seule virgule, par exemple 12,5.' };
         return { texte: `Seulement des chiffres, par exemple 12 ou 12,5 (de 0 à ${nombre(sur)}).` };
+    }
+
+    const sansAccent = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+    // Filtre immédiat : à chaque lettre tapée, on ne garde que les matières (ou les élèves) qui correspondent.
+    function filtrer() {
+        const q = sansAccent($('[data-sr-filtre]').value.trim());
+        const etatVoulu = $('[data-sr-filtre-etat]').value;
+        let matieres = 0, eleves = 0;
+        modal.querySelectorAll('[data-sr-matiere]').forEach((bloc) => {
+            const entete = sansAccent(bloc.querySelector('header').textContent);
+            const lignes = [...bloc.querySelectorAll('tbody tr')];
+            const parEntete = !q || entete.includes(q);
+            let visibles = 0;
+            lignes.forEach((tr) => {
+                const ok = parEntete || sansAccent(tr.cells[1]?.textContent).includes(q);
+                tr.classList.toggle('sr-cache', !ok);
+                if (ok) visibles++;
+            });
+            const etat = bloc.dataset.srEtat;
+            const okEtat = !etatVoulu
+                || (etatVoulu === 'a-faire' && etat !== 'complete')
+                || (etatVoulu === 'erreurs' && bloc.querySelector('.saisie-rapide-note.is-invalid'));
+            const montre = visibles > 0 && okEtat;
+            bloc.classList.toggle('sr-cache', !montre);
+            modal.querySelector(`[data-sr-lien="${bloc.dataset.srMatiere}"]`)?.classList.toggle('sr-cache', !montre);
+            if (montre) { matieres++; eleves += visibles; }
+        });
+        const resultat = $('[data-sr-filtre-resultat]');
+        const actif = q || etatVoulu;
+        resultat.classList.toggle('d-none', !actif);
+        resultat.textContent = matieres ? `${matieres} matière(s), ${eleves} ligne(s)` : 'Aucun résultat';
     }
 
     function valider(champ) {
@@ -330,7 +436,7 @@
             <section class="saisie-rapide-matiere" id="sr_m_${m.id_matiere}" data-sr-matiere="${m.id_matiere}">
                 <header>
                     <strong class="fs-6">${texte(m.nom)}</strong>
-                    ${m.enseignant ? `<span class="small text-muted"><i class="bi bi-person me-1"></i>${texte(m.enseignant)}</span>` : ''}
+                    ${m.enseignant ? `<span class="small text-muted" title="Enseignant attribué à cette matière dans la classe"><i class="bi bi-person-video3 me-1"></i>Enseignant : ${texte(m.enseignant)}</span>` : ''}
                     ${m.id_evaluation ? '<span class="sr-pastille info"><i class="bi bi-pencil"></i>Évaluation existante : à compléter ou corriger</span>' : '<span class="sr-pastille"><i class="bi bi-plus"></i>Nouvelle évaluation</span>'}
                     <span class="ms-auto" data-sr-avancement></span>
                 </header>
@@ -344,6 +450,7 @@
                 </table>
             </section>`).join('');
         compter();
+        filtrer();
     }
 
     function charger() {
@@ -354,7 +461,7 @@
         afficher(4);
         fetch(urlCharger + '?' + new URLSearchParams(c), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
             .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.message || Object.values(d.errors || {})[0]?.[0] || 'Chargement impossible.'); return d; })
-            .then((d) => { chargee = cle; modifie = false; grille(d); setTimeout(() => modal.querySelector('.saisie-rapide-note')?.focus(), 100); })
+            .then((d) => { chargee = cle; modifie = false; grille(d); reprendreBrouillon(cle); modal.querySelectorAll('.saisie-rapide-note').forEach(valider); compter(); filtrer(); setTimeout(() => modal.querySelector('.saisie-rapide-note')?.focus(), 100); })
             .catch((e) => { afficher(3); erreur(e.message); });
     }
 
@@ -364,10 +471,22 @@
         if (etape === 3) {
             if (!typeChoisi()) return erreur('Choisissez devoir ou composition.');
             if (!$('#sr_periode').value) return erreur('Choisissez la période.');
-            if (modifie && chargee !== JSON.stringify(choix()) && !confirm('Les notes saisies et non enregistrées seront perdues. Continuer ?')) return;
+            if (modifie && chargee !== JSON.stringify(choix())) {
+                return confirmer('Notes non enregistrées', 'Les notes saisies et non enregistrées seront perdues si vous changez de classe, de devoir ou de période.', 'Oui, changer')
+                    .then((ok) => { if (ok) charger(); });
+            }
             return charger();
         }
         afficher(etape + 1);
+    });
+    $('[data-sr-filtre]').addEventListener('input', filtrer);
+    $('[data-sr-filtre-etat]').addEventListener('change', filtrer);
+    $('[data-sr-filtre]').addEventListener('keydown', (e) => {
+        // Entrée dans le filtre : aller à la première case visible.
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const champ = [...modal.querySelectorAll('.saisie-rapide-note')].find((c) => !c.closest('.sr-cache'));
+        champ?.scrollIntoView({ block: 'center' }); champ?.focus(); champ?.select();
     });
     $('[data-sr-precedent]').addEventListener('click', () => afficher(Math.max(1, etape - 1)));
     $('#sr_classe').addEventListener('change', periodes);
@@ -377,7 +496,7 @@
     // Saisie au clavier : Entrée ou flèche bas = élève suivant (puis matière suivante), flèche haut = précédent.
     $('[data-sr-grille]').addEventListener('keydown', (e) => {
         if (!e.target.classList.contains('saisie-rapide-note')) return;
-        const champs = [...modal.querySelectorAll('.saisie-rapide-note')];
+        const champs = [...modal.querySelectorAll('.saisie-rapide-note')].filter((c) => !c.closest('.sr-cache'));
         const i = champs.indexOf(e.target);
         if (e.key === 'Enter' || e.key === 'ArrowDown') {
             e.preventDefault();
@@ -445,6 +564,7 @@
         })
             .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.message && !d.errors ? d.message : Object.values(d.errors || {})[0]?.[0] || 'Enregistrement impossible.'); return d; })
             .then((d) => {
+                oublierBrouillon();
                 modifie = false; chargee = '';
                 fenetre.hide();
                 if (typeof Swal !== 'undefined') Swal.fire({ icon: 'success', title: 'Notes enregistrées', text: d.message, confirmButtonText: 'OK' }).then(() => location.reload());
@@ -454,11 +574,37 @@
             .finally(() => { bouton.disabled = false; });
     });
 
-    modal.querySelectorAll('[data-sr-fermer]').forEach((b) => b.addEventListener('click', () => {
-        if (modifie && !confirm('Les notes saisies ne sont pas enregistrées. Fermer quand même ?')) return;
-        fenetre.hide();
-    }));
-    modal.addEventListener('show.bs.modal', () => { periodes(); rang(); afficher(1); });
+    // Fermer avec des notes non enregistrées : trois choix. La croix ou Échap de la question = revenir à la saisie.
+    function demanderFermeture() {
+        if (!modifie || !chargee) { fenetre.hide(); return; }
+        if (typeof Swal === 'undefined') {
+            if (confirm('Les notes saisies ne sont pas enregistrées. Fermer quand même ?')) { modifie = false; fenetre.hide(); }
+            return;
+        }
+        Swal.fire({
+            target: modal,
+            icon: 'question',
+            title: 'Notes non enregistrées',
+            text: 'Que voulez-vous faire des notes que vous venez de saisir ?',
+            showDenyButton: true, showCancelButton: true, showCloseButton: true,
+            confirmButtonText: '<i class="bi bi-check2-circle me-1"></i>Enregistrer et fermer',
+            denyButtonText: '<i class="bi bi-bookmark-check me-1"></i>Fermer et garder ma saisie',
+            cancelButtonText: '<i class="bi bi-trash me-1"></i>Fermer sans enregistrer',
+            confirmButtonColor: '#16a34a', denyButtonColor: '#2563eb', cancelButtonColor: '#dc2626',
+            footer: '<span class="small">« Garder ma saisie » : les notes restent sur cet ordinateur et reviennent quand vous rouvrez la même classe, le même devoir et la même période.</span>',
+        }).then((r) => {
+            if (r.isConfirmed) { $('[data-sr-enregistrer]').click(); return; }
+            if (r.isDenied) { garderBrouillon(); fenetre.hide(); return; }
+            if (r.dismiss === Swal.DismissReason.cancel) { oublierBrouillon(); modifie = false; chargee = ''; fenetre.hide(); }
+            // croix, Échap ou clic à côté : on reste dans la saisie
+        });
+    }
+    modal.querySelectorAll('[data-sr-fermer]').forEach((b) => b.addEventListener('click', demanderFermeture));
+    modal.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !document.querySelector('.swal2-container')) { e.preventDefault(); demanderFermeture(); }
+    });
+    // Saisie gardée en mémoire dans la page (fermée sans enregistrer ni effacer) : on la rouvre directement sur les notes.
+    modal.addEventListener('show.bs.modal', () => { periodes(); rang(); afficher(modifie && chargee ? 4 : 1); });
 })();
 </script>
 @endpush
