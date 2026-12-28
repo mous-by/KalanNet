@@ -95,6 +95,7 @@ class FraisCorrection
     /**
      * État d'un mois : sessions arrêtées dont la date (date de la session, sinon date d'arrêt) tombe dans le mois,
      * groupées par correcteur, avec ce qui a déjà été payé.
+     * Historique repris sans date de session : ni rattachable à un mois, ni payable (aucun tarif figé) ; il est laissé de côté.
      *
      * @return array{enseignants: Collection, sans_correcteur: Collection, total: int, paye: int}
      */
@@ -104,6 +105,7 @@ class FraisCorrection
         $fin = date('Y-m-t', strtotime($debut));
         $sessions = SessionModule::withoutGlobalScopes()->where('id_ecole', $idEcole)->whereNotNull('arretee_le')
             ->whereRaw('COALESCE(date_session, DATE(arretee_le)) BETWEEN ? AND ?', [$debut, $fin])
+            ->where(fn ($q) => $q->whereNotNull('date_session')->orWhereNotNull('mode_correction'))
             ->when($idEnseignant, fn ($q) => $q->where('id_enseignant', $idEnseignant))
             ->orderBy('id_enseignant')->orderBy('id_classe')->orderBy('id_module')->orderBy('numero')
             ->get();
@@ -140,7 +142,8 @@ class FraisCorrection
 
         return [
             'enseignants' => $parEnseignant,
-            'sans_correcteur' => $sessions->whereNull('id_enseignant')->map($ligne)->values(),
+            // Seules les sessions arrêtées dans KalanNet (tarif figé) donnent des frais : c'est pour elles qu'un correcteur manque.
+            'sans_correcteur' => $sessions->whereNull('id_enseignant')->whereNotNull('mode_correction')->map($ligne)->values(),
             'total' => (int) $parEnseignant->sum('du'),
             'paye' => (int) $parEnseignant->sum('paye'),
         ];

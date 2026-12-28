@@ -176,4 +176,27 @@ class FraisCorrectionTest extends IntegrationTestCase
         $this->actingAs($this->permettre($this->enseignant, []));
         $this->get('/modulaire/frais-correction')->assertForbidden();
     }
+
+    public function test_sans_correcteur_ignore_l_historique_repris_sans_date(): void
+    {
+        [$annee, $mois] = [(int) now()->year, (int) now()->month];
+        // Session arrêtée dans KalanNet, sans correcteur : signalée, avec un lien vers sa saisie.
+        DB::table('ecole')->where('idEcole', $this->ecole)->update(['modulaire_frais_mode' => FraisCorrection::COPIE, 'modulaire_frais_montant' => 500]);
+        $this->saisir($this->m1, 1, ['Awa' => 70])->assertRedirect();
+        SessionModule::withoutGlobalScopes()->where('id_classe', $this->classe->id_classe)->update(['id_enseignant' => null]);
+        $this->post($this->url($this->m1, 'arreter'))->assertRedirect();
+        $this->sessionDuModule()->update(['id_enseignant' => null]);
+
+        // Historique repris : arrêté le jour de la reprise, sans date de session, sans correcteur ni tarif figé.
+        $reprise = SessionModule::withoutGlobalScopes()->create([
+            'id_ecole' => $this->ecole, 'id_classe' => $this->classe->id_classe, 'id_module' => $this->m2->id_module, 'numero' => 1,
+        ]);
+        $reprise->forceFill(['arretee_le' => now(), 'date_session' => null, 'id_enseignant' => null])->save();
+
+        $etat = FraisCorrection::etat($this->ecole, $annee, $mois);
+        $this->assertSame([$this->m1->id_module], $etat['sans_correcteur']->map(fn ($l) => $l['module']->id_module)->all());
+        $this->get("/modulaire/frais-correction?annee={$annee}&mois={$mois}")->assertOk()
+            ->assertSee('1 session(s) arrêtée(s) ce mois-ci sans correcteur', false)
+            ->assertSee(route('modulaire.saisie', [$this->classe->id_classe, $this->m1->id_module, 'session' => 1]), false);
+    }
 }

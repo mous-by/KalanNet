@@ -31,10 +31,24 @@
             </p>
 
             @if($etat['sans_correcteur']->isNotEmpty())
+                @php $sansCorrecteur = $etat['sans_correcteur']->groupBy('classe'); @endphp
                 <div class="alert alert-warning py-2 small">
-                    <i class="bi bi-exclamation-triangle me-1"></i>{{ $etat['sans_correcteur']->count() }} session(s) arrêtée(s) ce mois-ci sans correcteur :
-                    @foreach($etat['sans_correcteur'] as $l){{ $l['classe'] }} module {{ $l['module']?->numero }} (session {{ $l['session']->numero }})@if(!$loop->last), @endif @endforeach.
-                    Indiquez le correcteur dans la saisie des notes.
+                    <div><i class="bi bi-exclamation-triangle me-1"></i><b>{{ $etat['sans_correcteur']->count() }} session(s) arrêtée(s) ce mois-ci sans correcteur</b> : leurs frais ne vont à personne.
+                        Cliquez sur un module pour ouvrir sa saisie et choisir le <b>Correcteur</b> (il est enregistré tout seul).</div>
+                    <details class="mt-1" @if($etat['sans_correcteur']->count() <= 8) open @endif>
+                        <summary class="fw-semibold">Voir les sessions ({{ $sansCorrecteur->count() }} cohorte(s))</summary>
+                        <ul class="mb-0 mt-1 ps-3">
+                            @foreach($sansCorrecteur as $nomClasse => $liste)
+                                <li><b>{{ $nomClasse }}</b> :
+                                    @foreach($liste as $l)
+                                        @if($l['module'])
+                                            <a href="{{ route('modulaire.saisie', [$l['session']->id_classe, $l['module']->id_module, 'session' => $l['session']->numero]) }}" class="text-nowrap">module {{ $l['module']->numero }} (session {{ $l['session']->numero }})</a>@if(!$loop->last), @endif
+                                        @endif
+                                    @endforeach
+                                </li>
+                            @endforeach
+                        </ul>
+                    </details>
                 </div>
             @endif
 
