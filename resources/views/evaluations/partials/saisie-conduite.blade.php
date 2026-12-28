@@ -68,6 +68,13 @@
                         </div>
                         <div class="small text-muted mt-2"><i class="bi bi-keyboard me-1"></i>Entrée ou ↓ : élève suivant · ↑ : précédent · virgule ou point acceptés</div>
                     </div>
+                    <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+                        <div class="form-check form-switch small mb-0">
+                            <input class="form-check-input" type="checkbox" id="sc_auto_suivant" data-auto-suivant checked>
+                            <label class="form-check-label" for="sc_auto_suivant">Passer seul à l'élève suivant dès que la note est complète</label>
+                        </div>
+                        <span class="small text-muted ms-auto" data-sc-auto aria-live="polite"><i class="bi bi-cloud-check me-1"></i>Enregistrement automatique des notes modifiées</span>
+                    </div>
                     <div data-sc-grille></div>
                 </div>
             </div>
@@ -75,7 +82,7 @@
                 <button type="button" class="btn btn-light" data-sc-precedent><i class="bi bi-arrow-left me-1"></i>Précédent</button>
                 <div class="d-flex gap-2">
                     <button type="button" class="btn btn-primary px-4" data-sc-suivant>Suivant<i class="bi bi-arrow-right ms-1"></i></button>
-                    <button type="button" class="btn btn-success px-4 d-none" data-sc-enregistrer><i class="bi bi-check2-circle me-1"></i>Enregistrer les notes de conduite</button>
+                    <button type="button" class="btn btn-success px-4 d-none" data-sc-enregistrer title="Les notes s'enregistrent seules ; ce bouton envoie les dernières et ferme la saisie"><i class="bi bi-check2-circle me-1"></i>Terminer</button>
                 </div>
             </div>
         </div>
@@ -92,6 +99,7 @@
 </style>
 
 @push('scripts')
+@include('partials.saisie-suivante')
 <script>
 (function () {
     const modal = document.getElementById('saisieConduiteModal');
@@ -196,7 +204,64 @@
         if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); valider(e.target); (champs[i + 1] || $('[data-sc-enregistrer]')).focus(); champs[i + 1]?.select(); }
         if (e.key === 'ArrowUp') { e.preventDefault(); champs[i - 1]?.focus(); champs[i - 1]?.select(); }
     });
-    grilleEl.addEventListener('input', (e) => { if (e.target.classList.contains('saisie-rapide-note')) { modifie = true; valider(e.target); compter(); } });
+    grilleEl.addEventListener('input', (e) => { if (e.target.classList.contains('saisie-rapide-note')) { modifie = true; valider(e.target); compter(); planifierAuto(); } });
+
+    // Enregistrement automatique : peu après chaque note, les lignes modifiées et justes partent (comme le bouton).
+    let minAuto = null, autoEnCours = null, autoRefaire = false;
+    function etatAuto(icone, t, classe = 'text-muted') {
+        const el = $('[data-sc-auto]');
+        el.className = 'small ms-auto ' + classe;
+        el.innerHTML = `<i class="bi ${icone} me-1"></i>`;
+        el.appendChild(document.createTextNode(t));
+    }
+    function planifierAuto() {
+        if (!chargee) return;
+        etatAuto('bi-pencil', 'Modifications en attente…');
+        clearTimeout(minAuto);
+        minAuto = setTimeout(envoyerAuto, 1200);
+    }
+    function envoyerAuto() {
+        minAuto = null;
+        if (!chargee) return Promise.resolve();
+        if (autoEnCours) { autoRefaire = true; return autoEnCours; }
+        const cle = chargee;
+        const champs = [...modal.querySelectorAll('.saisie-rapide-note')];
+        const aEnvoyer = champs.filter((c) => c.value.trim() !== c.dataset.initiale && valider(c));
+        const faux = champs.filter((c) => c.classList.contains('is-invalid')).length;
+        if (!aEnvoyer.length) {
+            if (faux) etatAuto('bi-exclamation-triangle-fill', `${faux} note(s) à corriger (en rouge) : un nombre de 0 à ${SUR}.`, 'text-danger fw-semibold');
+            return Promise.resolve();
+        }
+        const notes = {};
+        aEnvoyer.forEach((c) => { notes[c.dataset.eleve] = c.value.trim(); });
+        etatAuto('bi-arrow-repeat', 'Enregistrement…');
+        autoEnCours = fetch(urlEnregistrer, {
+            method: 'POST', credentials: 'same-origin', keepalive: true,
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': @json(csrf_token()) },
+            body: JSON.stringify({ ...JSON.parse(cle), notes }),
+        })
+            .then(async (r) => { const d = await r.json().catch(() => ({})); if (r.status === 419 || r.status === 401) throw new Error('votre session a expiré : rechargez la page (F5) et reconnectez-vous.'); if (!r.ok) throw new Error(d.message && !d.errors ? d.message : Object.values(d.errors || {})[0]?.[0] || 'Enregistrement impossible.'); return d; })
+            .then(() => {
+                // Ce qui est parti devient la nouvelle référence de chaque ligne.
+                aEnvoyer.forEach((c) => { c.dataset.initiale = notes[c.dataset.eleve]; const tr = c.closest('[data-sc-ligne]'); if (tr && notes[c.dataset.eleve] !== '') tr.dataset.source = 'manuelle'; });
+                if (chargee === cle && !minAuto && !autoRefaire && !faux) modifie = champs.some((c) => c.value.trim() !== c.dataset.initiale);
+                compter();
+                etatAuto('bi-cloud-check-fill', `Enregistré à ${KalanSaisieSuivante.heure()}` + (faux ? ` · ${faux} note(s) en rouge pas encore enregistrée(s).` : '.'), faux ? 'text-warning fw-semibold' : 'text-success');
+            })
+            .catch((e) => etatAuto('bi-exclamation-triangle-fill', `Non enregistré : ${e.message}`, 'text-danger fw-semibold'))
+            .finally(() => { autoEnCours = null; if (autoRefaire) { autoRefaire = false; envoyerAuto(); } });
+        return autoEnCours;
+    }
+    // Descente automatique (notes sur 20) : même ordre que la touche Entrée.
+    KalanSaisieSuivante.interrupteur($('[data-auto-suivant]'));
+    KalanSaisieSuivante.surveiller({
+        conteneur: grilleEl, selecteur: '.saisie-rapide-note', max: () => SUR,
+        suivant: (champ) => {
+            const champs = [...modal.querySelectorAll('.saisie-rapide-note')];
+            const n = champs[champs.indexOf(champ) + 1];
+            if (n) { n.focus(); n.select(); n.scrollIntoView({ block: 'center', behavior: 'smooth' }); } else { $('[data-sc-enregistrer]').focus(); }
+        },
+    });
     grilleEl.addEventListener('focusin', (e) => { if (e.target.classList.contains('saisie-rapide-note')) e.target.select(); });
 
     // Remplir d'un coup les élèves sans note (ex. 16 pour toute la classe), puis corriger les exceptions.
@@ -228,13 +293,16 @@
     });
 
     $('[data-sc-enregistrer]').addEventListener('click', () => {
+        if (autoEnCours) { autoEnCours.then(() => $('[data-sc-enregistrer]').click()); return; }
+        clearTimeout(minAuto); minAuto = null;
         const champs = [...modal.querySelectorAll('.saisie-rapide-note')];
         const faux = champs.filter((c) => !valider(c));
         if (faux.length) { faux[0].focus(); return erreur(`${faux.length} note(s) invalide(s), en rouge : un nombre de 0 à ${SUR}.`); }
         // Seules les lignes changées partent : une note calculée laissée telle quelle reste automatique.
         const notes = {};
         champs.filter((c) => c.value.trim() !== c.dataset.initiale).forEach((c) => { notes[c.dataset.eleve] = c.value.trim(); });
-        if (!Object.keys(notes).length) return erreur('Aucune note modifiée.');
+        // Tout est déjà parti automatiquement : on ferme simplement.
+        if (!Object.keys(notes).length) { modifie = false; chargee = ''; fenetre.hide(); return; }
         const bouton = $('[data-sc-enregistrer]');
         bouton.disabled = true;
         fetch(urlEnregistrer, {
@@ -254,6 +322,13 @@
     });
 
     modal.querySelectorAll('[data-sc-fermer]').forEach((b) => b.addEventListener('click', () => {
+        // Un envoi automatique attend ou part : on le laisse finir avant de décider.
+        if (minAuto || autoEnCours) {
+            clearTimeout(minAuto);
+            Promise.resolve(minAuto !== null ? envoyerAuto() : autoEnCours).then(() => { minAuto = null; b.click(); });
+            minAuto = null;
+            return;
+        }
         if (modifie && !confirm('Les notes saisies ne sont pas enregistrées. Fermer quand même ?')) return;
         fenetre.hide();
     }));
