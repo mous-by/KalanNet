@@ -171,7 +171,7 @@ class AbonnementController extends Controller
             }
 
             return redirect()->route('abonnements.paiements.show', $paiement->reference)
-                ->with('success', 'Demande envoyée. En attente de validation.');
+                ->with('success', 'Paiement reçu. Votre abonnement sera activé dès la confirmation du dépôt.');
         }
 
         $offre = AbonnementOffre::where('actif', true)->findOrFail($data['offre_id']);
@@ -191,7 +191,7 @@ class AbonnementController extends Controller
         }
 
         return redirect()->route('abonnements.paiements.show', $paiement->reference)
-            ->with('success', 'Demande envoyée. En attente de validation.');
+            ->with('success', 'Paiement reçu. Votre abonnement sera activé dès la confirmation du dépôt.');
     }
 
     public function paiement($reference)

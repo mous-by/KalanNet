@@ -154,4 +154,22 @@ class RevendeurValidationTest extends IntegrationTestCase
         $this->assertSame(1, $alertes($supAdmin->idUtilisateur, $demande->id));
         $this->assertSame(1, $alertes($this->revendeur->idUtilisateur, $demande->id));
     }
+
+    public function test_une_preuve_envoyee_previent_aussi_par_e_mail(): void
+    {
+        config(['services.push.actif' => false]);
+        \Illuminate\Support\Facades\Mail::fake();
+        $supAdmin = User::withoutGlobalScopes()->where('droit', 'SupAdmin')->where('statut', 1)->first();
+        DB::table('utilisateurs')->where('idUtilisateur', $supAdmin->idUtilisateur)->update(['email' => 'ztest.supadmin@example.com']);
+        $offre = AbonnementOffre::find($this->paiement->offre_id);
+        $this->paiement->delete();
+
+        $demande = app(\App\Services\Abonnements\AbonnementPaymentService::class)
+            ->initiateManual($this->ecole, $offre, ['mode_paiement' => 'Orange Money', 'preuve_url' => 'x.jpg']);
+        \Illuminate\Support\Facades\Mail::assertNothingSent();      // pas pendant la requête : après la réponse
+        $this->app->terminate();
+
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\PaiementAValiderMail::class, fn ($m) => $m->hasTo('ztest.supadmin@example.com')
+            && $m->reference === $demande->reference && str_ends_with($m->lien, '/abonnements'));
+    }
 }

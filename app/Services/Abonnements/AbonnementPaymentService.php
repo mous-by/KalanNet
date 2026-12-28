@@ -167,7 +167,8 @@ class AbonnementPaymentService
     /**
      * Une preuve de paiement vient d'arriver : notification à ceux qui la valident (les SupAdmin, et le revendeur
      * quand l'école l'a payé sur ses numéros). Elle part aussi en push sur leurs téléphones et ordinateurs, même
-     * application fermée. Une panne ici ne bloque jamais l'envoi de la preuve.
+     * application fermée, et par e-mail. Une panne ici ne bloque jamais l'envoi de la preuve.
+     * Vérifier que les alertes arrivent : « php artisan kalannet:alertes --essai ».
      */
     protected function signalerPaiementAValider(AbonnementPaiement $paiement): void
     {
@@ -180,24 +181,45 @@ class AbonnementPaymentService
             $message = ($ecole->nomEcole ?? 'Une école').' a envoyé une preuve de paiement de '.$montant.' ('.$objet.', '
                 .$paiement->fournisseur.'). À vérifier et valider.';
 
-            $destinataires = User::withoutGlobalScopes()->where('droit', 'SupAdmin')->where('statut', 1)
-                ->pluck('idUtilisateur')->map(fn ($id) => [$id, route('abonnements.index', [], false)]);
+            $destinataires = User::withoutGlobalScopes()->where('droit', 'SupAdmin')->where('statut', 1)->get()
+                ->map(fn ($u) => [$u, route('abonnements.index', [], false)]);
             if ($paiement->encaisse_revendeur && $ecole?->id_revendeur) {
                 $destinataires = $destinataires->merge(
                     User::withoutGlobalScopes()->where('droit', 'revendeur')->where('id_revendeur', $ecole->id_revendeur)
-                        ->where('statut', 1)->pluck('idUtilisateur')->map(fn ($id) => [$id, route('revendeur.dashboard', [], false)])
+                        ->where('statut', 1)->get()->map(fn ($u) => [$u, route('revendeur.dashboard', [], false)])
                 );
             }
 
-            foreach ($destinataires as [$userId, $lien]) {
+            $emails = [];
+            foreach ($destinataires as [$user, $lien]) {
                 AppNotification::create([
-                    'user_id' => $userId,
+                    'user_id' => $user->idUtilisateur,
                     'type' => 'abonnement',
                     'title' => 'Nouveau paiement à valider',
                     'message' => $message,
                     'link' => $lien,
                     'data' => ['event' => 'SUBSCRIPTION_PAYMENT_SUBMITTED', 'paiement_id' => $paiement->id, 'ecole_id' => $paiement->ecole_id],
                 ]);
+                $email = trim((string) $user->email);
+                if (filter_var($email, FILTER_VALIDATE_EMAIL) && !isset($emails[strtolower($email)])) {
+                    $emails[strtolower($email)] = new \App\Mail\PaiementAValiderMail(
+                        (string) ($user->nomPrenom ?: 'administrateur'), (string) ($ecole->nomEcole ?? 'Une école'), $montant, $objet,
+                        (string) $paiement->fournisseur, (string) $paiement->reference, url($lien),
+                    );
+                }
+            }
+
+            // E-mail en plus de la cloche et du push, envoyé après la réponse : l'école n'attend pas le serveur de messagerie.
+            if ($emails) {
+                app()->terminating(function () use ($emails) {
+                    foreach ($emails as $adresse => $mail) {
+                        try {
+                            \Illuminate\Support\Facades\Mail::to($adresse)->send($mail);
+                        } catch (\Throwable $e) {
+                            \Illuminate\Support\Facades\Log::warning('Alerte de paiement à valider non envoyée par e-mail : '.$e->getMessage());
+                        }
+                    }
+                });
             }
         } catch (\Throwable $exception) {
             report($exception);

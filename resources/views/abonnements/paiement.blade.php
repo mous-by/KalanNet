@@ -18,6 +18,20 @@
     <div class="alert alert-success border-0 border-start border-success border-4">{{ session('success') }}</div>
 @endif
 
+@if($paiement->statut === 'en_attente')
+    {{-- Pendant la vérification, la page se met à jour seule : l'école voit l'activation sans recharger. --}}
+    <div class="alert alert-info border-0 border-start border-info border-4 d-flex align-items-center gap-2">
+        <span class="spinner-border spinner-border-sm flex-shrink-0" aria-hidden="true"></span>
+        <div>Paiement reçu, vérification du dépôt en cours. Votre abonnement s'active automatiquement dès la confirmation ;
+            vous serez prévenu par notification et par e-mail, avec votre reçu. Cette page se met à jour toute seule.</div>
+    </div>
+    @push('scripts')
+        <script>
+            setInterval(function () { if (document.visibilityState === 'visible') window.location.reload(); }, 30000);
+        </script>
+    @endpush
+@endif
+
 <div class="card theme-card shadow-sm">
     <div class="card-header theme-header d-flex align-items-center justify-content-between">
         <h5 class="fw-bold mb-0">Suivi du paiement</h5>
@@ -26,7 +40,7 @@
                 <a href="{{ route('abonnements.paiements.recu', $paiement) }}" target="_blank" rel="noopener" class="btn btn-sm btn-light"><i class="bi bi-receipt me-1"></i>Voir le reçu</a>
                 <a href="{{ route('abonnements.paiements.recu', [$paiement, 'telecharger' => 1]) }}" class="btn btn-sm btn-light"><i class="bi bi-download me-1"></i>Télécharger</a>
             @endif
-            <span class="badge bg-{{ $paiement->statut === 'paye' ? 'success' : 'warning' }}">{{ ucfirst(str_replace('_', ' ', $paiement->statut)) }}</span>
+            <span class="badge bg-{{ $paiement->statut === 'paye' ? 'success' : 'warning' }}">{{ $paiement->statut === 'en_attente' ? 'Vérification en cours' : ucfirst(str_replace('_', ' ', $paiement->statut)) }}</span>
         </div>
     </div>
     <div class="card-body">
@@ -53,7 +67,7 @@
             </div>
             <div class="col-md-4">
                 <div class="text-muted small fw-bold text-uppercase">Validation</div>
-                <div class="fw-bold">{{ $paiement->reviewed_at ? $paiement->reviewed_at->format('d/m/Y H:i') : 'En attente' }}</div>
+                <div class="fw-bold">{{ $paiement->reviewed_at ? $paiement->reviewed_at->format('d/m/Y H:i') : 'Vérification en cours' }}</div>
             </div>
         </div>
 
