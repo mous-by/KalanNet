@@ -83,9 +83,20 @@ class FraisCorrectionController extends Controller
         $ecole = $this->autoriser($this->peutVoirFrais());
         [$annee, $mois] = $this->periode($request);
         $idEnseignant = $this->enseignantLimite();
+        $etat = FraisCorrection::etat($ecole->idEcole, $annee, $mois, $idEnseignant);
+        // Choix d'un enseignant parmi ceux qui ont corrigé ce mois-ci (inutile pour l'enseignant, qui ne voit que lui).
+        $choix = $idEnseignant ? collect() : $etat['enseignants']->map(fn ($e) => $e['enseignant'])->values();
+        $choisi = $idEnseignant ? null : ($request->integer('enseignant') ?: null);
+        if ($choisi) {
+            $etat['enseignants'] = $etat['enseignants']->filter(fn ($e) => (int) $e['enseignant']->id_enseignant === $choisi)->values();
+            $etat['total'] = (int) $etat['enseignants']->sum('du');
+            $etat['paye'] = (int) $etat['enseignants']->sum('paye');
+        }
 
         return view('modulaire.frais', [
-            'etat' => FraisCorrection::etat($ecole->idEcole, $annee, $mois, $idEnseignant),
+            'etat' => $etat,
+            'choixEnseignants' => $choix,
+            'enseignantChoisi' => $choisi,
             'reglage' => FraisCorrection::reglage($ecole),
             'annee' => $annee,
             'mois' => $mois,
@@ -105,8 +116,9 @@ class FraisCorrectionController extends Controller
             'etat' => FraisCorrection::etat($ecole->idEcole, $annee, $mois, $idEnseignant),
             'ecole' => $ecole,
             'periode' => self::MOIS[$mois].' '.$annee,
+            'seul' => $idEnseignant !== null,
             'logo' => \App\Support\LogoEcole::dataUri($ecole),
-        ])->setPaper('a4')->stream(sprintf('frais-correction-%04d-%02d.pdf', $annee, $mois));
+        ])->setPaper('a4')->stream(sprintf('frais-correction-%04d-%02d%s.pdf', $annee, $mois, $idEnseignant ? '-'.$idEnseignant : ''));
     }
 
     public function payer(Request $request)

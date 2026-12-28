@@ -165,6 +165,15 @@ class FraisCorrectionTest extends IntegrationTestCase
         $this->assertSame(425, FraisCorrection::etat($this->ecole, $annee, $mois, (int) $this->enseignant->id_enseignant)['enseignants']->first()['reste']);
 
         $this->get("/modulaire/frais-correction/pdf?annee={$annee}&mois={$mois}")->assertOk()->assertHeader('content-type', 'application/pdf');
+        // Fiche d'un seul enseignant : un bouton par enseignant, un PDF à son nom.
+        $id = $this->enseignant->id_enseignant;
+        $this->get("/modulaire/frais-correction?annee={$annee}&mois={$mois}")->assertSee('Fiche PDF')
+            ->assertSee(e(route('modulaire.frais.pdf', ['annee' => $annee, 'mois' => $mois, 'enseignant' => $id])), false);
+        $filtree = $this->get("/modulaire/frais-correction?annee={$annee}&mois={$mois}&enseignant={$id}")->assertOk()
+            ->assertSee('Tous les enseignants')->assertSee('Fiche en PDF')->assertSee('Total du mois : 1 425', false)->getContent();
+        $this->assertSame(1, substr_count($filtree, 'bloc-frais-enseignant"'));      // l'autre correcteur n'a plus de bloc
+        $this->get("/modulaire/frais-correction/pdf?annee={$annee}&mois={$mois}&enseignant={$id}")->assertOk()
+            ->assertHeader('content-type', 'application/pdf')->assertHeader('content-disposition', "inline; filename=frais-correction-{$annee}-".sprintf('%02d', $mois)."-{$id}.pdf");
 
         // L'enseignant ne voit que ses frais et ne paie pas.
         $this->actingAs($this->permettre($this->enseignant, ['modulaire_notes_saisie']));

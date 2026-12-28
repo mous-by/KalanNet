@@ -7,7 +7,8 @@
         <td class="centre"><div class="ecole">{{ $ecole->nomProfessionnel ?: $ecole->nomEcole }}</div>@if($ecole->adresse)<div class="coord">{{ $ecole->adresse }}</div>@endif</td>
         <td style="width:20%"></td>
     </tr></table>
-    <div class="titre">État des frais de correction · {{ $periode }}</div>
+    @php $fiche = $etat['enseignants']->count() === 1 && $seul; @endphp
+    <div class="titre">{{ $fiche ? 'Fiche des frais de correction' : 'État des frais de correction' }} · {{ $periode }}</div>
 
     @forelse($etat['enseignants'] as $e)
         <p style="margin:10px 0 4px"><b>{{ $e['enseignant']->nom_prenom_enseignant }}</b> @if($e['enseignant']->type_contrat_enseignant)({{ $e['enseignant']->type_contrat_enseignant }})@endif</p>
@@ -38,5 +39,9 @@
         <p class="r b" style="margin-top:10px">Total général : {{ $f($etat['total']) }} F CFA · payé {{ $f($etat['paye']) }} · reste {{ $f($etat['total'] - $etat['paye']) }}</p>
     @endif
     <p class="petit">Montants en F CFA. Copies corrigées : notes présentes à l'arrêt de la session, sans les absents. Édité le {{ now()->format('d/m/Y') }}.</p>
-    <table class="signatures"><tr><td style="width:50%">Le Comptable</td><td>Le Directeur Général</td></tr></table>
+    @if($fiche)
+        <table class="signatures"><tr><td style="width:33%">L'enseignant(e)</td><td style="width:34%">Le Comptable</td><td>Le Directeur Général</td></tr></table>
+    @else
+        <table class="signatures"><tr><td style="width:50%">Le Comptable</td><td>Le Directeur Général</td></tr></table>
+    @endif
 </body></html>

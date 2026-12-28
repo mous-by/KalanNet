@@ -8,7 +8,7 @@
     <div class="card theme-card shadow-sm">
         <div class="card-header theme-header d-flex align-items-center justify-content-between flex-wrap gap-2">
             <h5 class="mb-0 fw-bold"><i class="bi bi-cash-coin me-2"></i>Frais de correction · {{ $libellesMois[$mois] }} {{ $annee }}</h5>
-            <a class="btn btn-sm btn-light" target="_blank" href="{{ route('modulaire.frais.pdf', ['annee' => $annee, 'mois' => $mois]) }}"><i class="bi bi-printer me-1"></i>État en PDF</a>
+            <a class="btn btn-sm btn-light" target="_blank" href="{{ route('modulaire.frais.pdf', array_filter(['annee' => $annee, 'mois' => $mois, 'enseignant' => $enseignantChoisi])) }}"><i class="bi bi-printer me-1"></i>{{ $enseignantChoisi ? 'Fiche en PDF' : 'État en PDF' }}</a>
         </div>
         <div class="card-body">
             <form method="GET" class="row g-2 align-items-end mb-3">
@@ -18,6 +18,16 @@
                     </select>
                 </div>
                 <div class="col-auto"><input type="number" name="annee" class="form-control form-control-sm" style="width:6rem" value="{{ $annee }}" min="2000" max="2100"></div>
+                @if($choixEnseignants->count() > 1 || $enseignantChoisi)
+                    <div class="col-auto">
+                        <select name="enseignant" class="form-select form-select-sm" aria-label="Enseignant" onchange="this.form.submit()">
+                            <option value="">Tous les enseignants</option>
+                            @foreach($choixEnseignants->sortBy('nom_prenom_enseignant') as $ens)
+                                <option value="{{ $ens->id_enseignant }}" @selected((int) $enseignantChoisi === (int) $ens->id_enseignant)>{{ $ens->nom_prenom_enseignant }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
                 <div class="col-auto"><button class="btn btn-sm btn-primary">Afficher</button></div>
             </form>
 
@@ -52,7 +62,7 @@
                 </div>
             @endif
 
-            @if(count($etat['enseignants']) > 3)
+            @if(count($etat['enseignants']) > 1)
                 @include('partials.filtre-liste', ['cible' => '.bloc-frais-enseignant', 'placeholder' => 'Filtrer : enseignant, classe ou module'])
             @endif
             @forelse($etat['enseignants'] as $e)
@@ -64,6 +74,7 @@
                             <span>Dû : <strong>{{ $f($e['du']) }}</strong></span>
                             <span>Payé : {{ $f($e['paye']) }}</span>
                             <span class="{{ $e['reste'] > 0 ? 'text-danger' : 'text-success' }}">Reste : <strong>{{ $f($e['reste']) }}</strong> F CFA</span>
+                            <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ route('modulaire.frais.pdf', ['annee' => $annee, 'mois' => $mois, 'enseignant' => $e['enseignant']->id_enseignant]) }}"><i class="bi bi-file-earmark-pdf me-1"></i>Fiche PDF</a>
                             @if($peutPayer && $e['reste'] > 0)
                                 <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#payer-{{ $e['enseignant']->id_enseignant }}"><i class="bi bi-cash me-1"></i>Payer</button>
                             @endif
