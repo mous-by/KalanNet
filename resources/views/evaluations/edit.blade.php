@@ -153,7 +153,8 @@
                 <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mt-4">
                     <a href="{{ route('evaluations.index') }}" class="btn btn-light px-4" data-quitter-saisie>Retour</a>
                     <span class="small text-muted" data-etat-enregistrement aria-live="polite"><i class="bi bi-cloud-check me-1"></i>Enregistrement automatique : chaque note est enregistrée dès que vous passez à la suivante.</span>
-                    <button type="submit" class="btn btn-outline-primary px-4" id="save-notes-button">Enregistrer maintenant</button>
+                    {{-- Tout part seul : ce bouton n'apparaît qu'après un échec, pour réessayer. --}}
+                    <button type="submit" class="btn btn-warning px-4 d-none" id="save-notes-button"><i class="bi bi-arrow-repeat me-1"></i>Réessayer l'enregistrement</button>
                 </div>
             </div>
         </div>
@@ -236,8 +237,9 @@
                     headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                 })
                     .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error((r.status === 419 || r.status === 401 ? 'votre session a expiré : rechargez la page (F5) et reconnectez-vous ; les notes non enregistrées restent à ressaisir.' : null) || (d.message && !d.errors ? d.message : Object.values(d.errors || {})[0]?.[0] || 'Enregistrement impossible.')); return d; })
+                    .then((d) => { saveButton?.classList.add('d-none'); return d; })
                     .then((d) => afficher('bi-cloud-check-fill', `Enregistré à ${d.heure}.` + (d.message.includes('attente') ? ' En attente de validation avant bulletin.' : ''), 'text-success'))
-                    .catch((e) => { sale = true; afficher('bi-exclamation-triangle-fill', `Non enregistré : ${e.message} Réessayez avec « Enregistrer maintenant ».`, 'text-danger fw-semibold'); })
+                    .catch((e) => { sale = true; saveButton?.classList.remove('d-none'); afficher('bi-exclamation-triangle-fill', `Non enregistré : ${e.message}`, 'text-danger fw-semibold'); })
                     .finally(() => { enCours = null; if (aRefaire) { aRefaire = false; envoyer(); } });
                 return enCours;
             };

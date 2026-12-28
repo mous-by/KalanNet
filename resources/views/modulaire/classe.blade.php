@@ -219,8 +219,9 @@
                             @if($apprenants->isEmpty())
                                 <p class="text-muted small">Aucun apprenant inscrit.</p>
                             @else
-                                <form class="border rounded-3 p-3 d-flex flex-column gap-2" onsubmit="event.preventDefault(); const e = this.eleve.value; if (e) window.open(this.dataset.base.replace('__T__', this.type.value).replace('__E__', e) + (this.palier && this.palier.checked ? '?palier=1' : ''), '_blank');"
-                                      data-base="{{ route('modulaire.documents.releve', [$classe->id_classe, '__T__', '__E__']) }}">
+                                <form class="border rounded-3 p-3 d-flex flex-column gap-2" onsubmit="event.preventDefault(); const e = this.eleve.value; if (!e) return; const cf = this.type.value === 'frequentation'; window.open(cf ? this.dataset.frequentation.replace('__E__', e) : this.dataset.base.replace('__T__', this.type.value).replace('__E__', e) + (this.palier && this.palier.checked ? '?palier=1' : ''), '_blank');"
+                                      data-base="{{ route('modulaire.documents.releve', [$classe->id_classe, '__T__', '__E__']) }}"
+                                      data-frequentation="{{ route('modulaire.documents.frequentation', [$classe->id_classe, '__E__']) }}">
                                     <select name="eleve" class="form-select form-select-sm" required>
                                         <option value="">Choisir un apprenant</option>
                                         @foreach($apprenants as $a)
@@ -230,11 +231,12 @@
                                     <select name="type" class="form-select form-select-sm" data-sans-recherche>
                                         <option value="notes">Relevé de notes</option>
                                         <option value="competences">Relevé de compétences</option>
+                                        <option value="frequentation">Certificat de fréquentation</option>
                                     </select>
                                     @if($cycle?->aUnPalier())
                                         <div class="form-check small"><input class="form-check-input" type="checkbox" name="palier" id="releve-palier"><label class="form-check-label" for="releve-palier">Palier {{ $cycle->palier_code }} (modules des années 1 à {{ $cycle->palier_annee }})</label></div>
                                     @endif
-                                    <button class="btn btn-sm btn-primary"><i class="bi bi-box-arrow-up-right me-1"></i>Ouvrir le relevé</button>
+                                    <button class="btn btn-sm btn-primary"><i class="bi bi-box-arrow-up-right me-1"></i>Ouvrir le document</button>
                                 </form>
                             @endif
                         </div>

@@ -94,7 +94,11 @@ class NotesModulairesTest extends IntegrationTestCase
     public function test_note_effacee_et_validation_des_notes(): void
     {
         $this->saisir($this->m1, 1, ['Awa' => 75, 'Bakary' => 40]);
+        // Case vide seule (page restée ouverte pendant qu'un autre saisit) : la note reste.
         $this->saisir($this->m1, 1, ['Awa' => 75, 'Bakary' => null])->assertSessionHasNoErrors();
+        $this->assertEquals(40, $this->resultat('Bakary', $this->m1)['retenue']);
+        // Case vidée par la personne qui saisit (« effacer ») : la note est retirée.
+        $this->saisir($this->m1, 1, ['Awa' => 75, 'Bakary' => null], [], ['effacer' => [$this->eleves['Bakary'] => 1]])->assertSessionHasNoErrors();
         $this->assertNull($this->resultat('Bakary', $this->m1)['retenue']);
         $this->saisir($this->m1, 1, ['Awa' => 120])->assertSessionHasErrors('notes.'.$this->eleves['Awa']);
     }

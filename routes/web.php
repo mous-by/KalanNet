@@ -60,7 +60,7 @@ Route::post('/abonnements/webhook/{provider}', [AbonnementController::class, 'we
 // Page publique « Reçu authentique », ouverte par le QR code d'un reçu d'abonnement (clé liée au numéro et au montant).
 // Vérification publique d'un relevé ou d'une liste de la formation modulaire (QR code).
 Route::get('/modulaire/verifier/{code}/{cle}', [DocumentsModulairesController::class, 'verifier'])
-    ->where(['code' => '(RN|RC|LS|LA)P?-[0-9]+-[0-9]+', 'cle' => '[0-9a-f]{16}'])->middleware('throttle:30,1')->name('modulaire.verifier');
+    ->where(['code' => '(RN|RC|LS|LA|CF)P?-[0-9]+-[0-9]+', 'cle' => '[0-9a-f]{16}'])->middleware('throttle:30,1')->name('modulaire.verifier');
 Route::get('/abonnements/recu/{numero}/{cle}', [AbonnementController::class, 'verifierRecu'])
     ->where(['numero' => 'AB-[0-9]{4}-[0-9]+', 'cle' => '[0-9a-f]{20}'])->middleware('throttle:30,1')->name('abonnements.recu.verifier');
 
@@ -229,6 +229,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/releves/{type}', 'releves')->whereIn('type', ['notes', 'competences'])->name('releves');
         Route::get('/releves/{type}/apprenants', 'apprenants')->whereIn('type', ['notes', 'competences'])->name('apprenants');
         Route::get('/releves/{type}/{eleve}', 'releve')->whereIn('type', ['notes', 'competences'])->whereNumber('eleve')->name('releve');
+        Route::get('/frequentation/{eleve}', 'frequentation')->whereNumber('eleve')->name('frequentation');
         Route::get('/resultats', 'resultats')->name('resultats');
         Route::get('/dettes/{sorte}', 'dettes')->whereIn('sorte', ['sans', 'avec'])->name('dettes');
         Route::post('/maquette', 'maquette')->name('maquette');

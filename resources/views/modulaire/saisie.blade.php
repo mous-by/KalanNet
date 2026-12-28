@@ -143,7 +143,7 @@
                                             <div class="d-flex align-items-center gap-2 justify-content-center">
                                                 <input type="number" name="notes[{{ $a->id_eleve }}]" class="form-control form-control-sm text-center js-note" style="max-width:5.5rem"
                                                        min="0" max="100" step="0.25" value="{{ old('notes.'.$a->id_eleve, $n && !$n->absent ? $fmtChamp($n->note) : '') }}" @disabled($n?->absent)
-                                                       inputmode="decimal" aria-label="Note de {{ \App\Support\NomEleve::complet($a) }}">
+                                                       data-eleve="{{ $a->id_eleve }}" data-avait="{{ $n ? 1 : 0 }}" inputmode="decimal" aria-label="Note de {{ \App\Support\NomEleve::complet($a) }}">
                                                 <div class="form-check mb-0" title="Absent : 0">
                                                     <input class="form-check-input js-absent" type="checkbox" name="absent[{{ $a->id_eleve }}]" value="1" id="abs-{{ $a->id_eleve }}" @checked($n?->absent)>
                                                     <label class="form-check-label small" for="abs-{{ $a->id_eleve }}">Abs.</label>
@@ -169,7 +169,8 @@
                         @unless($arretee)
                             <span class="small text-muted me-auto" data-etat-enregistrement aria-live="polite"><i class="bi bi-cloud-check me-1"></i>Enregistrement automatique : chaque note est enregistrée dès que vous passez à la suivante.</span>
                         @endunless
-                        <button class="btn {{ $arretee ? 'btn-primary' : 'btn-outline-primary' }}"><i class="bi bi-save me-1"></i>{{ $arretee ? 'Enregistrer les notes' : 'Enregistrer maintenant' }}</button>
+                        {{-- Session arrêtée : enregistrement manuel (motif). Sinon tout part seul : le bouton n'apparaît qu'après un échec, pour réessayer. --}}
+                        <button class="btn {{ $arretee ? 'btn-primary' : 'btn-warning d-none' }}" data-bouton-enregistrer><i class="bi {{ $arretee ? 'bi-save' : 'bi-arrow-repeat' }} me-1"></i>{{ $arretee ? 'Enregistrer les notes' : 'Réessayer l\'enregistrement' }}</button>
                         @if($moduleSuivant)
                             <a class="btn btn-success" href="{{ route('modulaire.saisie', [$classe->id_classe, $moduleSuivant->id_module]) }}" data-quitter-saisie>
                                 Module suivant : {{ $moduleSuivant->numero }} <i class="bi bi-arrow-right ms-1"></i>
@@ -202,18 +203,36 @@
 @push('scripts')
     @include('partials.saisie-suivante')
     <script>
+        // Note retirée : la case avait une note (ou « Abs. ») et la personne l'a vidée ou a décoché « Abs. ».
+        // Un champ caché « effacer » le dit au serveur ; une case simplement vide ne retire rien.
+        function marquerRetrait(note) {
+            var td = note.closest('td');
+            var box = td.querySelector('.js-absent');
+            var retire = note.dataset.avait === '1' && note.value.trim() === '' && !(box && box.checked) && !(note.validity && note.validity.badInput);
+            var cache = td.querySelector('input[name^="effacer["]');
+            if (retire && !cache) {
+                cache = document.createElement('input');
+                cache.type = 'hidden'; cache.name = 'effacer[' + note.dataset.eleve + ']'; cache.value = '1';
+                td.appendChild(cache);
+            } else if (!retire && cache) {
+                cache.remove();
+            }
+        }
         document.querySelectorAll('.js-absent').forEach(function (box) {
             box.addEventListener('change', function () {
                 var note = box.closest('td').querySelector('.js-note');
                 note.disabled = box.checked;
                 if (box.checked) note.value = '';
+                marquerRetrait(note);
             });
         });
+        document.querySelectorAll('.js-note').forEach(function (note) { note.addEventListener('input', function () { marquerRetrait(note); }); });
         // Enregistrement automatique (session non arrêtée) : chaque changement est envoyé peu après, sans recharger la page.
         // Session arrêtée : chaque modification demande un motif, l'enregistrement reste manuel.
         (function () {
             var form = document.getElementById('form-notes');
             var etat = document.querySelector('[data-etat-enregistrement]');
+            var bouton = etat ? document.querySelector('[data-bouton-enregistrer]') : null;
             var auto = !!etat;
             var minuterie = null, enCours = null, aRefaire = false, sale = false;
             var libelleObs = { valide: 'bg-success', session: 'bg-warning text-dark' };
@@ -272,11 +291,21 @@
                     });
                 }).then(function (d) {
                     maj(d.resultats);
+                    // Ce qui est parti est maintenant la référence : note présente ou non pour chaque apprenant.
+                    form.querySelectorAll('.js-note').forEach(function (c) {
+                        if (faux.indexOf(c) !== -1) return;
+                        var id = c.dataset.eleve;
+                        var envoye = (corps.get('notes[' + id + ']') || '') !== '' || corps.get('absent[' + id + ']') !== null;
+                        if (envoye || corps.get('effacer[' + id + ']') !== null) c.dataset.avait = envoye ? '1' : '0';
+                        marquerRetrait(c);
+                    });
+                    if (bouton) bouton.classList.add('d-none');
                     if (faux.length) afficher('bi-exclamation-triangle-fill', 'Enregistré à ' + d.heure + ' · ' + faux.length + ' note(s) en rouge pas encore enregistrée(s) : corrigez-les.', 'text-warning fw-semibold');
                     else afficher('bi-cloud-check-fill', 'Enregistré à ' + d.heure + '.', 'text-success');
                 }).catch(function (e) {
                     sale = true;
-                    afficher('bi-exclamation-triangle-fill', 'Non enregistré : ' + e.message + ' Réessayez avec « Enregistrer maintenant ».', 'text-danger fw-semibold');
+                    afficher('bi-exclamation-triangle-fill', 'Non enregistré : ' + e.message, 'text-danger fw-semibold');
+                    if (bouton) bouton.classList.remove('d-none');
                 }).finally(function () {
                     enCours = null;
                     if (aRefaire) { aRefaire = false; envoyer(); }

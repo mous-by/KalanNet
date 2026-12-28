@@ -156,6 +156,54 @@ class DocumentsModulaires
     /* ---------------- Vérification par QR code ---------------- */
 
     /** Code du document et lien public de vérification (le QR code ne s'affiche que sur le site en ligne). */
+    /**
+     * Données du certificat de fréquentation d'un apprenant inscrit dans la cohorte : identité, année scolaire,
+     * année de formation (promotion = année d'entrée), lieu et code de vérification.
+     */
+    public function frequentation(int $idEleve): array
+    {
+        $eleve = \App\Models\Eleve::withoutGlobalScopes()->whereKey($idEleve)
+            ->first(['id_eleve', 'nom_eleve', 'prenom_eleve', 'matricule', 'genre_eleve', 'date_naissance', 'lieu_naiss', 'date_inscription']);
+        $annee = \App\Models\AnneeScolaire::enCours((int) $this->classe->idEcole);
+        $debut = $annee ? (int) substr((string) $annee->annee, 0, 4) : (int) now()->year;
+        $rang = $this->classe->promotion ? $debut - (int) $this->classe->promotion + 1 : null;
+        // Au-delà de la durée du cycle (redoublants), on reste sur la dernière année : au plus 4 en BT, 2 en CAP.
+        $duree = (int) ($this->cycle?->duree_annees ?: 0);
+        if ($rang !== null) {
+            $rang = max(1, $duree > 0 ? min($rang, $duree) : $rang);
+        }
+        $parents = \App\Support\SchemaExiste::table('eleves_etp')
+            ? \Illuminate\Support\Facades\DB::table('eleves_etp')->where('id_eleve', $idEleve)->first(['pere_prenom', 'mere_nom_prenom']) : null;
+        $femme = in_array(mb_strtolower(trim((string) $eleve?->genre_eleve)), ['f', 'féminin', 'feminin', 'fille'], true);
+        $naissance = null;
+        if ($eleve?->date_naissance) {
+            try { $naissance = \Illuminate\Support\Carbon::parse($eleve->date_naissance)->format('d/m/Y'); } catch (\Throwable) {}
+        }
+
+        return [
+            'eleve' => $eleve,
+            'femme' => $femme,
+            'naissance' => $naissance,
+            'annee_scolaire' => $annee?->annee,
+            'annee_formation' => $rang,
+            'pere' => trim((string) ($parents->pere_prenom ?? '')),
+            'mere' => trim((string) ($parents->mere_nom_prenom ?? '')),
+            'ville' => $this->ville(),
+            'verification' => $this->verification('CF', $idEleve),
+        ];
+    }
+
+    /** Ville du « Fait à » : celle de l'académie, sinon le début de l'adresse de l'établissement. */
+    private function ville(): string
+    {
+        $academie = trim((string) $this->entete()['academie']);
+        if ($academie !== '') {
+            return mb_convert_case(mb_strtolower($academie), MB_CASE_TITLE);
+        }
+
+        return trim((string) preg_split('/[-,–]/u', (string) ($this->ecole?->adresse ?? ''))[0]);
+    }
+
     public function verification(string $type, int $id): array
     {
         // « P » : document du palier (CAP du BT), vérifié sur les mêmes modules.

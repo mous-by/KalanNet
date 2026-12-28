@@ -62,6 +62,18 @@ class DocumentsModulairesController extends Controller
             $this->fichier($doc, ($competences ? 'releve-competences-' : 'releve-notes-').Str::slug($apprenant->prenom_eleve.' '.$apprenant->nom_eleve)));
     }
 
+    /** Certificat de fréquentation : l'apprenant est inscrit dans la cohorte et suit la formation (apprenants présents seulement). */
+    public function frequentation(int $id, int $eleve)
+    {
+        $doc = $this->documents($id);
+        abort_unless($doc->apprenants->contains('id_eleve', $eleve), 404);
+
+        $certificat = $doc->frequentation($eleve);
+
+        return $this->pdf('frequentation', $doc, $certificat,
+            $this->fichier($doc, 'certificat-frequentation-'.Str::slug($certificat['eleve']->prenom_eleve.' '.$certificat['eleve']->nom_eleve)));
+    }
+
     /**
      * Tous les relevés de la cohorte : générateur (comme les bulletins), un PDF par apprenant, plusieurs à la fois,
      * puis un seul PDF ou un ZIP. ?format=pdf : l'ancien PDF unique, construit d'un coup par le serveur.
@@ -210,12 +222,16 @@ class DocumentsModulairesController extends Controller
      */
     public function verifier(string $code, string $cle)
     {
-        abort_unless(preg_match('/^(RN|RC|LS|LA)(P?)-(\d{1,10})-(\d{1,10})$/', $code, $m) && hash_equals(DocumentsModulaires::cle($code), $cle), 404);
+        abort_unless(preg_match('/^(RN|RC|LS|LA|CF)(P?)-(\d{1,10})-(\d{1,10})$/', $code, $m) && hash_equals(DocumentsModulaires::cle($code), $cle), 404);
         $classe = Classe::withoutGlobalScopes()->where('mode_evaluation', Classe::MODE_MODULAIRE)->find((int) $m[3]) ?? abort(404);
         $doc = new DocumentsModulaires($classe, false, $m[2] === 'P');
         $donnees = ['type' => $m[1], 'entete' => $doc->entete(), 'code' => $code];
 
-        if (in_array($m[1], ['RN', 'RC'], true)) {
+        if ($m[1] === 'CF') {
+            // Certificat de fréquentation : reconnu tant que l'apprenant est toujours inscrit dans la cohorte.
+            abort_unless($doc->apprenants->contains('id_eleve', (int) $m[4]), 404);
+            $donnees['certificat'] = $doc->frequentation((int) $m[4]);
+        } elseif (in_array($m[1], ['RN', 'RC'], true)) {
             $apprenant = $doc->apprenants->firstWhere('id_eleve', (int) $m[4]) ?? abort(404);
             $donnees['releve'] = $doc->releve($apprenant, $m[1] === 'RC');
         } else {

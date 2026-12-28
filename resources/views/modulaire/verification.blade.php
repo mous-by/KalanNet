@@ -29,21 +29,27 @@
             <tr><td class="l">Établissement</td><td>{{ $entete['ecole'] }}</td></tr>
             <tr><td class="l">Classe</td><td>{{ $entete['classe'] }}@if($entete['filiere']) — {{ $entete['filiere'] }}@endif</td></tr>
             @if(!empty($entete['palier']))<tr><td class="l">Palier</td><td>{{ $entete['palier'] }}</td></tr>@endif
-            @isset($releve)
+            @isset($certificat)
+                <tr><td class="l">Document</td><td>Certificat de fréquentation</td></tr>
+                <tr><td class="l">{{ $certificat['femme'] ? 'Apprenante' : 'Apprenant' }}</td><td><strong>{{ \App\Support\NomEleve::complet($certificat['eleve']) }}</strong></td></tr>
+                <tr><td class="l">Matricule</td><td>{{ $certificat['eleve']->matricule ?: '—' }}</td></tr>
+                <tr><td class="l">Situation aujourd'hui</td><td class="valide">{{ $certificat['femme'] ? 'Inscrite' : 'Inscrit' }} dans cette classe</td></tr>
+            @endisset
+            @if(isset($releve))
                 <tr><td class="l">Document</td><td>{{ $releve['competences'] ? 'Relevé de compétences' : 'Relevé de notes' }}</td></tr>
                 <tr><td class="l">Apprenant</td><td><strong>{{ \App\Support\NomEleve::complet($releve['apprenant']) }}</strong></td></tr>
                 <tr><td class="l">Matricule</td><td>{{ $releve['apprenant']->matricule ?: '—' }}</td></tr>
                 <tr><td class="l">Modules validés</td><td>{{ $releve['valides'] }} / {{ $releve['lignes']->count() }}</td></tr>
                 <tr><td class="l">Moyenne</td><td>{{ $releve['moyenne'] === null ? '—' : $n($releve['moyenne']).' / 100' }}</td></tr>
                 <tr><td class="l">Mention</td><td>{{ $releve['mention'] ?? '—' }}</td></tr>
-            @else
+            @elseif(!isset($certificat))
                 <tr><td class="l">Document</td><td>{{ $type === 'LA' ? 'Apprenants n\'ayant pas validé tous les modules' : 'Apprenants ayant validé tous les modules évalués' }}</td></tr>
                 <tr><td class="l">Modules évalués</td><td>{{ $d['evalues'] }} sur {{ $d['referentiel'] }}</td></tr>
                 <tr><td class="l">Apprenants sur la liste</td><td>{{ $liste->count() }}</td></tr>
-            @endisset
+            @endif
         </table>
 
-        @isset($releve)
+        @if(isset($releve))
             @if($releve['lignes']->isNotEmpty())
                 <table style="margin-top:14px">
                     <tr><th>N°</th><th>Module</th><th>Note</th><th>Observation</th></tr>
@@ -52,14 +58,14 @@
                     @endforeach
                 </table>
             @endif
-        @else
+        @elseif(!isset($certificat))
             <table style="margin-top:14px">
                 <tr><th>Apprenant</th><th>Matricule</th></tr>
                 @foreach($liste as $l)
                     <tr><td>{{ \App\Support\NomEleve::complet($l['apprenant']) }}</td><td>{{ $l['apprenant']->matricule }}</td></tr>
                 @endforeach
             </table>
-        @endisset
+        @endif
 
         <p class="note">Ces informations sont celles de KalanNet aujourd'hui ({{ $entete['date'] }}). Si le document présenté en diffère, il a été modifié, ou des sessions ont eu lieu depuis son édition.</p>
     </div>

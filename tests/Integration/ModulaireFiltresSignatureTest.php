@@ -98,4 +98,73 @@ class ModulaireFiltresSignatureTest extends IntegrationTestCase
             ->put('/configuration/modulaire/signataire', ['de_titre' => 'Pirate', 'de_nom' => 'X'])->assertForbidden();
         $this->assertNotSame('Pirate', DB::table('ecole')->where('idEcole', $this->ecole)->value('modulaire_de_titre'));
     }
+
+    public function test_certificat_de_frequentation_et_sa_verification(): void
+    {
+        $id = $this->eleves['Awa'];
+        $this->get("/modulaire/classes/{$this->classe->id_classe}")->assertOk()
+            ->assertSee('<option value="frequentation">Certificat de fréquentation</option>', false)
+            ->assertSee(route('modulaire.documents.frequentation', [$this->classe->id_classe, '__E__']), false);
+
+        $this->get(route('modulaire.documents.frequentation', [$this->classe->id_classe, $id]))->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+        // Un élève hors de la cohorte : refusé.
+        $autre = DB::table('eleve')->where('id_ecole', '!=', $this->ecole)->value('id_eleve');
+        $this->get(route('modulaire.documents.frequentation', [$this->classe->id_classe, $autre]))->assertNotFound();
+
+        DB::table('eleves_etp')->insert(['id_eleve' => $id, 'id_ecole' => $this->ecole, 'reoriente' => 0, 'pere_prenom' => 'Moussa', 'mere_nom_prenom' => 'Fanta ZTEST']);
+        $doc = new DocumentsModulaires($this->classe->fresh());
+        $c = $doc->frequentation($id);
+        $this->assertTrue($c['femme']);
+        // Année de formation plafonnée à la durée du cycle (4 ans ici), jamais en dessous de 1.
+        $this->assertGreaterThanOrEqual(1, $c['annee_formation']);
+        $this->assertLessThanOrEqual(4, $c['annee_formation']);
+        $this->classe->forceFill(['promotion' => 2010])->save();
+        $this->assertSame(4, (new DocumentsModulaires($this->classe->fresh()))->frequentation($id)['annee_formation']);
+        $this->classe->forceFill(['promotion' => 2025])->save();
+        $html = view('pdf.modulaire.frequentation', $c + ['e' => $doc->entete(), 'doc' => $doc])->render();
+        $this->assertStringContainsString('Certificat de fréquentation', $html);
+        $this->assertStringContainsString('Awa ZTEST', $html);
+        $this->assertStringContainsString('Certificat de fréquentation scolaire', $html);
+        $this->assertStringContainsString('La nommée', $html);
+        $this->assertStringContainsString('Fille de</td><td class="parents">: Moussa et de Fanta ZTEST', $html);
+        $this->assertStringContainsString('elle est inscrite sous le numéro', $html);
+        $this->assertStringContainsString('de la filière de formation', $html);
+
+        // Code de vérification : reconnu tant que l'apprenant(e) est inscrit(e), refusé après son départ.
+        $lien = $c['verification']['lien'];
+        $this->assertStringContainsString('/CF-', $lien);
+        $this->get($lien)->assertOk()->assertSee('Certificat de fréquentation')->assertSee('Inscrite dans cette classe');
+        DB::table('eleve')->where('id_eleve', $id)->update(['etat_dossier' => 1]);
+        $this->get($lien)->assertNotFound();
+    }
+
+    public function test_une_note_saisie_par_erreur_se_retire(): void
+    {
+        $awa = $this->eleves['Awa'];
+        $bakary = $this->eleves['Bakary'];
+        $this->saisir($this->m1, 1, ['Awa' => 70], ['Bakary'])->assertRedirect();
+        $note = fn ($id) => DB::table('notes_modules as n')->join('sessions_modules as s', 's.id_session_module', '=', 'n.id_session_module')
+            ->where('s.id_classe', $this->classe->id_classe)->where('s.id_module', $this->m1->id_module)->where('n.id_eleve', $id)->first(['n.note', 'n.absent']);
+
+        // Case vide sans « effacer » (page ancienne, autre saisie) : rien n'est retiré.
+        $this->assertNotNull($note($awa), 'note saisie');
+        $this->postJson($this->url($this->m1, 'notes'), ['session' => 1, 'notes' => [$awa => '']])->assertOk();
+        $this->assertNotNull($note($awa), 'case vide sans effacer');
+
+        // Case vidée et « Abs. » décoché par la personne qui saisit : les deux notes sont retirées.
+        $this->postJson($this->url($this->m1, 'notes'), ['session' => 1, 'notes' => [$awa => '', $bakary => ''], 'effacer' => [$awa => 1, $bakary => 1]])
+            ->assertOk()->assertJsonPath('bilan.retirees', 2);
+        $this->assertNull($note($awa));
+        $this->assertNull($note($bakary));
+
+        // Session arrêtée : retrait seulement avec le motif, et tracé.
+        $this->saisir($this->m1, 1, ['Awa' => 55])->assertRedirect();
+        $this->post($this->url($this->m1, 'arreter'))->assertRedirect();
+        $this->saisir($this->m1, 1, [], [], ['effacer' => [$awa => 1]])->assertSessionHasErrors('motif');
+        $this->assertNotNull($note($awa), 'sans motif');
+        $this->saisir($this->m1, 1, [], [], ['effacer' => [$awa => 1], 'motif' => 'Note portée sur le mauvais apprenant'])->assertRedirect();
+        $this->assertNull($note($awa));
+        $this->assertSame('Note portée sur le mauvais apprenant', DB::table('notes_modules_historique')->orderByDesc('id')->value('motif'));
+    }
 }

@@ -134,7 +134,7 @@
                 <button type="button" class="btn btn-light" data-sr-precedent><i class="bi bi-arrow-left me-1"></i>Précédent</button>
                 <div class="d-flex gap-2">
                     <button type="button" class="btn btn-primary px-4" data-sr-suivant>Suivant<i class="bi bi-arrow-right ms-1"></i></button>
-                    <button type="button" class="btn btn-success px-4 d-none" data-sr-enregistrer><i class="bi bi-check2-circle me-1"></i>Enregistrer les notes</button>
+                    <button type="button" class="btn btn-success px-4 d-none" data-sr-enregistrer title="Les notes s'enregistrent seules ; ce bouton envoie les dernières et ferme la saisie"><i class="bi bi-check2-circle me-1"></i>Terminer</button>
                 </div>
             </div>
         </div>

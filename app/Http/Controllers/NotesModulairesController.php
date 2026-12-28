@@ -163,6 +163,8 @@ class NotesModulairesController extends Controller
             'notes' => 'nullable|array',
             'notes.*' => 'nullable|numeric|min:0|max:100',
             'absent' => 'nullable|array',
+            // Notes retirées : case vidée ou « Abs. » décoché par la personne qui saisit (une case vide seule ne retire rien).
+            'effacer' => 'nullable|array',
             'date_session' => 'nullable|date',
             'id_enseignant' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('enseignants', 'id_enseignant')->where('id_ecole', $classe->idEcole)],
             'motif' => 'nullable|string|max:255',
@@ -187,7 +189,7 @@ class NotesModulairesController extends Controller
         $apprenants = ResultatsCohorte::apprenants($classe)->pluck('id_eleve');
         $convoques = array_flip($resultats->convoques($module->id_module, $numero, $apprenants));
         $user = Auth::user();
-        $bilan = ['saisies' => 0, 'modifiees' => 0];
+        $bilan = ['saisies' => 0, 'modifiees' => 0, 'retirees' => 0];
 
         DB::transaction(function () use ($data, $classe, $module, $numero, &$session, $convoques, $user, $arretee, &$bilan, $request) {
             $session ??= SessionModule::create([
@@ -238,25 +240,37 @@ class NotesModulairesController extends Controller
                 }
             }
 
+            // Note saisie par erreur (mauvais apprenant, absent coché à tort) : retirée ; en session arrêtée, tracée avec le motif.
+            $gardes = array_map('intval', $saisis);
+            foreach (array_map('intval', array_keys(array_filter($data['effacer'] ?? []))) as $idEleve) {
+                $ancienne = $existantes->get($idEleve);
+                if (!$ancienne || in_array($idEleve, $gardes, true)) {
+                    continue;
+                }
+                if ($arretee) {
+                    DB::table('notes_modules_historique')->insert([
+                        'id_ecole' => $classe->idEcole, 'id_note_module' => $ancienne->id_note_module,
+                        'ancienne_note' => $ancienne->note, 'ancien_absent' => $ancienne->absent,
+                        'nouvelle_note' => null, 'nouvel_absent' => false,
+                        'motif' => mb_substr((string) $request->input('motif'), 0, 255),
+                        'id_utilisateur' => $user->idUtilisateur, 'created_at' => now(),
+                    ]);
+                }
+                $ancienne->delete();
+                $bilan['retirees']++;
+            }
+
             // Après l'arrêt, une note ajoutée ou retirée change le nombre de copies corrigées.
             if ($arretee) {
                 FraisCorrection::recompter($session);
             }
 
-            // Note effacée (session non arrêtée) : la ligne disparaît.
-            if (!$arretee) {
-                foreach ($existantes as $idEleve => $ancienne) {
-                    if (!in_array($idEleve, $saisis) && array_key_exists($idEleve, $data['notes'] ?? [])) {
-                        $ancienne->delete();
-                        $bilan['modifiees']++;
-                    }
-                }
-            }
             // Date de la session mise à jour : les calculs mémorisés (tableau de bord) voient le changement.
             $session->touch();
         });
 
-        $message = "Notes enregistrées : {$bilan['saisies']} nouvelle(s), {$bilan['modifiees']} modifiée(s).";
+        $message = "Notes enregistrées : {$bilan['saisies']} nouvelle(s), {$bilan['modifiees']} modifiée(s)"
+            .($bilan['retirees'] ? ", {$bilan['retirees']} retirée(s)" : '').'.';
 
         // Enregistrement automatique (page de saisie) : réponse JSON avec les résultats recalculés de chaque apprenant.
         if ($request->expectsJson()) {
