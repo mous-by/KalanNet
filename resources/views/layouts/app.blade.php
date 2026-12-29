@@ -195,6 +195,20 @@
                         <a href="{{ route('dashboard') }}" class="page-retour-fleche" data-page-retour-lien title="{{ __('ui.retour') }}" aria-label="{{ __('ui.retour') }}"><i class="bi bi-arrow-left"></i></a>
                     </div>
                 @endunless
+                {{-- Explication vocale de la page : un texte « page_<route> » dans lang/*/guides.php suffit à afficher le bouton
+                     (variante « _<droit> » pour un type de compte). Les pages qui placent leur guide elles-mêmes n'ont pas de tel texte. --}}
+                @php
+                    $guideAuto = null;
+                    if ($routeGuide = \Illuminate\Support\Facades\Route::currentRouteName()) {
+                        $baseGuide = 'page_'.str_replace(['.', '-'], '_', $routeGuide);
+                        foreach ([$baseGuide.'_'.strtolower((string) Auth::user()->droit), $baseGuide] as $cleGuide) {
+                            if (\Illuminate\Support\Facades\Lang::has('guides.'.$cleGuide.'.etapes')) { $guideAuto = $cleGuide; break; }
+                        }
+                    }
+                @endphp
+                @if($guideAuto)
+                    @include('partials.guide-vocal', ['guide' => $guideAuto])
+                @endif
             @endauth
             @yield('content')
         </main>

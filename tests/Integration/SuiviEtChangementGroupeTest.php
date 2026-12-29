@@ -52,8 +52,8 @@ class SuiviEtChangementGroupeTest extends IntegrationTestCase
         $this->assertSame(0, $ligne()['evalues']);
         $this->saisir($this->m1, 1, ['Awa' => 75, 'Bakary' => 70])->assertSessionHasNoErrors();
         $this->assertSame([1, 2, 1], [$ligne()['evalues'], $ligne()['valides'], $ligne()['ouvertes']]);
-        // Note effacée dans une session ouverte : le calcul mémorisé suit.
-        $this->saisir($this->m1, 1, ['Awa' => 75, 'Bakary' => ''])->assertSessionHasNoErrors();
+        // Note retirée dans une session ouverte (case vidée : « effacer ») : le calcul mémorisé suit.
+        $this->saisir($this->m1, 1, ['Awa' => 75, 'Bakary' => ''], [], ['effacer' => [$this->eleves['Bakary'] => 1]])->assertSessionHasNoErrors();
         $this->assertSame(1, $ligne()['valides']);
     }
 
