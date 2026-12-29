@@ -29,9 +29,9 @@ class AssistantController extends Controller
         try {
             if ($provider === 'gemini' && $request->user()) {
                 // Les appels Gemini en mode agent peuvent enchaîner un appel de routage
-                // par module puis l'exécution : on élargit temporairement le budget PHP.
+                // par module puis l'exécution : le budget PHP suit le délai réglé (deux appels + marge).
                 if (function_exists('set_time_limit')) {
-                    @set_time_limit(45);
+                    @set_time_limit(max(45, 2 * max(5, (int) config('services.assistant.timeout', 20)) + 15));
                 }
 
                 $result = $agent->handle(
