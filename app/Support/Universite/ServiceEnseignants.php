@@ -109,6 +109,17 @@ class ServiceEnseignants
         return strtoupper((string) $enseignant->type_contrat_enseignant) === 'VCT';
     }
 
+    /** Établissement de l'enseignant, lu une fois par requête (la paie passe les enseignants un par un). */
+    private static function ecoleDe(Enseignant $enseignant): ?Ecole
+    {
+        $cle = 'lmd_ecole_'.(int) $enseignant->id_ecole;
+        if (!request()->attributes->has($cle)) {
+            request()->attributes->set($cle, Ecole::withoutGlobalScopes()->find($enseignant->id_ecole));
+        }
+
+        return request()->attributes->get($cle);
+    }
+
     /** Grade de l'enseignant dans la grille (« autre » s'il n'est pas renseigné). */
     public static function grade(Enseignant $enseignant): string
     {
@@ -120,9 +131,16 @@ class ServiceEnseignants
     /** Heures validées par type de cours entre deux dates (incluses). @return array<string, float> */
     public static function heures(Enseignant $enseignant, Carbon|string $du, Carbon|string $au): array
     {
-        $parType = LmdSeance::withoutGlobalScopes()->where('id_enseignant', $enseignant->id_enseignant)->where('valide', true)
-            ->whereBetween('date_seance', [Carbon::parse($du)->toDateString(), Carbon::parse($au)->toDateString()])
-            ->groupBy('type')->selectRaw('type, sum(heures) as h')->pluck('h', 'type');
+        // Une requête par période pour tous les enseignants de l'établissement (la paie les interroge un par un).
+        $periode = [Carbon::parse($du)->toDateString(), Carbon::parse($au)->toDateString()];
+        $cle = 'lmd_heures_'.(int) $enseignant->id_ecole.'_'.implode('_', $periode);
+        if (!request()->attributes->has($cle)) {
+            request()->attributes->set($cle, LmdSeance::withoutGlobalScopes()->where('id_ecole', $enseignant->id_ecole)->where('valide', true)
+                ->whereBetween('date_seance', $periode)->groupBy('id_enseignant', 'type')
+                ->selectRaw('id_enseignant, type, sum(heures) as h')->get()->groupBy('id_enseignant')
+                ->map(fn ($lignes) => $lignes->pluck('h', 'type')));
+        }
+        $parType = request()->attributes->get($cle)->get($enseignant->id_enseignant, collect());
 
         return array_map(fn ($t) => round((float) ($parType[$t] ?? 0), 2), array_combine(array_keys(self::TYPES), array_keys(self::TYPES)));
     }
@@ -135,7 +153,7 @@ class ServiceEnseignants
     /** Vacations d'un mois : heures par type × tarif du grade. */
     public static function vacations(Enseignant $enseignant, int $annee, int $mois, ?Ecole $ecole = null): array
     {
-        $grille = self::grille($ecole ?? Ecole::withoutGlobalScopes()->find($enseignant->id_ecole));
+        $grille = self::grille($ecole ?? self::ecoleDe($enseignant));
         $grade = self::grade($enseignant);
         $debut = Carbon::create($annee, $mois, 1)->startOfDay();
         $heures = self::heures($enseignant, $debut, $debut->copy()->endOfMonth());
@@ -185,7 +203,7 @@ class ServiceEnseignants
      */
     public static function complementaires(Enseignant $enseignant, int $annee, int $mois, ?Ecole $ecole = null): array
     {
-        $grille = self::grille($ecole ?? Ecole::withoutGlobalScopes()->find($enseignant->id_ecole));
+        $grille = self::grille($ecole ?? self::ecoleDe($enseignant));
         $grade = self::grade($enseignant);
         $dues = $grille['grades'][$grade]['heures_dues'];
         $taux = $grille['grades'][$grade]['complementaire'];

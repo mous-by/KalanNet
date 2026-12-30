@@ -46,9 +46,20 @@ class SubventionEtat
             return false;
         }
 
-        $ecole ??= Ecole::find($classe->idEcole);
+        $ecole ??= self::ecole((int) $classe->idEcole);
 
         return $ecole !== null && !$ecole->estPublique();
+    }
+
+    /** École d'une classe, lue une fois par requête (les listes de classes l'interrogent pour chaque classe). */
+    private static function ecole(int $idEcole): ?Ecole
+    {
+        $cle = 'subvention_ecole_'.$idEcole;
+        if (!request()->attributes->has($cle)) {
+            request()->attributes->set($cle, Ecole::find($idEcole));
+        }
+
+        return request()->attributes->get($cle);
     }
 
     /** Formule annuelle utilisée uniquement pour remplacer un frais de cas social non subventionné. */

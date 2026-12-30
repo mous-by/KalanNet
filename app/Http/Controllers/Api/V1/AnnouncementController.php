@@ -133,6 +133,7 @@ class AnnouncementController extends WebAnnouncementController
     public function publish(int $id)
     {
         $this->authorizeAnnouncementAccess('annonces_creation');
+        abort_unless($this->ownedAnnouncementQuery($id)->exists(), 404);
         $updates = $this->optionalAnnouncementColumns(['statut_annonce' => 'publie', 'date_publication' => now()]);
         if (!empty($updates)) {
             $this->ownedAnnouncementQuery($id)->update($updates);
@@ -144,6 +145,7 @@ class AnnouncementController extends WebAnnouncementController
     public function archive(int $id)
     {
         $this->authorizeAnnouncementAccess('annonces_creation');
+        abort_unless($this->ownedAnnouncementQuery($id)->exists(), 404);
         $updates = $this->optionalAnnouncementColumns(['statut_annonce' => 'archive']);
         if (!empty($updates)) {
             $this->ownedAnnouncementQuery($id)->update($updates);
