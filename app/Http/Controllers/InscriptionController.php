@@ -643,16 +643,18 @@ class InscriptionController extends Controller
         // Cohorte modulaire : la même classe suit la promotion toute sa formation (années de formation), sans
         // moyenne annuelle ni examen DEF/BAC ; la réinscription la reconduit, l'école ajuste au besoin.
         $modulaire = $sourceClasse->estModulaire();
+        // Licence (LMD) : niveau suivant du même parcours ; ni moyenne de bulletin, ni examen national.
+        $lmd = $sourceClasse->estLmd();
         $suggestedTargetClasse = !empty($data['target_classe_id'])
             ? $classes->firstWhere('id_classe', (int) $data['target_classe_id'])
-            : ($modulaire ? $sourceClasse : $this->suggestNextClasse($sourceClasse, $classes));
+            : ($modulaire ? $sourceClasse : ($lmd ? self::classeLmdSuivante($sourceClasse, $classes) : $this->suggestNextClasse($sourceClasse, $classes)));
 
         if ($suggestedTargetClasse && (int) $suggestedTargetClasse->idEcole !== (int) $idEcole) {
             throw ValidationException::withMessages(['target_classe_id' => 'La classe cible n’appartient pas à votre école.']);
         }
 
         $defaultTargetClasse = $suggestedTargetClasse ?: $sourceClasse;
-        $examLevel = $modulaire ? null : $this->nationalExamLevel($sourceClasse);
+        $examLevel = ($modulaire || $lmd) ? null : $this->nationalExamLevel($sourceClasse);
 
         $students = Eleve::where('id_ecole', $idEcole)
             ->where('etat_dossier', 0)
@@ -671,8 +673,8 @@ class InscriptionController extends Controller
 
         $threshold = $this->passageThreshold($sourceClasse);
         $decisionsCap = PropositionPassageController::decisionsCap((int) $idEcole, (int) $sourceClasse->id_classe, (int) $data['source_annee_id']);
-        $rows = $students->map(function ($student) use ($sourceClasse, $defaultTargetClasse, $suggestedTargetClasse, $data, $existingIds, $threshold, $examLevel, $decisionsCap, $modulaire) {
-            $moyenne = $modulaire ? null : $this->moyenneAnnuelle($student->id_eleve, $sourceClasse->id_classe, (int) $data['source_annee_id']);
+        $rows = $students->map(function ($student) use ($sourceClasse, $defaultTargetClasse, $suggestedTargetClasse, $data, $existingIds, $threshold, $examLevel, $decisionsCap, $modulaire, $lmd) {
+            $moyenne = ($modulaire || $lmd) ? null : $this->moyenneAnnuelle($student->id_eleve, $sourceClasse->id_classe, (int) $data['source_annee_id']);
             $resultatNational = $examLevel
                 ? $this->resultatNational($student->id_eleve, $sourceClasse->id_classe, (int) $data['source_annee_id'], $examLevel)
                 : null;
@@ -834,7 +836,7 @@ class InscriptionController extends Controller
                 }
 
                 // Cohorte modulaire : ni moyenne annuelle classique, ni examen DEF/BAC, donc jamais de « passage forcé ».
-                $modulaire = $sourceClasse->estModulaire();
+                $modulaire = $sourceClasse->estModulaire() || $sourceClasse->estLmd();
                 $moyenne = $modulaire ? null : $this->moyenneAnnuelle($eleve->id_eleve, $sourceClasse->id_classe, (int) $data['source_annee_id']);
                 $examLevel = $modulaire ? null : $this->nationalExamLevel($sourceClasse);
                 $resultatNational = $examLevel
@@ -1110,6 +1112,15 @@ class InscriptionController extends Controller
         }
 
         return 'redoublant';
+    }
+
+    /** Licence : L1 INFO -> L2 INFO, même groupe s'il existe (L1 INFO G2 -> L2 INFO G2) ; après la L3, aucune. */
+    public static function classeLmdSuivante(Classe $sourceClasse, $classes): ?Classe
+    {
+        $suivantes = $classes->filter(fn ($c) => $c->estLmd() && (int) $c->id_lmd_parcours === (int) $sourceClasse->id_lmd_parcours
+            && (int) $c->niveau_lmd === (int) $sourceClasse->niveau_lmd + 1);
+
+        return $suivantes->first(fn ($c) => (string) $c->groupe === (string) $sourceClasse->groupe) ?? $suivantes->first();
     }
 
     private function suggestNextClasse(Classe $sourceClasse, $classes): ?Classe

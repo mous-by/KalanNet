@@ -469,6 +469,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/parcours/{id}', 'maquette')->whereNumber('id')->name('.maquette');
         Route::put('/parcours/{id}', 'parcoursUpdate')->whereNumber('id')->name('.parcours.update');
         Route::delete('/parcours/{id}', 'parcoursDestroy')->whereNumber('id')->name('.parcours.destroy');
+        Route::get('/parcours/{id}/excel', 'maquetteExcel')->whereNumber('id')->name('.maquette.excel');
+        Route::post('/parcours/{id}/import', 'maquetteImport')->whereNumber('id')->name('.maquette.import');
         Route::post('/parcours/{id}/ue', 'ueStore')->whereNumber('id')->name('.ue.store');
         Route::put('/ue/{id}', 'ueUpdate')->whereNumber('id')->name('.ue.update');
         Route::delete('/ue/{id}', 'ueDestroy')->whereNumber('id')->name('.ue.destroy');

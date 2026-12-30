@@ -26,6 +26,17 @@
             <div>
                 <h5 class="fw-bold mb-1">Maquette – {{ $parcours->code }} · {{ $parcours->nom }}</h5>
                 <div class="small text-muted">{{ collect([$parcours->domaine, $parcours->mention])->filter()->implode(' / ') ?: 'Domaine et mention à préciser' }} · Licence, 6 semestres de {{ $attendus }} crédits</div>
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    <a href="{{ route('configuration.universite.maquette.excel', $parcours->id_parcours) }}" class="btn btn-sm btn-outline-success"><i class="bi bi-file-earmark-excel me-1"></i>Télécharger en Excel</a>
+                    @if($peutParametrer)
+                        <form method="POST" action="{{ route('configuration.universite.maquette.import', $parcours->id_parcours) }}" enctype="multipart/form-data" class="d-flex gap-1 align-items-center">
+                            @csrf
+                            <input type="file" name="fichier" accept=".xlsx,.xls" class="form-control form-control-sm" required aria-label="Fichier Excel de la maquette">
+                            <button class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-upload me-1"></i>Importer</button>
+                        </form>
+                    @endif
+                </div>
+                <div class="form-text">Le fichier se télécharge rempli avec la maquette actuelle : complétez-le, puis importez-le. Les UE et éléments existants sont mis à jour, rien n'est supprimé.</div>
             </div>
             <div class="d-flex flex-wrap gap-1" role="navigation" aria-label="Semestres">
                 @foreach(range(1, 6) as $s)

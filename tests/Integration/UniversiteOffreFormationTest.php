@@ -130,4 +130,103 @@ class UniversiteOffreFormationTest extends IntegrationTestCase
         $this->assertTrue(\App\Support\Universite\Acces::peutParametrer(auth()->user()));
         $this->assertStringContainsString('enseignement_superieur', file_get_contents(resource_path('views/configuration/partials/ecole-modal.blade.php')));
     }
+
+    public function test_maquette_en_excel_telechargee_puis_reimportee(): void
+    {
+        $parcours = LmdParcours::create(['id_ecole' => $this->ecole, 'code' => 'ZTXL', 'nom' => 'ZTEST Excel']);
+        $this->get(route('configuration.universite.maquette.excel', $parcours->id_parcours))->assertOk()->assertDownload('maquette_ztxl.xlsx');
+        $url = route('configuration.universite.maquette.import', $parcours->id_parcours);
+
+        // Une ligne fausse : rien n'est importé.
+        $this->post($url, ['fichier' => $this->fichier([
+            [1, 'UEF1.1', 'Algorithmique', 'Fondamentale', 'Non', 'ALGO1', 'Algorithmique 1', 4, null, 20, 15, 10, 30],
+            [7, 'UEF7', 'Master', '', '', '', 'Hors licence', 2],
+        ])])->assertSessionHas('error');
+        $this->assertSame(0, LmdUe::where('id_parcours', $parcours->id_parcours)->count());
+
+        $this->post($url, ['fichier' => $this->fichier([
+            [1, 'uef1.1', 'Algorithmique', 'Fondamentale', 'Non', 'ALGO1', 'Algorithmique 1', 4, null, 20, 15, 10, 30],
+            [1, 'UEF1.1', '', '', '', '', 'Programmation C', 2, '1,5'],
+            [2, 'PT2', 'Projet tutoré', 'méthodologique', 'Oui', '', 'Projet', 6],
+        ])])->assertSessionHas('success');
+        $ue = LmdUe::where('id_parcours', $parcours->id_parcours)->where('code', 'UEF1.1')->with('ecues')->firstOrFail();
+        $this->assertSame(6, $ue->credits());
+        $this->assertSame(1.5, $ue->ecues[1]->poids());
+        $pt = LmdUe::where('id_parcours', $parcours->id_parcours)->where('code', 'PT2')->firstOrFail();
+        $this->assertSame('methodologique', $pt->nature);
+        $this->assertTrue($pt->non_compensable);
+
+        // Réimport : mise à jour par code (ou intitulé), sans doublon ni suppression.
+        $this->post($url, ['fichier' => $this->fichier([
+            [1, 'UEF1.1', 'Algorithmique et programmation', 'Fondamentale', 'Non', 'ALGO1', 'Algorithmique 1', 5],
+            [1, 'UEF1.1', '', '', '', '', 'programmation c', 1],
+        ])])->assertSessionHas('success');
+        $ue->refresh()->load('ecues');
+        $this->assertSame('Algorithmique et programmation', $ue->intitule);
+        $this->assertCount(2, $ue->ecues);
+        $this->assertSame(6, $ue->credits());
+        $this->assertTrue(LmdUe::whereKey($pt->id_ue)->exists());
+    }
+
+    public function test_reinscription_vers_le_niveau_suivant_du_meme_parcours(): void
+    {
+        $info = LmdParcours::create(['id_ecole' => $this->ecole, 'code' => 'ZTRI', 'nom' => 'ZTEST Réseaux']);
+        $autre = LmdParcours::create(['id_ecole' => $this->ecole, 'code' => 'ZTAU', 'nom' => 'ZTEST Autre']);
+        $classe = fn ($p, $n, $g = null) => Classe::create(['idEcole' => $this->ecole, 'nom_classe' => \App\Http\Controllers\UniversiteController::nomClasse($n, $p->code, $g),
+            'ordreEnseignement' => Classe::ORDRE_SUPERIEUR, 'mode_evaluation' => Classe::MODE_LMD, 'id_lmd_parcours' => $p->id_parcours, 'niveau_lmd' => $n, 'groupe' => $g]);
+        $l1 = $classe($info, 1);
+        $l1g2 = $classe($info, 1, 'G2');
+        $classe($autre, 2);
+        $l2 = $classe($info, 2);
+        $l2g2 = $classe($info, 2, 'G2');
+        $l3 = $classe($info, 3);
+        $toutes = Classe::where('idEcole', $this->ecole)->get();
+
+        $suivante = \App\Http\Controllers\InscriptionController::class;
+        $this->assertSame($l2->id_classe, $suivante::classeLmdSuivante($l1, $toutes)?->id_classe);
+        $this->assertSame($l2g2->id_classe, $suivante::classeLmdSuivante($l1g2, $toutes)?->id_classe);
+        $this->assertSame($l3->id_classe, $suivante::classeLmdSuivante($l2g2, $toutes)?->id_classe);   // pas de L3 G2 : la L3
+        $this->assertNull($suivante::classeLmdSuivante($l3, $toutes));
+
+        $annees = \App\Models\AnneeScolaire::orderBy('date_debut')->get();
+        if ($annees->count() < 2) {
+            $this->markTestSkipped('Il faut deux années scolaires.');
+        }
+        $this->post(route('inscriptions.reinscription.preview'), [
+            'source_classe_id' => $l1->id_classe, 'source_annee_id' => $annees[$annees->count() - 2]->id_anneeScolaire,
+            'target_annee_id' => $annees->last()->id_anneeScolaire,
+        ])->assertOk()->assertSee('L2 ZTRI');
+    }
+
+    public function test_carte_d_etudiant_avec_parcours_et_niveau(): void
+    {
+        $parcours = LmdParcours::create(['id_ecole' => $this->ecole, 'code' => 'ZTCA', 'nom' => 'ZTEST Banque et finance']);
+        $classe = Classe::create(['idEcole' => $this->ecole, 'nom_classe' => 'L2 ZTCA', 'ordreEnseignement' => Classe::ORDRE_SUPERIEUR,
+            'mode_evaluation' => Classe::MODE_LMD, 'id_lmd_parcours' => $parcours->id_parcours, 'niveau_lmd' => 2]);
+        $eleve = new \App\Models\Eleve(['nom_eleve' => 'ZTEST', 'prenom_eleve' => 'Awa']);
+        foreach (['elegant', 'recto_verso'] as $modele) {
+            $html = view('pdf.cartes_scolaires', [
+                'eleves' => collect([$eleve]), 'classe' => $classe, 'annee' => \App\Models\AnneeScolaire::first(), 'ecole' => null,
+                'config' => ['template' => $modele, 'primary_color' => '#1e3a8a', 'secondary_color' => '#3b82f6', 'card_title' => "CARTE D'IDENTITÉ SCOLAIRE", 'signature_label' => 'Le Directeur',
+                    'signature_image' => null, 'show_mali_flag' => false, 'mali_flag_style' => 'corner', 'show_school_logo' => false, 'show_qr' => false],
+                'qrCodes' => [], 'schoolName' => 'École', 'schoolLogoPath' => null, 'adminPhone' => null,
+            ])->render();
+            $this->assertStringContainsString('CARTE D’ÉTUDIANT', $html, $modele);
+            $this->assertStringContainsString('ZTEST Banque et finance', $html, $modele);
+            $this->assertStringContainsString('Année universitaire', $html, $modele);
+            $this->assertStringNotContainsString('lib">Année scolaire', $html, $modele);
+        }
+    }
+
+    private function fichier(array $lignes): \Illuminate\Http\UploadedFile
+    {
+        $classeur = new \PhpOffice\PhpSpreadsheet\Spreadsheet;
+        $feuille = $classeur->getActiveSheet();
+        $feuille->fromArray(array_column(\App\Support\Universite\ExcelMaquette::COLONNES, 1), null, 'A1');
+        $feuille->fromArray($lignes, null, 'A2', true);
+        $chemin = tempnam(sys_get_temp_dir(), 'lmd').'.xlsx';
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($classeur))->save($chemin);
+
+        return new \Illuminate\Http\UploadedFile($chemin, 'maquette.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+    }
 }

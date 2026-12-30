@@ -25,6 +25,13 @@
     $nomEcole = ArabePdf::texte($schoolName);
     $nomLong = mb_strlen((string) $schoolName) > 44;
     $titre = $config['card_title'];
+    // Licence (LMD) : carte d'étudiant, avec le parcours et le niveau.
+    $lmd = method_exists($classe, 'estLmd') && $classe->estLmd();
+    $parcoursLmd = $lmd ? \App\Models\LmdParcours::withoutGlobalScopes()->find($classe->id_lmd_parcours)?->nom : null;
+    $niveauLmd = $lmd ? (\App\Http\Controllers\UniversiteController::NIVEAUX[(int) $classe->niveau_lmd] ?? null) : null;
+    if ($lmd && in_array(trim((string) $titre), ['', 'CARTE D’IDENTITÉ SCOLAIRE', __('cartes.card_title_default')], true)) {
+        $titre = 'CARTE D’ÉTUDIANT';
+    }
     $logo = $config['show_school_logo'] ? $schoolLogoPath : null;
     $filiere = $classe->filiere?->nom_filiere ?? null;
     // Série en clair et en majuscules (ll → LL, ses → SES, lat → TAL…).

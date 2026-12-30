@@ -219,6 +219,67 @@ class UniversiteController extends Controller
         return $data;
     }
 
+    /** Maquette en Excel, déjà remplie (deux lignes d'exemple si elle est vide), à compléter puis réimporter. */
+    public function maquetteExcel(int $id)
+    {
+        $this->autoriser();
+        $parcours = LmdParcours::findOrFail($id);
+        $classeur = app(\App\Support\Universite\ExcelMaquette::class)->classeur($parcours);
+
+        return response()->streamDownload(function () use ($classeur) {
+            (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($classeur))->save('php://output');
+        }, 'maquette_'.\Illuminate\Support\Str::slug($parcours->code, '_').'.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    public function maquetteImport(Request $request, int $id)
+    {
+        $ecole = $this->autoriser(true);
+        $parcours = LmdParcours::findOrFail($id);
+        $request->validate(['fichier' => 'required|file|mimes:xlsx,xls|max:5120'], [
+            'fichier.required' => 'Choisissez le fichier Excel à importer.',
+            'fichier.mimes' => 'Le fichier doit être au format Excel (.xlsx ou .xls).',
+        ]);
+
+        $lu = app(\App\Support\Universite\ExcelMaquette::class)->lire($request->file('fichier')->getRealPath());
+        if ($lu['erreurs']) {
+            return back()->with('error', 'Rien n\'a été importé. À corriger : '.implode(' ', array_slice($lu['erreurs'], 0, 15)));
+        }
+
+        $bilan = ['ue' => 0, 'ajoutes' => 0, 'modifies' => 0];
+        DB::transaction(function () use ($lu, $parcours, $ecole, &$bilan) {
+            foreach ($lu['ues'] as $ligne) {
+                $ecues = $ligne['ecues'];
+                unset($ligne['ecues']);
+                $ue = LmdUe::query()->where('id_parcours', $parcours->id_parcours)->where('code', $ligne['code'])->first();
+                if ($ue) {
+                    $ue->update($ligne);
+                } else {
+                    $ue = LmdUe::create($ligne + ['id_ecole' => $ecole->idEcole, 'id_parcours' => $parcours->id_parcours,
+                        'ordre' => (int) LmdUe::query()->where('id_parcours', $parcours->id_parcours)->where('semestre', $ligne['semestre'])->max('ordre') + 1]);
+                }
+                $bilan['ue']++;
+                foreach ($ecues as $e) {
+                    $existant = LmdEcue::query()->where('id_ue', $ue->id_ue)
+                        ->where(fn ($q) => $e['code'] ? $q->where('code', $e['code']) : $q->whereRaw('lower(intitule) = ?', [mb_strtolower($e['intitule'])]))
+                        ->first();
+                    if ($existant) {
+                        $existant->update($e);
+                        $bilan['modifies']++;
+                    } else {
+                        LmdEcue::create($e + ['id_ecole' => $ecole->idEcole, 'id_ue' => $ue->id_ue,
+                            'ordre' => (int) LmdEcue::query()->where('id_ue', $ue->id_ue)->max('ordre') + 1]);
+                        $bilan['ajoutes']++;
+                    }
+                }
+            }
+        });
+
+        return redirect()->route('configuration.universite.maquette', $parcours->id_parcours)
+            ->with('success', "Import terminé : {$bilan['ue']} UE, {$bilan['ajoutes']} élément(s) ajouté(s), {$bilan['modifies']} mis à jour. Vérifiez les 30 crédits de chaque semestre.");
+    }
+
     private function retourMaquette(int $idParcours, int $semestre, string $message)
     {
         return redirect()->to(route('configuration.universite.maquette', $idParcours).'#s'.$semestre)->with('success', $message);

@@ -20,13 +20,16 @@
         <div class="prenom">{{ \App\Support\ArabePdf::texte($eleve->prenom_eleve) }}</div>
         <div class="nom">{{ \App\Support\ArabePdf::texte($eleve->nom_eleve) }}</div>
         @if($naissance || ($lieuNaissance ?? null))<div><span class="lib">Date et lieu de naissance :</span> {{ $naissance }}{{ $naissance && ($lieuNaissance ?? null) ? ' à ' : '' }}{{ ($lieuNaissance ?? null) ? \App\Support\ArabePdf::texte($lieuNaissance) : '' }}</div>@endif
-        @if($modele === 'sante')
+        @if($lmd ?? false)
+            @if($parcoursLmd)<div><span class="lib">Parcours :</span> {{ $parcoursLmd }}</div>@endif
+            <div><span class="lib">Niveau :</span> {{ $niveauLmd ?? $classe->nom_classe }}</div>
+        @elseif($modele === 'sante')
             @if($filiere)<div><span class="lib">Filière :</span> {{ $filiere }}</div>@endif
             <div><span class="lib">Niveau :</span> {{ $classe->nom_classe }}</div>
         @else
             <div><span class="lib">Classe :</span> {{ $classe->nom_classe }}</div>
         @endif
-        <div class="annee-scolaire"><span class="lib">Année scolaire :</span> <span style="white-space: nowrap;">{{ $annee->annee }}</span></div>
+        <div class="annee-scolaire"><span class="lib">{{ ($lmd ?? false) ? 'Année universitaire' : 'Année scolaire' }} :</span> <span style="white-space: nowrap;">{{ $annee->annee }}</span></div>
     </div>
 
     @if($qrCode)
