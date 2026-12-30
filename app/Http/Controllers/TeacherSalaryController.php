@@ -855,13 +855,20 @@ class TeacherSalaryController extends Controller
             ];
 
         if ($user->droit === 'SupAdmin') {
-            return $this->sources();
+            return \App\Support\ProfilEcole::exclut('emargements', $user) && $this->ecoleLicence()
+                ? ['cours_lmd' => $this->sources()['cours_lmd']]
+                : $this->sources();
         }
 
         $permissionBySource['cours_lmd'] = [...$permissionBySource['emargement'], 'universite_seances_validation'];
         $available = collect($this->sources())
             ->filter(fn ($label, $source) => in_array($user->droit, ['Admin'], true) && $source === 'cours_lmd' || $user->userHasAnyPermission($permissionBySource[$source]))
             ->all();
+
+        // Supérieur : ni émargements ni cahier de présence, les heures viennent des séances de cours.
+        if (\App\Support\ProfilEcole::exclut('emargements', $user) && $this->ecoleLicence()) {
+            return ['cours_lmd' => $this->sources()['cours_lmd']];
+        }
 
         // École modulaire : pas de cahier de présence, les heures viennent des émargements.
         if (\App\Support\ProfilEcole::exclut('presences', $user)) {

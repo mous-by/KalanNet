@@ -263,8 +263,13 @@
                 @if ($user->droit === 'SupAdmin' || $user->userHasAnyPermission(['enseignants_creation', 'enseignants_création']))
                     <li><a href="{{ route('enseignants.create') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.add_teacher') }}</a></li>
                 @endif
-                @if ($user->droit === 'SupAdmin' || $user->userHasPermission('emargement_faire'))
+                @if (($user->droit === 'SupAdmin' || $user->userHasPermission('emargement_faire')) && !$sansObjet('emargements'))
                     <li><a href="{{ route('enseignants.emargements') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.emargements') }}</a></li>
+                @endif
+                {{-- Supérieur : séances de cours (CM, TD, TP) et service des enseignants, à la place des émargements. --}}
+                @if (session('idEcole') && $sansObjet('emargements') && \App\Support\Universite\Acces::peutSaisirSeances($user))
+                    <li><a href="{{ route('universite.seances') }}"><i class="bi bi-circle"></i>Séances de cours</a></li>
+                    <li><a href="{{ route('universite.enseignants') }}"><i class="bi bi-circle"></i>Service et grades</a></li>
                 @endif
                 @if (($user->droit === 'SupAdmin' || $user->userHasPermission('presence_apercu')) && !$sansObjet('presences'))
                     <li><a href="{{ route('enseignants.presences') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.attendance_book') }}</a></li>
@@ -302,7 +307,7 @@
                 @if ($showOfficialPrograms && ($user->userHasAnyPermission(['programmes_apercu', 'programme_apercu', 'appercu_programm', 'programmes_pdf', 'voir_pdf_programme', 'programmes_creation', 'programme_création', 'programmes_modification', 'programme_modification', 'programmes_supprimer', 'programme_supprimer']) || $user->droit === 'SupAdmin'))
                 <li><a href="{{ route('programmes.index') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.official_programs') }}</a></li>
                 @endif
-                @if ($user->droit === 'enseignant' || $user->userHasPermission('classes_apercu') || $user->userHasPermission('enseignants_emploi') || $user->userHasPermission('planning_apercu'))
+                @if (($user->droit === 'enseignant' || $user->userHasPermission('classes_apercu') || $user->userHasPermission('enseignants_emploi') || $user->userHasPermission('planning_apercu')) && !$sansObjet('emplois_du_temps'))
                 <li><a href="{{ route('pedagogie.timetable') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.timetable') }}</a></li>
                 @endif
             </ul>
@@ -346,14 +351,6 @@
             <a href="{{ route('universite.index') }}">
                 <div class="parent-icon"><i class="bi bi-bank"></i></div>
                 <div class="menu-title">Licence : notes et résultats</div>
-            </a>
-        </li>
-        @endif
-        @if(session('idEcole') && \App\Support\Universite\Acces::peutSaisirSeances($user))
-        <li>
-            <a href="{{ route('universite.enseignants') }}">
-                <div class="parent-icon"><i class="bi bi-person-badge"></i></div>
-                <div class="menu-title">Licence : cours et service</div>
             </a>
         </li>
         @endif
@@ -426,7 +423,7 @@
                     $isFondamentale = $user->ecole && in_array($user->ecole->typeEcole, ['Fondamentale I', 'Fondamentale II', 'Fondamental I', 'Fondamental II', 'Collège']);
                     $isEcolePublique = (bool) $user->ecole?->estPublique();
                 @endphp
-                @if (!$isFondamentale && !$isEcolePublique && ($user->droit === 'SupAdmin' || $user->userHasAnyPermission(['subventions_etat_apercu', 'paiements_apercu'])))
+                @if (!$isFondamentale && !$isEcolePublique && !$sansObjet('subventions') && ($user->droit === 'SupAdmin' || $user->userHasAnyPermission(['subventions_etat_apercu', 'paiements_apercu'])))
                 <li><a href="{{ route('finances.subventions-etat') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.state_subsidies') }}</a></li>
                 @endif
                 @if ($user->userHasPermission('historique_paiement_apercu'))

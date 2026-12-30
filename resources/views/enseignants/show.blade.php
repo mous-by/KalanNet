@@ -42,7 +42,7 @@
                     <h4 class="fw-bold mb-1">{{ $enseignant->nom_prenom_enseignant }}</h4>
                     <p class="text-muted mb-2">{{ $enseignant->diplome_enseignant }}</p>
                     <div class="mb-4">
-                        <span class="badge bg-light text-primary border border-primary-subtle px-3 py-2">{{ $enseignant->specialite ?: 'Polyvalent' }}</span>
+                        <span class="badge bg-light text-primary border border-primary-subtle px-3 py-2">{{ $enseignant->specialite ?: ($licence ? ($licence['grade'] ?? 'Enseignant') : 'Polyvalent') }}</span>
                         <span class="badge bg-light text-dark border px-3 py-2">{{ $enseignant->matricule ?: 'Matricule non défini' }}</span>
                     </div>
                     
@@ -100,12 +100,23 @@
                         <li class="nav-item">
                             <button class="nav-link px-4" data-bs-toggle="pill" data-bs-target="#experience">Expérience</button>
                         </li>
+                        @if($licence)
+                        <li class="nav-item">
+                            <button class="nav-link px-4" data-bs-toggle="pill" data-bs-target="#licence-enseignements">Enseignements</button>
+                        </li>
+                        @else
                         <li class="nav-item">
                             <button class="nav-link px-4" data-bs-toggle="pill" data-bs-target="#classes">Classes & Matières</button>
                         </li>
+                        @endif
                         <li class="nav-item">
                             <button class="nav-link px-4" data-bs-toggle="pill" data-bs-target="#bulletin">Bulletin du mois</button>
                         </li>
+                        @if($licence)
+                        <li class="nav-item">
+                            <button class="nav-link px-4" data-bs-toggle="pill" data-bs-target="#licence-seances">Séances de cours</button>
+                        </li>
+                        @else
                         <li class="nav-item">
                             <button class="nav-link px-4" data-bs-toggle="pill" data-bs-target="#emargements">Émargements</button>
                         </li>
@@ -115,6 +126,7 @@
                         <li class="nav-item">
                             <button class="nav-link px-4" data-bs-toggle="pill" data-bs-target="#presences">Présences</button>
                         </li>
+                        @endif
                     </ul>
                 </div>
                 <div class="card-body p-4">
@@ -132,7 +144,7 @@
                                 </div>
                                 <div class="col-md-6">
                                     <label class="text-muted small text-uppercase fw-bold d-block mb-1">Spécialité</label>
-                                    <p class="fw-bold text-dark">{{ $enseignant->specialite ?: 'Polyvalent' }}</p>
+                                    <p class="fw-bold text-dark">{{ $enseignant->specialite ?: ($licence ? 'Non renseignée' : 'Polyvalent') }}</p>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="text-muted small text-uppercase fw-bold d-block mb-1">Ancienneté</label>
@@ -195,7 +207,9 @@
                                 <h5 class="fw-bold mb-0">Expérience professionnelle</h5>
                                 <div class="d-flex gap-2">
                                     <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ route('enseignants.fiche-actualisation', $enseignant->id_enseignant) }}"><i class="bi bi-file-earmark-pdf me-1"></i>Fiche d'actualisation</a>
+                                    @unless($licence)
                                     <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ route('pedagogie.timetable.individuel', ['id' => $enseignant->id_enseignant, 'affichage' => 1]) }}"><i class="bi bi-calendar-week me-1"></i>Emploi du temps individuel</a>
+                                    @endunless
                                     @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('enseignants_modification'))
                                         <form method="POST" action="{{ route('enseignants.actualiser', $enseignant->id_enseignant) }}">@csrf
                                             <button class="btn btn-sm btn-outline-success" title="La fiche signée a été reçue"><i class="bi bi-check2-circle me-1"></i>Fiche reçue</button></form>
@@ -227,6 +241,55 @@
                                 </form>
                             @endif
                         </div>
+                        @if($licence)
+                            @php $hh = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, ',', ' '), '0'), ','); $b = $licence['bilan']; @endphp
+                            <div class="tab-pane fade" id="licence-enseignements">
+                                <div class="d-flex justify-content-between flex-wrap gap-2 mb-3">
+                                    <h5 class="fw-bold mb-0">Enseignements · {{ $licence['annee']?->annee }}</h5>
+                                    <a href="{{ route('universite.enseignants', ['annee' => $licence['annee']?->id_anneeScolaire]) }}" class="btn btn-sm btn-outline-secondary">Service et grades</a>
+                                </div>
+                                @if($b)
+                                    <div class="row g-3 mb-3">
+                                        <div class="col-6 col-md-3"><div class="theme-icon-soft rounded-3 p-3 h-100"><small class="text-muted text-uppercase fw-bold">Grade</small><h6 class="mb-0 fw-bold">{{ $licence['grade'] ?? 'À renseigner' }}</h6></div></div>
+                                        <div class="col-6 col-md-3"><div class="theme-icon-soft rounded-3 p-3 h-100"><small class="text-muted text-uppercase fw-bold">Éq. TD</small><h5 class="mb-0 fw-bold">{{ $hh($b['equivalent_td']) }} h</h5></div></div>
+                                        <div class="col-6 col-md-3"><div class="theme-icon-soft rounded-3 p-3 h-100"><small class="text-muted text-uppercase fw-bold">{{ $b['dues'] !== null ? 'Heures dues' : 'Heures faites' }}</small><h5 class="mb-0 fw-bold">{{ $hh($b['dues'] ?? $b['heures']) }} h</h5></div></div>
+                                        <div class="col-6 col-md-3"><div class="theme-icon-soft rounded-3 p-3 h-100"><small class="text-muted text-uppercase fw-bold">À payer (année)</small><h5 class="mb-0 fw-bold">{{ $b['a_payer'] !== null ? number_format($b['a_payer'], 0, ',', ' ').' F' : '—' }}</h5></div></div>
+                                    </div>
+                                @endif
+                                <div class="table-responsive">
+                                    <table class="table table-bordered align-middle mb-0">
+                                        <thead><tr><th>Classe</th><th>Élément constitutif</th>@foreach(\App\Support\Universite\ServiceEnseignants::TYPES as $t => $l)<th class="text-center">{{ $t }}</th>@endforeach</tr></thead>
+                                        <tbody>
+                                            @forelse($licence['enseignements'] as $ens)
+                                                <tr><td>{{ $ens['classe'] }}</td><td>{{ $ens['ecue'] }}</td>@foreach($ens['par_type'] as $h)<td class="text-center">{{ $hh($h) }}</td>@endforeach</tr>
+                                            @empty
+                                                <tr><td colspan="5" class="text-center text-muted">Aucune séance validée cette année.</td></tr>
+                                            @endforelse
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="tab-pane fade" id="licence-seances">
+                                <div class="d-flex justify-content-between flex-wrap gap-2 mb-3">
+                                    <h5 class="fw-bold mb-0">Dernières séances</h5>
+                                    <a href="{{ route('universite.seances', ['annee' => $licence['annee']?->id_anneeScolaire, 'enseignant' => $enseignant->id_enseignant]) }}" class="btn btn-sm btn-outline-secondary">Toutes les séances</a>
+                                </div>
+                                <div class="table-responsive">
+                                    <table class="table table-bordered align-middle mb-0">
+                                        <thead><tr><th>Date</th><th>Classe</th><th>Élément constitutif</th><th class="text-center">Type</th><th class="text-center">Heures</th><th class="text-center">Statut</th></tr></thead>
+                                        <tbody>
+                                            @forelse($licence['seances'] as $se)
+                                                <tr><td>{{ $se->date_seance->format('d/m/Y') }}</td><td>{{ $se->classe?->nom_classe }}</td><td>{{ $se->ecue?->intitule }}</td><td class="text-center">{{ $se->type }}</td><td class="text-center">{{ $hh($se->heures) }}</td>
+                                                    <td class="text-center">{!! $se->valide ? '<span class="badge bg-success">Validée</span>' : '<span class="badge bg-warning text-dark">À valider</span>' !!}</td></tr>
+                                            @empty
+                                                <tr><td colspan="6" class="text-center text-muted">Aucune séance cette année.</td></tr>
+                                            @endforelse
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        @endif
+                        @unless($licence)
                         <div class="tab-pane fade" id="classes">
                             <div class="table-responsive">
                                 <table class="table table-striped table-bordered align-middle mb-0">
@@ -253,6 +316,7 @@
                                 </table>
                             </div>
                         </div>
+                        @endunless
                         <div class="tab-pane fade" id="bulletin">
                             <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
                                 <div>
@@ -309,7 +373,8 @@
                                     <tbody>
                                         <tr>
                                             <td class="fw-bold">{{ $enseignant->type_contrat_enseignant }}</td>
-                                            <td>{{ $enseignant->type_contrat_enseignant === 'VCT' ? 'Émargements validés' : 'Salaire mensuel' }}</td>
+                                            <td>{{ $enseignant->type_contrat_enseignant === 'VCT' ? ($licence ? 'Séances validées' : 'Émargements validés') : 'Salaire mensuel' }}@if(!empty($monthlyBulletin['detail']))<div class="small text-muted">{{ $monthlyBulletin['detail'] }}</div>@endif
+                                                @if(!empty($monthlyBulletin['complementaires']))<div class="small text-muted">{{ $monthlyBulletin['complementaires']['libelle'] }}</div>@endif</td>
                                             <td class="text-end">{{ number_format($monthlyBulletin['hours'], 2, ',', ' ') }}</td>
                                             <td class="text-end">{{ number_format($enseignant->salaire_enseignant ?? 0, 0, ',', ' ') }} F</td>
                                             <td class="text-end">{{ number_format($enseignant->prix_heure ?? 0, 0, ',', ' ') }} F</td>
@@ -318,6 +383,7 @@
                                 </table>
                             </div>
                         </div>
+                        @unless($licence)
                         <div class="tab-pane fade" id="emargements">
                             <div class="row g-3 mb-4">
                                 <div class="col-md-4">
@@ -520,6 +586,7 @@
                                     Voir toutes les présences
                                 </a>
                             </div>
+                        @endunless
                         </div>
                     </div>
                 </div>
@@ -546,9 +613,13 @@
                         <div class="teacher-badge-head">
                             <div>RÉPUBLIQUE DU MALI</div>
                             <div class="teacher-badge-motto"><span>Un Peuple</span> - <span>Un But</span> - <span>Une Foi</span></div>
+                            @if($licence)
+                            <div class="teacher-badge-ministry">{{ mb_strtoupper($licence['tutelle']) }}</div>
+                            @else
                             <div class="teacher-badge-ministry">MINISTÈRE DE L'ÉDUCATION NATIONALE</div>
                             <div class="teacher-badge-admin">{{ $enseignant->ecole?->academieRef?->nom_academie ?? $enseignant->ecole?->academie ?? 'Académie non renseignée' }}</div>
                             <div class="teacher-badge-admin">{{ $enseignant->ecole?->capRef?->nom_cap ?? $enseignant->ecole?->cap ?? 'CAP non renseigné' }}</div>
+                            @endif
                             <div class="teacher-badge-school">{{ session('nomEcole') ?: ($enseignant->ecole->nomEcole ?? 'École') }}</div>
                             <div class="teacher-badge-title">CARTE PROFESSIONNELLE</div>
                         </div>
@@ -565,7 +636,10 @@
                                 <div class="teacher-badge-name">{{ $enseignant->nom_prenom_enseignant }}</div>
                                 <div class="teacher-badge-line"><strong>Mat.</strong><span>{{ $enseignant->matricule ?: 'Non renseigné' }}</span></div>
                                 <div class="teacher-badge-line"><strong>Contrat</strong><span>{{ $enseignant->type_contrat_enseignant ?: 'N/A' }}</span></div>
-                                <div class="teacher-badge-line"><strong>Spécialité</strong><span>{{ $enseignant->specialite ?: 'Polyvalent' }}</span></div>
+                                @if($licence && $licence['grade'])
+                                <div class="teacher-badge-line"><strong>Grade</strong><span>{{ $licence['grade'] }}</span></div>
+                                @endif
+                                <div class="teacher-badge-line"><strong>Spécialité</strong><span>{{ $enseignant->specialite ?: ($licence ? 'Non renseignée' : 'Polyvalent') }}</span></div>
                                 <div class="teacher-badge-line"><strong>Tél.</strong><span>{{ $enseignant->telephone_enseignant ?: 'Non renseigné' }}</span></div>
                             </div>
                         </div>
@@ -606,7 +680,7 @@
         </div>
         <div>
             <h1>{{ $enseignant->nom_prenom_enseignant }}</h1>
-            <p>{{ $enseignant->specialite ?: 'Enseignant polyvalent' }}</p>
+            <p>{{ $enseignant->specialite ?: ($licence ? ($licence['grade'] ?? 'Enseignant') : 'Enseignant polyvalent') }}</p>
             <p>Matricule : <strong>{{ $enseignant->matricule ?: 'N/A' }}</strong></p>
         </div>
     </div>
@@ -633,6 +707,21 @@
         </div>
     @endif
 
+    @if($licence)
+    <div class="print-section">
+        <h2>Enseignements · {{ $licence['annee']?->annee }}</h2>
+        <table>
+            <thead><tr><th>Classe</th><th>Élément constitutif</th>@foreach(\App\Support\Universite\ServiceEnseignants::TYPES as $t => $l)<th>{{ $t }}</th>@endforeach</tr></thead>
+            <tbody>
+                @forelse($licence['enseignements'] as $ens)
+                    <tr><td>{{ $ens['classe'] }}</td><td>{{ $ens['ecue'] }}</td>@foreach($ens['par_type'] as $h)<td>{{ rtrim(rtrim(number_format((float) $h, 2, ',', ' '), '0'), ',') }}</td>@endforeach</tr>
+                @empty
+                    <tr><td colspan="5">Aucune séance validée cette année.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+    @else
     <div class="print-section">
         <h2>Affectations pédagogiques</h2>
         <table>
@@ -658,6 +747,7 @@
             </tbody>
         </table>
     </div>
+    @endif
 </div>
 
 <style>

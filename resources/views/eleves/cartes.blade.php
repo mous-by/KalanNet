@@ -55,7 +55,7 @@
                     <h6 class="fw-bold mb-3">{{ __('cartes.workshop_title') }}</h6>
                     <label class="form-label fw-bold">{{ __('cartes.model_label') }}</label>
                     <div class="row g-3">
-                        @foreach(\App\Support\ModelesCarte::MODELES as $value => $infos)
+                        @foreach(\App\Support\ModelesCarte::pourEcole(\App\Models\Ecole::withoutGlobalScopes()->find(session('idEcole') ?: auth()->user()->idEcole)) as $value => $infos)
                             <div class="col-sm-6 col-lg-4">
                                 <label class="card-template-option d-flex flex-column">
                                     <img src="{{ asset('assets/images/cartes/'.$value.'.png') }}" alt="" class="carte-vignette mb-2" loading="lazy">

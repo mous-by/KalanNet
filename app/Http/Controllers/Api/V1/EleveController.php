@@ -374,7 +374,7 @@ class EleveController extends WebEleveController
             'annees' => AnneeScolaire::orderByDesc('id_anneeScolaire')->get(),
             'eleves' => $eleves,
             // Modèles de carte (application mobile ≥ vc19) : nom, description, couleurs, vignette.
-            'modeles' => collect(\App\Support\ModelesCarte::MODELES)->map(fn ($m, $code) => [
+            'modeles' => collect(\App\Support\ModelesCarte::pourEcole($ecole))->map(fn ($m, $code) => [
                 'code' => $code,
                 'nom' => __('cartes.modele_'.$code),
                 'description' => __('cartes.modele_'.$code.'_desc'),

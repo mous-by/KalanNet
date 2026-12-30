@@ -60,17 +60,28 @@ class ModelesCarte
         return array_merge(array_keys(self::MODELES), array_keys(self::ANCIENS));
     }
 
-    public static function normaliser(?string $code): string
+    /** Code de modèle valide ; avec l'école, limité aux modèles qui la concernent. */
+    public static function normaliser(?string $code, ?Ecole $ecole = null): string
     {
         $code = self::ANCIENS[$code] ?? $code;
 
-        return isset(self::MODELES[$code]) ? $code : 'classique';
+        return isset(($ecole ? self::pourEcole($ecole) : self::MODELES)[$code]) ? $code : 'classique';
+    }
+
+    /** Modèles sans objet pour le supérieur (franco-arabe, santé, primaire). */
+    public const HORS_SUPERIEUR = ['franco_arabe', 'sante', 'primaire'];
+
+    /** Modèles proposés à l'école : tous, sauf pour le supérieur. */
+    public static function pourEcole(?Ecole $ecole): array
+    {
+        return $ecole?->estSuperieur() ? array_diff_key(self::MODELES, array_flip(self::HORS_SUPERIEUR)) : self::MODELES;
     }
 
     /** Modèle proposé d'office selon l'école. */
     public static function parDefaut(?Ecole $ecole): string
     {
         return match (true) {
+            (bool) $ecole?->estSuperieur() => 'classique',
             $ecole && ModelesBulletin::estEcoleSante($ecole->typeEcole) => 'sante',
             $ecole && (bool) $ecole->franco_arabe => 'franco_arabe',
             default => 'classique',

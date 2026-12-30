@@ -514,13 +514,18 @@ class EleveController extends Controller
         }
 
         // Modèle et couleurs : ceux demandés, sinon le modèle conseillé pour l'école et ses couleurs.
-        $modeleDefaut = \App\Support\ModelesCarte::parDefaut(Ecole::withoutGlobalScopes()->find($idEcole));
-        $modeleActuel = \App\Support\ModelesCarte::normaliser($request->input('template', $modeleDefaut));
+        $ecoleCarte = Ecole::withoutGlobalScopes()->find($idEcole);
+        $modeleDefaut = \App\Support\ModelesCarte::parDefaut($ecoleCarte);
+        $modeleActuel = \App\Support\ModelesCarte::normaliser($request->input('template', $modeleDefaut), $ecoleCarte);
         [$couleur1, $couleur2] = \App\Support\ModelesCarte::couleurs($modeleActuel);
         $couleur1 = $request->input('primary_color', $couleur1);
         $couleur2 = $request->input('secondary_color', $couleur2);
         $pays = Ecole::withoutGlobalScopes()->with('pays')->find($idEcole)?->pays;
-        $enteteGauche = $request->input('entete_gauche', $pays?->entete_document_gauche);
+        // Supérieur : la tutelle de l'enseignement supérieur (règles de la licence) au lieu du ministère de l'éducation.
+        $superieur = (bool) Ecole::withoutGlobalScopes()->find($idEcole)?->estSuperieur();
+        $enteteGauche = $request->input('entete_gauche', $superieur
+            ? mb_strtoupper(\App\Support\Universite\ReglesLmd::lire(Ecole::withoutGlobalScopes()->find($idEcole))['tutelle'])
+            : $pays?->entete_document_gauche);
         $enteteDroite = $request->input('entete_droite', $pays?->entete_document_droite);
         $ecoleCourante = Ecole::withoutGlobalScopes()->find($idEcole);
         $cachetUrl = $this->cachetPath($ecoleCourante) ? asset($ecoleCourante->cachet) : null;
@@ -564,11 +569,14 @@ class EleveController extends Controller
 
         if ($eleves->isEmpty()) {
             $ecole = Ecole::withoutGlobalScopes()->find(session('idEcole'));
-            $classe = isset($classe) ? $classe : (new Classe())->forceFill(['nom_classe' => '7ème année A', 'ordreEnseignement' => 'fondamentale2']);
+            // Exemple adapté au type d'établissement : une classe de licence pour le supérieur.
+            $classe = isset($classe) ? $classe : (new Classe())->forceFill($ecole?->estSuperieur()
+                ? ['nom_classe' => 'L1', 'ordreEnseignement' => Classe::ORDRE_SUPERIEUR, 'mode_evaluation' => Classe::MODE_LMD, 'niveau_lmd' => 1]
+                : ['nom_classe' => '7ème année A', 'ordreEnseignement' => 'fondamentale2']);
             $annee = isset($annee) ? $annee : (AnneeScolaire::enCours() ?? (new AnneeScolaire())->forceFill(['annee' => date('Y') . '-' . (date('Y') + 1)]));
             $eleves = collect([
-                ['Aminata', 'Diallo', 'Féminin', '2013-03-14', 'Bamako'],
-                ['Ibrahim', 'Koné', 'Masculin', '2012-11-02', 'Ségou'],
+                ['Aminata', 'Diallo', 'Féminin', $ecole?->estSuperieur() ? '2005-03-14' : '2013-03-14', 'Bamako'],
+                ['Ibrahim', 'Koné', 'Masculin', $ecole?->estSuperieur() ? '2004-11-02' : '2012-11-02', 'Ségou'],
             ])->map(fn ($e, $i) => (new Eleve())->forceFill([
                 'id_eleve' => -1 - $i, 'prenom_eleve' => $e[0], 'nom_eleve' => $e[1], 'genre_eleve' => $e[2],
                 'date_naissance' => $e[3], 'lieu_naiss' => $e[4], 'matricule' => 'EX-000' . ($i + 1),
@@ -795,7 +803,8 @@ class EleveController extends Controller
             'show_cachet' => 'nullable|boolean',
         ]);
 
-        $template = \App\Support\ModelesCarte::normaliser($data['template'] ?? \App\Support\ModelesCarte::parDefaut(Ecole::withoutGlobalScopes()->find(session('idEcole'))));
+        $ecoleCarte = Ecole::withoutGlobalScopes()->find(session('idEcole'));
+        $template = \App\Support\ModelesCarte::normaliser($data['template'] ?? \App\Support\ModelesCarte::parDefaut($ecoleCarte), $ecoleCarte);
         [$couleur1, $couleur2] = \App\Support\ModelesCarte::couleurs($template);
 
         return [

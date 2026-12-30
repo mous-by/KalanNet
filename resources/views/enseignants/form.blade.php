@@ -83,6 +83,19 @@
                                 <label class="form-label">Spécialité</label>
                                 <input name="specialite" type="text" class="form-control" value="{{ old('specialite', $enseignant->specialite) }}" placeholder="Ex: Mathématiques, Français, Sciences..." @if(!empty($suggestions['specialite'])) list="liste-specialites" autocomplete="off" @endif>
                             </div>
+                            @if($ecole?->estSuperieur())
+                                {{-- Supérieur : le grade fixe les heures dues et les tarifs (grille de la licence). --}}
+                                <div class="col-md-4">
+                                    <label class="form-label">Grade universitaire</label>
+                                    <select name="grade_universitaire" class="form-select">
+                                        <option value="">—</option>
+                                        @foreach(\App\Support\Universite\ServiceEnseignants::GRADES as $cle => $libelle)
+                                            <option value="{{ $cle }}" @selected(old('grade_universitaire', $enseignant->grade_universitaire) === $cle)>{{ $libelle }}</option>
+                                        @endforeach
+                                    </select>
+                                    <div class="form-text">Vacataire : payé au tarif de son grade par type de cours (CM, TD, TP). Permanent : heures dues, puis heures complémentaires.</div>
+                                </div>
+                            @endif
                             <div class="col-md-4">
                                 <label class="form-label">Type de contrat</label>
                                 <select name="type_contrat" id="type_contrat" class="form-select">
@@ -113,6 +126,7 @@
                                     <div class="form-text">Heures émargées au-delà du volume normal de la carrière, payées à part du salaire.</div>
                                 </div>
                             @endif
+                            @unless($ecole?->estSuperieur())
                             <div class="col-md-4 vct-field">
                                 <label class="form-label">Nombre d'heures/semaine</label>
                                 <input name="nombre_heure" type="number" class="form-control" min="0" value="{{ old('nombre_heure', $enseignant->nombre_heure) }}">
@@ -121,6 +135,7 @@
                                 <label class="form-label">Prix par heure</label>
                                 <input name="prix_heure" type="number" class="form-control" min="0" step="0.01" value="{{ old('prix_heure', $enseignant->prix_heure) }}">
                             </div>
+                            @endunless
                         </div>
 
                         <div id="public-fields" class="mt-4">

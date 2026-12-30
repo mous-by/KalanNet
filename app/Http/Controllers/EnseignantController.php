@@ -142,6 +142,7 @@ class EnseignantController extends Controller
             'montant' => $enseignant->type_contrat_enseignant === 'VCT' ? $validatedHours * (float) ($enseignant->prix_heure ?? 0) : 0,
         ];
         $monthlyBulletin = $this->monthlySalaryBulletin($enseignant);
+        $licence = $this->licence($enseignant);
 
         return view('enseignants.show', compact(
             'enseignant',
@@ -152,7 +153,8 @@ class EnseignantController extends Controller
             'presenceStats',
             'programmeProgress',
             'vctPayment',
-            'monthlyBulletin'
+            'monthlyBulletin',
+            'licence'
         ));
     }
 
@@ -469,6 +471,7 @@ class EnseignantController extends Controller
             'nombre_heure' => 'nullable|numeric|min:0',
             'prix_heure' => 'nullable|numeric|min:0',
             'taux_heure_sup' => 'nullable|integer|min:0|max:1000000',
+            'grade_universitaire' => 'nullable|string|in:'.implode(',', array_keys(\App\Support\Universite\ServiceEnseignants::GRADES)),
             'matricule' => ['nullable', 'string', 'max:100', Rule::unique('enseignants', 'matricule')->ignore($ignoreId, 'id_enseignant')],
             'statut_matrimonial' => 'nullable|string|max:50',
             'nombre_enfants' => 'nullable|integer|min:0',
@@ -527,6 +530,35 @@ class EnseignantController extends Controller
         });
     }
 
+    /**
+     * Supérieur : enseignements de l'année (heures par classe, élément et type de cours), dernières séances et service.
+     * Null pour les autres établissements, dont la fiche ne change pas.
+     */
+    private function licence(Enseignant $enseignant): ?array
+    {
+        $ecole = $enseignant->ecole;
+        if (!$ecole?->estSuperieur() || !\App\Support\Universite\ServiceEnseignants::ecoleConcernee($ecole)) {
+            return null;
+        }
+        $annee = \App\Support\AnneeAffichee::annee((int) $ecole->idEcole);
+        $seances = \App\Models\LmdSeance::withoutGlobalScopes()->with(['ecue', 'classe'])->where('id_enseignant', $enseignant->id_enseignant)
+            ->where('id_annee', $annee?->id_anneeScolaire)->orderByDesc('date_seance')->get();
+        $enseignements = $seances->where('valide', true)->groupBy(fn ($s) => $s->id_classe.'-'.$s->id_ecue)->map(fn ($groupe) => [
+            'classe' => $groupe->first()->classe?->nom_classe,
+            'ecue' => $groupe->first()->ecue?->intitule,
+            'par_type' => collect(\App\Support\Universite\ServiceEnseignants::TYPES)->map(fn ($l, $t) => (float) $groupe->where('type', $t)->sum('heures'))->all(),
+        ])->values();
+
+        return [
+            'annee' => $annee,
+            'grade' => \App\Support\Universite\ServiceEnseignants::GRADES[$enseignant->grade_universitaire ?? ''] ?? null,
+            'enseignements' => $enseignements,
+            'seances' => $seances->take(10),
+            'bilan' => $annee ? \App\Support\Universite\ServiceEnseignants::bilan($enseignant, $annee, \App\Support\Universite\ServiceEnseignants::grille($ecole)) : null,
+            'tutelle' => \App\Support\Universite\ReglesLmd::lire($ecole)['tutelle'],
+        ];
+    }
+
     private function monthlySalaryBulletin(Enseignant $enseignant): array
     {
         $date = now()->startOfMonth();
@@ -540,7 +572,12 @@ class EnseignantController extends Controller
         $periodEnd = $date->copy()->endOfMonth()->endOfDay();
         $hours = 0.0;
 
-        if ($contract === 'VCT' && $source === 'presence') {
+        $vacations = $contract === 'VCT' && $source === 'cours_lmd'
+            ? \App\Support\Universite\ServiceEnseignants::vacations($enseignant, (int) $year, (int) $month)
+            : null;
+        if ($vacations) {
+            $hours = $vacations['heures'];
+        } elseif ($contract === 'VCT' && $source === 'presence') {
             $hours = (float) $enseignant->presences()
                 ->where('valide', 1)
                 ->whereBetween('date_presence', [$periodStart, $periodEnd])
@@ -552,9 +589,9 @@ class EnseignantController extends Controller
                 ->sum('nombre_heure');
         }
 
-        $amountDue = $contract === 'VCT'
+        $amountDue = $vacations ? $vacations['montant'] : ($contract === 'VCT'
             ? $hours * (float) ($enseignant->prix_heure ?? 0)
-            : $this->monthlyFixedSalaryDue($enseignant, $source, $periodStart, (float) ($enseignant->salaire_enseignant ?? 0));
+            : $this->monthlyFixedSalaryDue($enseignant, $source, $periodStart, (float) ($enseignant->salaire_enseignant ?? 0)));
 
         $salary = Salaire::with('lignes')
             ->where('reference', $reference)
@@ -575,11 +612,20 @@ class EnseignantController extends Controller
             'status' => $remaining <= 0 && $amountDue > 0 ? 'Payé' : ($paid > 0 ? 'Partiel' : 'À payer'),
             'reference' => $reference,
             'salary' => $salary,
+            'detail' => $vacations['detail'] ?? null,
+            'complementaires' => $source === 'cours_lmd' && \App\Support\Universite\ServiceEnseignants::estPermanent($enseignant)
+                ? \App\Support\Universite\ServiceEnseignants::complementaires($enseignant, (int) $year, (int) $month)
+                : null,
         ];
     }
 
     private function defaultSalarySource(Enseignant $enseignant): string
     {
+        // Supérieur : les heures viennent des séances de cours de la licence.
+        if ($enseignant->ecole?->estSuperieur() && \App\Support\Universite\ServiceEnseignants::ecoleConcernee($enseignant->ecole)) {
+            return 'cours_lmd';
+        }
+
         $type = str($enseignant->ecole?->typeEcole ?? '')->lower()->ascii()->toString();
 
         return str_contains($type, 'fondamentale i') && !str_contains($type, 'fondamentale ii')
@@ -631,6 +677,12 @@ class EnseignantController extends Controller
 
     private function firstSalaryActivityMonth(Enseignant $enseignant, string $source, AnneeScolaire $annee): ?Carbon
     {
+        if ($source === 'cours_lmd') {
+            $date = \App\Models\LmdSeance::withoutGlobalScopes()->where('id_enseignant', $enseignant->id_enseignant)->where('valide', true)
+                ->where('id_annee', $annee->id_anneeScolaire)->min('date_seance');
+
+            return $date ? Carbon::parse($date)->startOfMonth() : null;
+        }
         $relation = $source === 'presence' ? $enseignant->presences() : $enseignant->emargements();
         $dateColumn = $source === 'presence' ? 'date_presence' : 'date_emargement';
         $date = $relation
@@ -643,6 +695,10 @@ class EnseignantController extends Controller
 
     private function teacherHasSalaryActivity(Enseignant $enseignant, string $source, AnneeScolaire $annee): bool
     {
+        if ($source === 'cours_lmd') {
+            return \App\Models\LmdSeance::withoutGlobalScopes()->where('id_enseignant', $enseignant->id_enseignant)->where('valide', true)
+                ->where('id_annee', $annee->id_anneeScolaire)->exists();
+        }
         $relation = $source === 'presence' ? $enseignant->presences() : $enseignant->emargements();
 
         return $relation
@@ -687,6 +743,11 @@ class EnseignantController extends Controller
         // Taux de l'heure supplémentaire (CDI/CDD d'un IFP privé) : seulement si le formulaire l'a envoyé.
         if (array_key_exists('taux_heure_sup', $data) && \App\Support\SchemaExiste::colonne('enseignants', 'taux_heure_sup')) {
             $mapped['taux_heure_sup'] = $isSalariedPrivateContract && $data['taux_heure_sup'] !== null && $data['taux_heure_sup'] !== '' ? (int) $data['taux_heure_sup'] : null;
+        }
+
+        // Grade universitaire (supérieur) : seulement si le formulaire l'a envoyé.
+        if (array_key_exists('grade_universitaire', $data) && \App\Support\SchemaExiste::colonne('enseignants', 'grade_universitaire')) {
+            $mapped['grade_universitaire'] = $data['grade_universitaire'] ?: null;
         }
 
         foreach (['avatar_enseignant', 'pwd', 'id_ecole'] as $optionalField) {

@@ -30,8 +30,8 @@
     $parcoursLmd = $lmd ? \App\Models\LmdParcours::withoutGlobalScopes()->find($classe->id_lmd_parcours)?->nom : null;
     $niveauLmd = $lmd ? (\App\Http\Controllers\UniversiteController::NIVEAUX[(int) $classe->niveau_lmd] ?? null) : null;
     // Tutelle du supérieur (règles de la licence) au lieu du ministère de l'éducation, sauf en-tête choisi pour les cartes.
-    if ($lmd && blank($config['entete_gauche'] ?? null)) {
-        $officielGauche = [mb_strtoupper(\App\Support\Universite\ReglesLmd::lire($ecole)['tutelle'])];
+    if ($lmd) {
+        $officielGauche = filled($config['entete_gauche'] ?? null) ? $lignes($config['entete_gauche']) : [mb_strtoupper(\App\Support\Universite\ReglesLmd::lire($ecole)['tutelle'])];
     }
     if ($lmd && in_array(trim((string) $titre), ['', 'CARTE D’IDENTITÉ SCOLAIRE', __('cartes.card_title_default')], true)) {
         $titre = 'CARTE D’ÉTUDIANT';

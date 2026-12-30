@@ -61,7 +61,7 @@ class ModifierBanqueTool extends AbstractKalanbotTool
 
     public function confirmationMessage(array $args, User $user): string
     {
-        $banque = Banque::find($args['id_banque'] ?? null);
+        $banque = Banque::where('id_ecole', session('idEcole'))->find($args['id_banque'] ?? null);
 
         return sprintf(
             "⚠️ Je vais modifier le compte %s : nouveau solde %s (remplacement direct, pas un mouvement). Confirmez-vous ?",

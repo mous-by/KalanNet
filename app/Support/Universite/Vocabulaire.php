@@ -15,10 +15,11 @@ class Vocabulaire
 {
     /** Motif => remplacement, appliqués dans l'ordre (le féminin d'abord). */
     private const MOTS = [
-        '/(?<!\p{L})CARTES? (D’IDENTITÉ )?SCOLAIRES?(?!\p{L})/u' => 'CARTE D’ÉTUDIANT',
+        '/(?<!\p{L})CARTES? (D[’\']IDENTITÉ )?SCOLAIRES?(?!\p{L})/u' => 'CARTE D’ÉTUDIANT',
         '/(?<!\p{L})([Cc])artes ([Ss])colaires(?!\p{L})/u' => '$1artes d’étudiant',
         '/(?<!\p{L})([Cc])arte ([Ss])colaire(?!\p{L})/u' => '$1arte d’étudiant',
-        '/(?<!\p{L})([Cc])arte d’identité scolaire(?!\p{L})/u' => '$1arte d’étudiant',
+        '/(?<!\p{L})([Cc])artes d[’\'](identité|identite) scolaires(?!\p{L})/u' => '$1artes d’étudiant',
+        '/(?<!\p{L})([Cc])arte d[’\'](identité|identite) scolaire(?!\p{L})/u' => '$1arte d’étudiant',
         '/(?<!\p{L})([Uu]ne) élève(?!\p{L})/u' => '$1 étudiante',
         '/(?<!\p{L})([Cc]ette) élève(?!\p{L})/u' => '$1 étudiante',
         '/(?<!\p{L})ÉLÈVES(?!\p{L})/u' => 'ÉTUDIANTS',
@@ -63,6 +64,16 @@ class Vocabulaire
             'eco_modal_revendeur_help' => 'Optionnel — {le} paiera alors le tarif fixé par ce revendeur.',
         ],
         'eleves' => ['row_ecole' => '{Nom}'],
+        'cartes' => [
+            'show_logo_label' => 'Afficher le logo {de}',
+            'cachet_label' => 'Cachet {de}',
+            'cachet_confirmer_suppression' => 'Supprimer le cachet {de} ? Il ne sera plus apposé sur les cartes.',
+            'cachet_absent' => 'Aucun cachet enregistré. L’Admin peut en ajouter un.',
+            'cachet_enregistre' => 'Cachet {de} enregistré : il sera apposé sur les cartes.',
+            'cachet_supprime' => 'Cachet {de} supprimé.',
+            'entete_aide' => 'Prérempli avec la tutelle de l’enseignement supérieur (Configuration → Offre de formation → Règles), modifiable ici pour les cartes. Une ligne par retour à la ligne.',
+            'card_title_default' => 'CARTE D’ÉTUDIANT',
+        ],
         'finances' => ['ecole_fallback' => '{Nom}'],
     ];
 

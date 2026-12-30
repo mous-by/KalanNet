@@ -238,7 +238,7 @@ class UniversiteOffreFormationTest extends IntegrationTestCase
         DB::table('ecole')->where('idEcole', $this->ecole)->update(['typeEcole' => \App\Models\Ecole::TYPE_SUPERIEUR]);
         $this->assertTrue(\App\Support\ProfilEcole::exclut(\App\Support\ProfilEcole::BULLETINS));
         $this->assertTrue(\App\Support\ProfilEcole::exclut(\App\Support\ProfilEcole::MATIERES));
-        $this->assertFalse(\App\Support\ProfilEcole::exclut(\App\Support\ProfilEcole::PRESENCES));
+        $this->assertTrue(\App\Support\ProfilEcole::exclut(\App\Support\ProfilEcole::PRESENCES));   // remplacé par les séances de cours
         $this->get(route('classes.create'))->assertRedirect(route('configuration.universite').'#classes');
         $this->assertFalse(\App\Support\Ordres::proposeJardin(\App\Models\Ecole::TYPE_SUPERIEUR));
     }
