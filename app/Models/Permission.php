@@ -129,6 +129,7 @@ class Permission extends Model
                 'universite_parametrage' => 'Paramétrer parcours, UE, règles et classes',
                 'universite_notes_saisie' => 'Saisir les notes (devoir, examen, rattrapage)',
                 'universite_resultats' => 'Voir les résultats (moyennes, crédits, décisions)',
+                'universite_deliberation' => 'Délibérer (points de jury, arrêt des résultats, procès-verbal)',
             ],
         ],
         'evaluations' => [

@@ -1777,6 +1777,7 @@ class ConfigurationController extends Controller
             'adhesion_payee' => 'nullable|boolean',
             'formation_modulaire' => 'nullable|boolean',
             'enseignement_superieur' => 'nullable|boolean',
+            'designation_superieur' => 'nullable|string|in:'.implode(',', array_keys(Ecole::DESIGNATIONS)),
         ]);
 
         unset($data['abonnement_offre_id']);
@@ -1800,6 +1801,14 @@ class ConfigurationController extends Controller
             $data['enseignement_superieur'] = $request->boolean('enseignement_superieur');
         } else {
             unset($data['enseignement_superieur']);
+        }
+        // Désignation (faculté, institut…) : seulement pour un établissement du supérieur.
+        if (!\App\Support\SchemaExiste::colonne('ecole', 'designation_superieur')) {
+            unset($data['designation_superieur']);
+        } elseif (($data['typeEcole'] ?? null) !== Ecole::TYPE_SUPERIEUR) {
+            $data['designation_superieur'] = null;
+        } else {
+            $data['designation_superieur'] = $data['designation_superieur'] ?? 'ecole_superieure';
         }
         $data['id_pays'] = $paysId;
 

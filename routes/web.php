@@ -197,6 +197,14 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/{id}/elements/{ecue}/notes', 'enregistrer')->whereNumber(['id', 'ecue'])->name('notes');
         Route::get('/{id}/resultats', 'resultats')->whereNumber('id')->name('resultats');
     });
+    Route::prefix('/universite/classes')->name('universite.')->controller(\App\Http\Controllers\UniversiteDeliberationController::class)->group(function () {
+        Route::get('/{id}/deliberation', 'show')->whereNumber('id')->name('deliberation');
+        Route::post('/{id}/deliberation', 'enregistrer')->whereNumber('id')->name('deliberation.enregistrer');
+        Route::post('/{id}/deliberation/arreter', 'arreter')->whereNumber('id')->name('deliberation.arreter');
+        Route::post('/{id}/deliberation/rouvrir', 'rouvrir')->whereNumber('id')->name('deliberation.rouvrir');
+        Route::get('/{id}/proces-verbal', 'pv')->whereNumber('id')->name('pv');
+        Route::get('/{id}/releves', 'releves')->whereNumber('id')->name('releves');
+    });
 
     // Formation modulaire : notes par module et par session
     Route::prefix('/modulaire/classes')->name('modulaire.')->controller(NotesModulairesController::class)->group(function () {

@@ -22,8 +22,14 @@
         <div class="card-body">
             <p class="small text-muted">Notes sur 20. Note de l'élément : <strong>{{ \App\Support\Universite\ReglesLmd::formule($r) }}</strong> ;
                 rattrapage : {{ mb_strtolower(\App\Support\Universite\ReglesLmd::RATTRAPAGES[$r['rattrapage']]) }}. Videz les trois cases d'un étudiant pour retirer ses notes.</p>
-            @if($resultats->etudiants->isEmpty())
-                <p class="text-muted text-center py-3 mb-0">Aucun étudiant inscrit dans cette classe pour {{ $annee?->annee }}.</p>
+            @if($dette)
+                <div class="alert alert-warning py-2 small">Élément d'une UE de S{{ $ecue->ue->semestre }} : seuls les étudiants qui ont cette UE en dette sont notés ici.</div>
+            @endif
+            @if($resultats->estArretee())
+                <div class="alert alert-info py-2 small"><i class="bi bi-lock me-1"></i>Délibération arrêtée le {{ $resultats->deliberation->arretee_at->format('d/m/Y') }} : les notes ne se modifient plus.</div>
+            @endif
+            @if($etudiants->isEmpty())
+                <p class="text-muted text-center py-3 mb-0">{{ $dette ? 'Aucun étudiant n\'a cette UE en dette.' : 'Aucun étudiant inscrit dans cette classe pour '.$annee?->annee.'.' }}</p>
             @else
                 <form method="POST" action="{{ route('universite.notes', ['id' => $classe->id_classe, 'ecue' => $ecue->id_ecue, 'annee' => $annee?->id_anneeScolaire]) }}" id="form-notes-lmd"
                       data-poids-devoir="{{ $r['poids_devoir'] }}" data-poids-examen="{{ $r['poids_examen'] }}" data-rattrapage="{{ $r['rattrapage'] }}" data-seuil="{{ $r['seuil'] }}">
@@ -33,7 +39,7 @@
                             <table class="table table-bordered align-middle">
                                 <thead><tr><th>N°</th><th>Étudiant</th><th class="text-center" style="width:110px">Devoir</th><th class="text-center" style="width:110px">Examen</th><th class="text-center" style="width:110px">Rattrapage</th><th class="text-center" style="width:90px">Note</th></tr></thead>
                                 <tbody>
-                                    @foreach($resultats->etudiants as $i => $e)
+                                    @foreach($etudiants as $i => $e)
                                         @php $n = $resultats->note($e->id_eleve, $ecue->id_ecue); @endphp
                                         <tr class="ligne-note-lmd">
                                             <td>{{ $i + 1 }}</td>

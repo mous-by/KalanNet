@@ -16,7 +16,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // PDF : vocabulaire de l'enseignement supérieur (étudiant, année universitaire) pour un établissement de ce type.
+        $this->app->extend('dompdf.wrapper', fn ($pdf, $app) => new \App\Support\Universite\PdfVocabulaire($app['dompdf'], $app['config'], $app['files'], $app['view']));
     }
 
     /**

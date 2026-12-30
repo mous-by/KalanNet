@@ -43,6 +43,15 @@
                                 <option value="prive" @selected(old('statut', $ecole->statut ?? 'public') === 'prive')>Privé</option>
                             </select>
                         </div>
+                        <div class="col-md-6 js-designation-superieur">
+                            <label class="form-label">Désignation de l'établissement</label>
+                            <select name="designation_superieur" class="form-select">
+                                @foreach(\App\Models\Ecole::DESIGNATIONS as $cle => $designation)
+                                    <option value="{{ $cle }}" @selected(old('designation_superieur', $ecole->designation_superieur ?? 'ecole_superieure') === $cle)>{{ $designation['nom'] }}</option>
+                                @endforeach
+                            </select>
+                            <div class="form-text">Elle remplace « école » dans les écrans : « Nom de la faculté », « Fiche de l’institut supérieur »…</div>
+                        </div>
                         <div class="col-12">
                             <div class="form-check">
                                 <input type="checkbox" name="franco_arabe" value="1" id="franco_arabe_{{ $modalId }}" class="form-check-input" @checked(old('franco_arabe', $ecole->franco_arabe ?? false))>
@@ -527,6 +536,9 @@
                     // Sante, qui n'a pas de subdivision academie/CAP) : seul change
                     // le caractere obligatoire (Mali) vs libre-service optionnel
                     // (les autres pays creent/choisissent le leur, voir plus haut).
+                    const designationField = form.querySelector('.js-designation-superieur');
+                    designationField?.classList.toggle('d-none', selectedType() !== 'Enseignement Supérieur');
+                    designationField?.querySelector('select')?.toggleAttribute('disabled', selectedType() !== 'Enseignement Supérieur');
                     const mali = isMali();
                     const academieVisible = shouldShowAcademie();
                     academieField?.classList.toggle('d-none', !academieVisible);

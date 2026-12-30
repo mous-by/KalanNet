@@ -9,7 +9,9 @@ use App\Models\Ecole;
  * - note d'un élément : (devoir × 1 + examen × 2) ÷ 3 ; le rattrapage garde la meilleure note, ou remplace l'examen ;
  * - UE acquise à 10/20 ; compensation des UE dans le semestre, et des deux semestres de l'année ;
  * - une UE « non compensable » (projet tutoré, stage) doit être acquise pour elle-même ;
- * - passage au niveau suivant avec 45 crédits sur 60 au moins (les UE manquantes restent dues).
+ * - passage au niveau suivant avec 45 crédits sur 60 au moins (les UE manquantes restent dues : dettes) ;
+ * - le jury peut ajouter jusqu'à 1 point à la moyenne d'un semestre, avec un motif ;
+ * - documents : tutelle (en-tête) et signataire des relevés et du procès-verbal.
  */
 class ReglesLmd
 {
@@ -21,7 +23,13 @@ class ReglesLmd
         'compensation_ue' => true,
         'compensation_semestres' => true,
         'credits_passage' => 45,
+        'points_jury_max' => 1.0,
+        'tutelle' => self::TUTELLE,
+        'signataire_titre' => 'Le Directeur des études',
+        'signataire_nom' => '',
     ];
+
+    public const TUTELLE = 'MINISTÈRE DE L’ENSEIGNEMENT SUPÉRIEUR ET DE LA RECHERCHE SCIENTIFIQUE';
 
     public const RATTRAPAGES = [
         'meilleure' => 'La meilleure note est gardée (rattrapage ou première session)',
@@ -45,6 +53,10 @@ class ReglesLmd
             'compensation_ue' => (bool) $r['compensation_ue'],
             'compensation_semestres' => (bool) $r['compensation_semestres'],
             'credits_passage' => (int) $r['credits_passage'],
+            'points_jury_max' => (float) $r['points_jury_max'],
+            'tutelle' => trim((string) $r['tutelle']) ?: self::TUTELLE,
+            'signataire_titre' => trim((string) $r['signataire_titre']) ?: self::DEFAUT['signataire_titre'],
+            'signataire_nom' => trim((string) $r['signataire_nom']),
         ];
     }
 
@@ -58,6 +70,10 @@ class ReglesLmd
             'compensation_ue' => 'nullable|boolean',
             'compensation_semestres' => 'nullable|boolean',
             'credits_passage' => 'required|integer|min:0|max:60',
+            'points_jury_max' => 'nullable|numeric|min:0|max:5',
+            'tutelle' => 'nullable|string|max:200',
+            'signataire_titre' => 'nullable|string|max:100',
+            'signataire_nom' => 'nullable|string|max:100',
         ];
     }
 
@@ -71,6 +87,10 @@ class ReglesLmd
             'compensation_ue' => !empty($data['compensation_ue']),
             'compensation_semestres' => !empty($data['compensation_semestres']),
             'credits_passage' => (int) $data['credits_passage'],
+            'points_jury_max' => (float) ($data['points_jury_max'] ?? self::DEFAUT['points_jury_max']),
+            'tutelle' => trim((string) ($data['tutelle'] ?? '')) ?: self::TUTELLE,
+            'signataire_titre' => trim((string) ($data['signataire_titre'] ?? '')) ?: self::DEFAUT['signataire_titre'],
+            'signataire_nom' => trim((string) ($data['signataire_nom'] ?? '')),
         ];
     }
 

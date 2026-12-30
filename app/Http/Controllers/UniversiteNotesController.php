@@ -66,7 +66,8 @@ class UniversiteNotesController extends Controller
         $ecue = $this->ecue($classe, $idEcue);
         $annee = $this->annee($request);
         $resultats = new ResultatsLmd($classe, (int) $annee?->id_anneeScolaire);
-        $ecues = $resultats->ues->flatten(1)->flatMap->ecues->values();
+        $dette = $this->estDette($classe, $ecue);
+        $ecues = ($dette ? $resultats->uesEnDette() : $resultats->ues->flatten(1))->flatMap->ecues->values();
         $rang = $ecues->search(fn ($e) => (int) $e->id_ecue === (int) $ecue->id_ecue);
 
         return view('universite.saisie', [
@@ -74,7 +75,9 @@ class UniversiteNotesController extends Controller
             'ecue' => $ecue,
             'annee' => $annee,
             'resultats' => $resultats,
-            'peutSaisir' => Acces::peutSaisirNotes(),
+            'etudiants' => $this->etudiantsDe($resultats, $classe, $ecue),
+            'dette' => $dette,
+            'peutSaisir' => Acces::peutSaisirNotes() && !$resultats->estArretee(),
             'precedent' => $rang !== false && $rang > 0 ? $ecues[$rang - 1] : null,
             'suivant' => $rang !== false ? $ecues->get($rang + 1) : null,
         ]);
@@ -100,7 +103,10 @@ class UniversiteNotesController extends Controller
         ]);
 
         $resultats = new ResultatsLmd($classe, (int) $annee->id_anneeScolaire);
-        $inscrits = $resultats->etudiants->pluck('id_eleve')->flip();
+        if ($resultats->estArretee()) {
+            return back()->with('error', 'La délibération de cette classe est arrêtée : les notes ne se modifient plus. Rouvrez-la d\'abord.');
+        }
+        $inscrits = $this->etudiantsDe($resultats, $classe, $ecue)->pluck('id_eleve')->flip();
         $bilan = ['saisies' => 0, 'retirees' => 0];
         DB::transaction(function () use ($data, $classe, $ecue, $annee, $inscrits, &$bilan) {
             foreach ($data['notes'] ?? [] as $idEleve => $valeurs) {
@@ -168,14 +174,25 @@ class UniversiteNotesController extends Controller
         return Classe::query()->where('mode_evaluation', Classe::MODE_LMD)->findOrFail($id);
     }
 
-    /** Élément constitutif d'une UE de la classe (son parcours et ses deux semestres). */
+    /** Élément constitutif d'une UE du parcours de la classe : de ses deux semestres, ou d'un niveau inférieur (dettes). */
     private function ecue(Classe $classe, int $idEcue): LmdEcue
     {
         $ecue = LmdEcue::query()->with('ue')->findOrFail($idEcue);
         abort_unless((int) $ecue->ue?->id_parcours === (int) $classe->id_lmd_parcours
-            && in_array((int) $ecue->ue->semestre, UniversiteController::semestres((int) $classe->niveau_lmd), true), 404);
+            && (int) $ecue->ue->semestre <= max(UniversiteController::semestres((int) $classe->niveau_lmd)), 404);
 
         return $ecue;
+    }
+
+    private function estDette(Classe $classe, LmdEcue $ecue): bool
+    {
+        return (int) $ecue->ue->semestre < min(UniversiteController::semestres((int) $classe->niveau_lmd));
+    }
+
+    /** Étudiants notés à cet élément : toute la classe, ou ceux qui ont son UE en dette. */
+    private function etudiantsDe(ResultatsLmd $resultats, Classe $classe, LmdEcue $ecue)
+    {
+        return $this->estDette($classe, $ecue) ? $resultats->etudiantsEnDette((int) $ecue->id_ue) : $resultats->etudiants;
     }
 
     protected function autoriser(): void

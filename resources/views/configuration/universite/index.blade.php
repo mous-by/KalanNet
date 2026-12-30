@@ -149,6 +149,11 @@
                                             <label class="form-check-label" for="compensation_semestres">Compensation entre les deux semestres de l'année : une moyenne annuelle suffisante fait acquérir les deux semestres.</label>
                                         </div>
                                     </div>
+                                    <div class="col-12"><hr class="my-1"><h6 class="fw-bold mb-0">Délibération et documents</h6></div>
+                                    <div class="col-6 col-md-3"><label class="form-label">Points de jury au plus</label><input type="number" name="points_jury_max" class="form-control" min="0" max="5" step="0.25" value="{{ $regles['points_jury_max'] }}"><div class="form-text">Par semestre, avec un motif. 0 : pas de points de jury.</div></div>
+                                    <div class="col-12 col-md-9"><label class="form-label">Tutelle (en-tête des relevés et du procès-verbal)</label><input type="text" name="tutelle" class="form-control" maxlength="200" value="{{ $regles['tutelle'] }}"></div>
+                                    <div class="col-12 col-md-6"><label class="form-label">Signataire : titre</label><input type="text" name="signataire_titre" class="form-control" maxlength="100" value="{{ $regles['signataire_titre'] }}" placeholder="Le Directeur des études"></div>
+                                    <div class="col-12 col-md-6"><label class="form-label">Signataire : nom</label><input type="text" name="signataire_nom" class="form-control" maxlength="100" value="{{ $regles['signataire_nom'] }}" placeholder="Facultatif"></div>
                                     @if($peutParametrer)
                                         <div class="col-12"><button class="btn btn-primary">Enregistrer les règles</button></div>
                                     @endif

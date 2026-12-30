@@ -13,6 +13,7 @@
     <div class="card theme-card shadow-sm">
         <div class="card-header theme-header d-flex align-items-center justify-content-between flex-wrap gap-2">
             <h5 class="mb-0 fw-bold"><i class="bi bi-bar-chart-line me-2"></i>Résultats – {{ $classe->nom_classe }} · {{ $annee?->annee }}</h5>
+            <a href="{{ route('universite.deliberation', ['id' => $classe->id_classe, 'annee' => $annee?->id_anneeScolaire]) }}" class="btn btn-sm btn-light"><i class="bi bi-people me-1"></i>Délibération</a>
             <div class="btn-group btn-group-sm" role="group" aria-label="Vue">
                 @foreach($resultats->semestres as $s)
                     <a href="{{ $lien($s) }}" class="btn {{ $vue === $s ? 'btn-primary' : 'btn-outline-primary' }}">Semestre {{ $s }}</a>
@@ -71,9 +72,10 @@
                                     @foreach($ues as $ue)
                                         @php $u = $sem['ues'][$ue->id_ue] ?? null; @endphp
                                         <td class="text-center">{{ $f($u['moyenne'] ?? null) }}
-                                            @if($u && $u['statut'])<span class="badge bg-{{ $couleurs[$u['statut']] }} ms-1">{{ $u['statut'] }}</span>@endif</td>
+                                            @if($u && $u['statut'])<span class="badge bg-{{ $couleurs[$u['statut']] }} ms-1">{{ $u['statut'] }}</span>@endif
+                                            @if(!empty($u['capitalisee']))<span class="small text-muted" title="Acquise une année antérieure">cap.</span>@endif</td>
                                     @endforeach
-                                    <td class="text-center fw-bold">{{ $f($sem['moyenne']) }}</td>
+                                    <td class="text-center fw-bold">{{ $f($sem['moyenne']) }}@if($sem['points_jury'] > 0)<div class="small text-muted fw-normal">dont +{{ $f($sem['points_jury']) }} jury</div>@endif</td>
                                     <td class="text-center">{{ $sem['credits_acquis'] }} / {{ $sem['credits'] }}</td>
                                     <td class="text-center">
                                         @if($sem['valide'] === null)<span class="text-muted small">Incomplet</span>

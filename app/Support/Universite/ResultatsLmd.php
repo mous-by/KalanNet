@@ -6,7 +6,11 @@ use App\Http\Controllers\UniversiteController;
 use App\Models\Classe;
 use App\Models\Ecole;
 use App\Models\Eleve;
+use App\Models\AnneeScolaire;
+use App\Models\LmdDeliberation;
 use App\Models\LmdNote;
+use App\Models\LmdPointJury;
+use App\Models\LmdResultatUe;
 use App\Models\LmdUe;
 use Illuminate\Support\Collection;
 
@@ -17,6 +21,10 @@ use Illuminate\Support\Collection;
  * - moyenne de semestre : moyenne des UE pondérée par leurs crédits ; compensation des UE si l'école la pratique,
  *   jamais pour une UE non compensable ;
  * - année : moyenne des deux semestres pondérée par leurs crédits, compensation des semestres si l'école la pratique ;
+ * - points de jury : ajoutés à la moyenne d'un semestre (plafonnés par la règle de l'école), avant la compensation ;
+ * - UE capitalisée : acquise une année antérieure (délibération arrêtée), elle reste acquise avec sa moyenne ;
+ * - dettes : UE d'un niveau inférieur non acquise à la dernière délibération ; ses notes se saisissent dans la
+ *   classe de l'année ; une dette non soldée empêche le passage ;
  * - décision : tous les crédits = admis, au moins les crédits de passage = admis avec dettes, sinon ajourné.
  * Une note manquante laisse l'UE, le semestre et l'année « incomplets » (pas de décision).
  */
@@ -44,6 +52,15 @@ class ResultatsLmd
     /** @var array<int, array<int, LmdNote>> notes[id_eleve][id_ecue] */
     private array $notes = [];
     private ?array $calcul = null;
+    public readonly ?LmdDeliberation $deliberation;
+    /** @var array<int, array<int, LmdPointJury>> points[id_eleve][semestre] */
+    private array $points = [];
+    /** @var array<int, array<int, LmdResultatUe>> UE acquises une année antérieure : [id_eleve][id_ue] */
+    private array $capitalisees = [];
+    /** @var array<int, array<int, true>> dettes[id_eleve][id_ue] */
+    private array $dettes = [];
+    /** @var Collection<int, LmdUe> UE des niveaux inférieurs du parcours, avec leurs éléments constitutifs. */
+    public readonly Collection $uesInferieures;
 
     public function __construct(public readonly Classe $classe, public readonly int $idAnnee)
     {
@@ -59,6 +76,81 @@ class ResultatsLmd
             $this->notes[$note->id_eleve][$note->id_ecue] = $note;
         }
         $this->etudiants = self::etudiants($classe, $idAnnee, array_keys($this->notes));
+        $this->deliberation = LmdDeliberation::withoutGlobalScopes()->where('id_classe', $classe->id_classe)->where('id_annee', $idAnnee)->first();
+        foreach (LmdPointJury::withoutGlobalScopes()->where('id_classe', $classe->id_classe)->where('id_annee', $idAnnee)->get() as $p) {
+            $this->points[$p->id_eleve][$p->semestre] = $p;
+        }
+
+        // Résultats arrêtés des années antérieures : capitalisation et dettes.
+        $this->uesInferieures = LmdUe::withoutGlobalScopes()->where('id_parcours', $classe->id_lmd_parcours)->where('semestre', '<', min($this->semestres))
+            ->with(['ecues' => fn ($q) => $q->withoutGlobalScopes()])->orderBy('semestre')->orderBy('ordre')->orderBy('code')->get()
+            ->filter(fn (LmdUe $ue) => $ue->ecues->isNotEmpty())->keyBy('id_ue');
+        $anterieures = self::anneesAnterieures($idAnnee);
+        if ($anterieures !== [] && $this->etudiants->isNotEmpty()) {
+            $idsUe = $this->ues->flatten(1)->pluck('id_ue')->merge($this->uesInferieures->keys())->all();
+            $lignes = LmdResultatUe::withoutGlobalScopes()->whereIn('id_eleve', $this->etudiants->pluck('id_eleve'))
+                ->whereIn('id_annee', $anterieures)->whereIn('id_ue', $idsUe ?: [0])->get()
+                ->sortBy(fn ($r) => array_search($r->id_annee, $anterieures, true));   // de la plus ancienne à la plus récente
+            $dernier = [];
+            foreach ($lignes as $r) {
+                if ($r->statut !== self::NON_ACQUISE) {
+                    $this->capitalisees[$r->id_eleve][$r->id_ue] = $r;
+                }
+                $dernier[$r->id_eleve][$r->id_ue] = $r->statut;
+            }
+            foreach ($dernier as $idEleve => $ues) {
+                foreach ($ues as $idUe => $statut) {
+                    if ($statut === self::NON_ACQUISE && $this->uesInferieures->has($idUe) && !isset($this->capitalisees[$idEleve][$idUe])) {
+                        $this->dettes[$idEleve][$idUe] = true;
+                    }
+                }
+            }
+        }
+    }
+
+    /** Années universitaires antérieures à celle donnée (par date de début), de la plus ancienne à la plus récente. */
+    public static function anneesAnterieures(int $idAnnee): array
+    {
+        $debut = AnneeScolaire::withoutGlobalScopes()->whereKey($idAnnee)->value('date_debut');
+        if (!$debut) {
+            return [];
+        }
+
+        return AnneeScolaire::withoutGlobalScopes()->where('date_debut', '<', $debut)->orderBy('date_debut')
+            ->pluck('id_anneeScolaire')->map(fn ($id) => (int) $id)->all();
+    }
+
+    public function estArretee(): bool
+    {
+        return (bool) $this->deliberation?->estArretee();
+    }
+
+    public function pointsJury(int $idEleve, int $semestre): ?LmdPointJury
+    {
+        return $this->points[$idEleve][$semestre] ?? null;
+    }
+
+    /** UE en dette d'un étudiant (niveaux inférieurs), avec leurs éléments constitutifs. */
+    public function dettes(int $idEleve): Collection
+    {
+        return $this->uesInferieures->only(array_keys($this->dettes[$idEleve] ?? []))->values();
+    }
+
+    /** Étudiants qui ont l'UE donnée en dette. */
+    public function etudiantsEnDette(int $idUe): Collection
+    {
+        return $this->etudiants->filter(fn ($e) => isset($this->dettes[$e->id_eleve][$idUe]))->values();
+    }
+
+    /** UE en dette d'au moins un étudiant de la classe. */
+    public function uesEnDette(): Collection
+    {
+        $ids = [];
+        foreach ($this->dettes as $ues) {
+            $ids += $ues;
+        }
+
+        return $this->uesInferieures->only(array_keys($ids))->values();
     }
 
     /** Étudiants de la classe pour l'année, et ceux qui y ont des notes (partis depuis). */
@@ -153,6 +245,12 @@ class ResultatsLmd
         foreach ($this->semestres as $s) {
             $ues = [];
             foreach ($this->ues->get($s, collect()) as $ue) {
+                if ($cap = $this->capitalisees[$idEleve][$ue->id_ue] ?? null) {
+                    $ues[$ue->id_ue] = ['ue' => $ue, 'credits' => $ue->credits(), 'ecues' => [], 'moyenne' => $cap->moyenne === null ? null : (float) $cap->moyenne,
+                        'statut' => self::ACQUISE, 'capitalisee' => true];
+
+                    continue;
+                }
                 $somme = 0.0;
                 $poids = 0.0;
                 $complet = true;
@@ -171,18 +269,20 @@ class ResultatsLmd
                 $moyenne = $complet && $poids > 0 ? round($somme / $poids, 2) : null;
                 $ues[$ue->id_ue] = [
                     'ue' => $ue, 'credits' => $ue->credits(), 'ecues' => $ecues, 'moyenne' => $moyenne,
-                    'statut' => $moyenne === null ? null : ($moyenne >= $seuil ? self::ACQUISE : self::NON_ACQUISE),
+                    'statut' => $moyenne === null ? null : ($moyenne >= $seuil ? self::ACQUISE : self::NON_ACQUISE), 'capitalisee' => false,
                 ];
             }
             $credits = array_sum(array_column($ues, 'credits'));
             $complet = $ues !== [] && !in_array(null, array_column($ues, 'moyenne'), true);
-            $moyenne = $complet && $credits > 0
+            $brute = $complet && $credits > 0
                 ? round(array_sum(array_map(fn ($u) => $u['moyenne'] * $u['credits'], $ues)) / $credits, 2)
                 : null;
+            $points = $brute === null ? 0.0 : min((float) ($this->pointsJury($idEleve, $s)?->points ?? 0), (float) $this->regles['points_jury_max']);
+            $moyenne = $brute === null ? null : round(min(20.0, $brute + $points), 2);
             if ($moyenne !== null && $this->regles['compensation_ue'] && $moyenne >= $seuil && !$this->bloquee($ues)) {
                 $ues = $this->compenser($ues);
             }
-            $semestres[$s] = ['ues' => $ues, 'moyenne' => $moyenne, 'credits' => $credits];
+            $semestres[$s] = ['ues' => $ues, 'moyenne' => $moyenne, 'moyenne_brute' => $brute, 'points_jury' => $points, 'credits' => $credits];
         }
 
         // Année : compensation des deux semestres.
@@ -205,8 +305,35 @@ class ResultatsLmd
             $semestres[$s]['mention'] = $semestres[$s]['valide'] ? self::mention($sem['moyenne']) : null;
         }
         $acquis = array_sum(array_column($semestres, 'credits_acquis'));
+
+        // Dettes des niveaux inférieurs : leurs éléments, notés cette année dans la classe, sans compensation.
+        $dettes = [];
+        foreach ($this->dettes($idEleve) as $ue) {
+            $somme = 0.0;
+            $poids = 0.0;
+            $complet = true;
+            $ecues = [];
+            foreach ($ue->ecues as $ecue) {
+                $n = $this->note($idEleve, $ecue->id_ecue);
+                $valeur = $n ? self::noteEcue($n->devoir, $n->examen, $n->rattrapage, $this->regles) : null;
+                $ecues[$ecue->id_ecue] = $valeur;
+                if ($valeur === null) {
+                    $complet = false;
+                } else {
+                    $somme += $valeur * $ecue->poids();
+                    $poids += $ecue->poids();
+                }
+            }
+            $m = $complet && $poids > 0 ? round($somme / $poids, 2) : null;
+            $dettes[$ue->id_ue] = ['ue' => $ue, 'credits' => $ue->credits(), 'ecues' => $ecues, 'moyenne' => $m,
+                'statut' => $m === null ? null : ($m >= $seuil ? self::ACQUISE : self::NON_ACQUISE)];
+        }
+        $dettesIncompletes = in_array(null, array_column($dettes, 'statut'), true);
+        $dettesRestantes = count(array_filter($dettes, fn ($d) => $d['statut'] !== self::ACQUISE));
+
         $decision = match (true) {
-            $moyenne === null => 'incomplet',
+            $moyenne === null || $dettesIncompletes => 'incomplet',
+            $dettesRestantes > 0 => 'ajourne',
             $acquis >= $credits => 'admis',
             $acquis >= (int) $this->regles['credits_passage'] && (int) $this->classe->niveau_lmd < 3 => 'admis_dettes',
             default => 'ajourne',
@@ -214,11 +341,59 @@ class ResultatsLmd
 
         return [
             'semestres' => $semestres,
+            'dettes' => $dettes,
             'annee' => [
                 'moyenne' => $moyenne, 'credits' => $credits, 'credits_acquis' => $acquis, 'decision' => $decision,
                 'mention' => $decision === 'admis' ? self::mention($moyenne) : null, 'rang' => null,
+                'points_jury' => array_sum(array_column($semestres, 'points_jury')), 'dettes_restantes' => $dettesRestantes,
             ],
         ];
+    }
+
+    /** Étudiants aux résultats incomplets (notes manquantes) : la délibération ne peut pas être arrêtée. */
+    public function incomplets(): Collection
+    {
+        return $this->etudiants->filter(fn ($e) => $this->tous()[$e->id_eleve]['annee']['decision'] === 'incomplet')->values();
+    }
+
+    /**
+     * Arrêt de la délibération : les résultats de chaque UE (de l'année et des dettes) sont écrits ; une UE acquise
+     * le restera les années suivantes, une UE non acquise devient une dette si l'étudiant passe.
+     */
+    public function arreter(int $idUtilisateur): void
+    {
+        \Illuminate\Support\Facades\DB::transaction(function () use ($idUtilisateur) {
+            LmdResultatUe::withoutGlobalScopes()->where('id_classe', $this->classe->id_classe)->where('id_annee', $this->idAnnee)->delete();
+            $lignes = [];
+            foreach ($this->tous() as $idEleve => $r) {
+                $ues = array_merge(...array_values(array_map(fn ($sem) => array_values($sem['ues']), $r['semestres'])), ...[array_values($r['dettes'])]);
+                foreach ($ues as $u) {
+                    if (($u['capitalisee'] ?? false) || $u['statut'] === null) {
+                        continue;
+                    }
+                    $lignes[] = ['id_ecole' => $this->classe->idEcole, 'id_classe' => $this->classe->id_classe, 'id_annee' => $this->idAnnee,
+                        'id_eleve' => $idEleve, 'id_ue' => $u['ue']->id_ue, 'moyenne' => $u['moyenne'], 'statut' => $u['statut'],
+                        'credits' => $u['credits'], 'created_at' => now(), 'updated_at' => now()];
+                }
+            }
+            foreach (array_chunk($lignes, 500) as $lot) {
+                LmdResultatUe::withoutGlobalScopes()->insert($lot);
+            }
+            LmdDeliberation::withoutGlobalScopes()->updateOrCreate(
+                ['id_classe' => $this->classe->id_classe, 'id_annee' => $this->idAnnee],
+                ['id_ecole' => $this->classe->idEcole, 'arretee_at' => now(), 'arretee_par' => $idUtilisateur],
+            );
+        });
+    }
+
+    /** Réouverture : les résultats arrêtés de la classe pour l'année sont retirés, les notes redeviennent modifiables. */
+    public function rouvrir(): void
+    {
+        \Illuminate\Support\Facades\DB::transaction(function () {
+            LmdResultatUe::withoutGlobalScopes()->where('id_classe', $this->classe->id_classe)->where('id_annee', $this->idAnnee)->delete();
+            LmdDeliberation::withoutGlobalScopes()->where('id_classe', $this->classe->id_classe)->where('id_annee', $this->idAnnee)
+                ->update(['arretee_at' => null, 'arretee_par' => null]);
+        });
     }
 
     /** Une UE non compensable non acquise empêche toute compensation. */

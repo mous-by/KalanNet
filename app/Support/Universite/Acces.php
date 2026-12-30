@@ -43,6 +43,11 @@ class Acces
         return self::a($user, ['universite_notes_saisie', 'universite_resultats']);
     }
 
+    public static function peutDeliberer(?User $user = null): bool
+    {
+        return self::a($user, ['universite_deliberation']);
+    }
+
     public static function peutSaisirNotes(?User $user = null): bool
     {
         return self::a($user, ['universite_notes_saisie']);

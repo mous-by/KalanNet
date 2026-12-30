@@ -39,6 +39,7 @@ class Ecole extends Model
         'formation_modulaire',
         'enseignement_superieur',
         'lmd_regles',
+        'designation_superieur',
         'modulaire_frais_mode',
         'modulaire_de_titre',
         'modulaire_de_nom',
@@ -105,6 +106,23 @@ class Ecole extends Model
     public function estSuperieur(): bool
     {
         return $this->typeEcole === self::TYPE_SUPERIEUR;
+    }
+
+    /**
+     * Désignations d'un établissement de l'enseignement supérieur : nom, article défini, « de … », genre.
+     * Elles remplacent « école » dans les libellés de l'établissement (voir App\Support\Universite\Vocabulaire).
+     */
+    public const DESIGNATIONS = [
+        'ecole_superieure' => ['nom' => 'École supérieure', 'le' => 'l’école supérieure', 'de' => 'de l’école supérieure', 'f' => true],
+        'institut' => ['nom' => 'Institut supérieur', 'le' => 'l’institut supérieur', 'de' => 'de l’institut supérieur', 'f' => false],
+        'faculte' => ['nom' => 'Faculté', 'le' => 'la faculté', 'de' => 'de la faculté', 'f' => true],
+        'universite' => ['nom' => 'Université', 'le' => 'l’université', 'de' => 'de l’université', 'f' => true],
+    ];
+
+    /** Désignation de l'établissement du supérieur (école supérieure si rien n'est choisi). */
+    public function designation(): array
+    {
+        return self::DESIGNATIONS[$this->designation_superieur ?? ''] ?? self::DESIGNATIONS['ecole_superieure'];
     }
 
     public function estPublique(): bool

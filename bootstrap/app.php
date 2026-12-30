@@ -41,6 +41,8 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\EnsureSchoolSelected::class,
             \App\Http\Middleware\EnsureActiveSubscription::class,
             \App\Http\Middleware\UpdateLastActivity::class,
+            // Enseignement supérieur : « étudiant » et « année universitaire » au lieu d'« élève » et d'« année scolaire ».
+            \App\Http\Middleware\VocabulaireSuperieur::class,
         ]);
         // API : messages en français (ou la langue choisie par l'utilisateur), pas la langue du serveur.
         $middleware->api(append: [
