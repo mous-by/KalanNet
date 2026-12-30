@@ -127,6 +127,8 @@ class Permission extends Model
             'permissions' => [
                 'universite_apercu' => 'Voir l\'offre de formation (parcours, UE, règles)',
                 'universite_parametrage' => 'Paramétrer parcours, UE, règles et classes',
+                'universite_notes_saisie' => 'Saisir les notes (devoir, examen, rattrapage)',
+                'universite_resultats' => 'Voir les résultats (moyennes, crédits, décisions)',
             ],
         ],
         'evaluations' => [

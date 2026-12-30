@@ -189,6 +189,15 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/appels-epreuves', [AppelEpreuveController::class, 'index'])->name('appels-epreuves.index')->middleware('profil:appels_epreuves');
     Route::get('/appels-epreuves/create', [AppelEpreuveController::class, 'create'])->name('appels-epreuves.create')->middleware('profil:appels_epreuves');
     Route::post('/appels-epreuves', [AppelEpreuveController::class, 'store'])->name('appels-epreuves.store')->middleware('profil:appels_epreuves');
+    // Enseignement supérieur (LMD) : notes par élément constitutif et résultats des classes de licence
+    Route::prefix('/universite/classes')->name('universite.')->controller(\App\Http\Controllers\UniversiteNotesController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{id}', 'classe')->whereNumber('id')->name('classe');
+        Route::get('/{id}/elements/{ecue}', 'saisie')->whereNumber(['id', 'ecue'])->name('saisie');
+        Route::post('/{id}/elements/{ecue}/notes', 'enregistrer')->whereNumber(['id', 'ecue'])->name('notes');
+        Route::get('/{id}/resultats', 'resultats')->whereNumber('id')->name('resultats');
+    });
+
     // Formation modulaire : notes par module et par session
     Route::prefix('/modulaire/classes')->name('modulaire.')->controller(NotesModulairesController::class)->group(function () {
         Route::get('/', 'index')->name('index');

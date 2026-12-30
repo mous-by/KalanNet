@@ -339,6 +339,15 @@
         </li>
         @endif
 
+        @if(session('idEcole') && \App\Support\Universite\Acces::peutVoirNotes($user))
+        <li>
+            <a href="{{ route('universite.index') }}">
+                <div class="parent-icon"><i class="bi bi-bank"></i></div>
+                <div class="menu-title">Licence : notes et résultats</div>
+            </a>
+        </li>
+        @endif
+
         <li class="menu-label">{{ __('messages.menu.management') }}</li>
 
         {{-- Rapport succinct de rentrée : écoles du préscolaire et du fondamental. --}}

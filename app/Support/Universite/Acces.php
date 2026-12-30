@@ -37,6 +37,25 @@ class Acces
                 || $user->userHasAnyPermission(['universite_apercu', 'universite_parametrage']));
     }
 
+    /** Notes et résultats : les voir (saisie ou consultation). */
+    public static function peutVoirNotes(?User $user = null): bool
+    {
+        return self::a($user, ['universite_notes_saisie', 'universite_resultats']);
+    }
+
+    public static function peutSaisirNotes(?User $user = null): bool
+    {
+        return self::a($user, ['universite_notes_saisie']);
+    }
+
+    private static function a(?User $user, array $permissions): bool
+    {
+        $user ??= auth()->user();
+
+        return $user && self::ecoleCourante($user)
+            && (in_array($user->droit, ['SupAdmin', 'Admin'], true) || $user->userHasAnyPermission($permissions));
+    }
+
     public static function peutParametrer(?User $user = null): bool
     {
         $user ??= auth()->user();

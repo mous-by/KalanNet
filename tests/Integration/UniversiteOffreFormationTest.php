@@ -95,7 +95,7 @@ class UniversiteOffreFormationTest extends IntegrationTestCase
 
         $this->get('/configuration/universite')->assertSee('L1 ZTGC')->assertSee('S1 et S2');
         $this->get(route('classes.edit', $classe->id_classe))->assertRedirect(route('configuration.universite').'#classes');
-        $this->get(route('classes.show', $classe->id_classe))->assertRedirect(route('configuration.universite.maquette', $parcours->id_parcours));
+        $this->get(route('classes.show', $classe->id_classe))->assertRedirect(route('universite.classe', $classe->id_classe));
 
         // Un parcours qui a des classes ne se supprime pas.
         $this->delete(route('configuration.universite.parcours.destroy', $parcours->id_parcours))->assertSessionHas('error');
@@ -216,6 +216,31 @@ class UniversiteOffreFormationTest extends IntegrationTestCase
             $this->assertStringContainsString('Année universitaire', $html, $modele);
             $this->assertStringNotContainsString('lib">Année scolaire', $html, $modele);
         }
+    }
+
+    public function test_type_enseignement_superieur_a_la_creation_de_l_ecole(): void
+    {
+        $this->actingAs($this->compte('SupAdmin'));
+        $this->get('/configuration/ecoles')->assertOk()->assertSee('<option value="Enseignement Supérieur"', false);
+        $mali = DB::table('pays')->whereRaw('lower(nom) like ?', ['%mali%'])->value('id');
+        $reponse = $this->post(route('configuration.ecoles.store'), array_filter([
+            'nomEcole' => 'ZTEST Université privée', 'typeEcole' => 'Enseignement Supérieur', 'statut' => 'prive', 'id_pays' => $mali,
+        ]));
+        $reponse->assertSessionHasNoErrors();
+        $ecole = \App\Models\Ecole::withoutGlobalScopes()->where('nomEcole', 'ZTEST Université privée')->firstOrFail();
+        $this->assertTrue($ecole->enseignement_superieur);   // coché d'office
+        $this->assertTrue($ecole->estSuperieur());
+        $this->assertNull($ecole->id_cap);
+    }
+
+    public function test_un_etablissement_du_superieur_n_a_pas_les_ecrans_classiques(): void
+    {
+        DB::table('ecole')->where('idEcole', $this->ecole)->update(['typeEcole' => \App\Models\Ecole::TYPE_SUPERIEUR]);
+        $this->assertTrue(\App\Support\ProfilEcole::exclut(\App\Support\ProfilEcole::BULLETINS));
+        $this->assertTrue(\App\Support\ProfilEcole::exclut(\App\Support\ProfilEcole::MATIERES));
+        $this->assertFalse(\App\Support\ProfilEcole::exclut(\App\Support\ProfilEcole::PRESENCES));
+        $this->get(route('classes.create'))->assertRedirect(route('configuration.universite').'#classes');
+        $this->assertFalse(\App\Support\Ordres::proposeJardin(\App\Models\Ecole::TYPE_SUPERIEUR));
     }
 
     private function fichier(array $lignes): \Illuminate\Http\UploadedFile

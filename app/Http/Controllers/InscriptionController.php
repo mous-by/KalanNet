@@ -673,14 +673,25 @@ class InscriptionController extends Controller
 
         $threshold = $this->passageThreshold($sourceClasse);
         $decisionsCap = PropositionPassageController::decisionsCap((int) $idEcole, (int) $sourceClasse->id_classe, (int) $data['source_annee_id']);
-        $rows = $students->map(function ($student) use ($sourceClasse, $defaultTargetClasse, $suggestedTargetClasse, $data, $existingIds, $threshold, $examLevel, $decisionsCap, $modulaire, $lmd) {
-            $moyenne = ($modulaire || $lmd) ? null : $this->moyenneAnnuelle($student->id_eleve, $sourceClasse->id_classe, (int) $data['source_annee_id']);
+        // Licence : décision proposée d'après les crédits acquis dans l'année (résultats de la classe).
+        $resultatsLmd = $lmd ? (new \App\Support\Universite\ResultatsLmd($sourceClasse, (int) $data['source_annee_id']))->tous() : [];
+        $rows = $students->map(function ($student) use ($sourceClasse, $defaultTargetClasse, $suggestedTargetClasse, $data, $existingIds, $threshold, $examLevel, $decisionsCap, $modulaire, $lmd, $resultatsLmd) {
+            $moyenne = $lmd ? ($resultatsLmd[$student->id_eleve]['annee']['moyenne'] ?? null)
+                : ($modulaire ? null : $this->moyenneAnnuelle($student->id_eleve, $sourceClasse->id_classe, (int) $data['source_annee_id']));
             $resultatNational = $examLevel
                 ? $this->resultatNational($student->id_eleve, $sourceClasse->id_classe, (int) $data['source_annee_id'], $examLevel)
                 : null;
             $proposal = $examLevel
                 ? $this->proposeNationalExamDecision($resultatNational, $examLevel, $suggestedTargetClasse)
                 : (($modulaire || Ordres::sansNotes($sourceClasse->ordreEnseignement)) ? 'passant' : $this->proposeDecision($moyenne, $threshold));
+            if ($lmd) {
+                $proposal = match ($resultatsLmd[$student->id_eleve]['annee']['decision'] ?? 'incomplet') {
+                    'admis' => $suggestedTargetClasse ? 'passant' : 'diplome_sortant',
+                    'admis_dettes' => $suggestedTargetClasse ? 'passant' : 'redoublant',
+                    'ajourne' => 'redoublant',
+                    default => 'non_defini',
+                };
+            }
             // Fiche validée par le CAP : sa décision remplace le calcul (l'école peut encore l'ajuster).
             $decisionCap = $decisionsCap[$student->id_eleve] ?? null;
             if ($decisionCap) {

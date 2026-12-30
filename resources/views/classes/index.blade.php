@@ -124,7 +124,7 @@
                                                     </a>
                                                 @elseif($classe->estLmd())
                                                     <a class="dropdown-item py-2" href="{{ route('classes.show', $classe->id_classe) }}">
-                                                        <i class="bi bi-list-ol text-info me-2"></i>Maquette (UE et crédits)
+                                                        <i class="bi bi-list-check text-info me-2"></i>Notes et résultats
                                                     </a>
                                                 @else
                                                 <a class="dropdown-item py-2" href="{{ route('classes.show', $classe->id_classe) }}">

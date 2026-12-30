@@ -211,7 +211,10 @@ class ClasseController extends Controller
         if ($classe->estModulaire() && \App\Support\Modulaire\Acces::peutVoirNotes()) {
             return redirect()->route('modulaire.classe', $classe->id_classe);
         }
-        // Classe LMD : ses UE et éléments constitutifs sont dans la maquette de son parcours.
+        // Classe LMD : notes et résultats de la classe, sinon la maquette de son parcours.
+        if ($classe->estLmd() && \App\Support\Universite\Acces::peutVoirNotes()) {
+            return redirect()->route('universite.classe', $classe->id_classe);
+        }
         if ($classe->estLmd() && $classe->id_lmd_parcours && \App\Support\Universite\Acces::peutVoir()) {
             return redirect()->route('configuration.universite.maquette', $classe->id_lmd_parcours);
         }
@@ -251,6 +254,12 @@ class ClasseController extends Controller
      */
     protected function versCohortes()
     {
+        // Établissement de l'enseignement supérieur : les classes (L1 à L3 d'un parcours) se créent dans l'offre de formation.
+        $ecole = $this->resolveEcole(Auth::user(), session('idEcole'));
+        if ($ecole?->estSuperieur()) {
+            return redirect()->to(route('configuration.universite').'#classes')
+                ->with('info', 'Enseignement supérieur : une classe se crée dans Offre de formation › Classes (niveau L1 à L3 et parcours).');
+        }
         if (!\App\Support\Modulaire\Acces::ecoleToutModulaire()) {
             return null;
         }

@@ -32,6 +32,8 @@
                                 <option value="Secondaire Technique et Professionnel" @selected(old('typeEcole', $ecole->typeEcole ?? '') === 'Secondaire Technique et Professionnel')>Secondaire Technique et Professionnel</option>
                                 {{-- École de Santé : independant du pays, pas de decoupage cycle/academie --}}
                                 <option value="École de Santé" @selected(old('typeEcole', $ecole->typeEcole ?? '') === 'École de Santé')>École de Santé</option>
+                                {{-- Enseignement supérieur (licence LMD) : ni académie ni CAP ; « Enseignement supérieur » coché d'office --}}
+                                <option value="Enseignement Supérieur" @selected(old('typeEcole', $ecole->typeEcole ?? '') === 'Enseignement Supérieur')>Enseignement Supérieur</option>
                             </select>
                         </div>
                         <div class="col-md-3">
@@ -363,7 +365,7 @@
                 // Les Académies/CAP sont la subdivision administrative du fondamental/
                 // secondaire classique : elles ne s'appliquent pas à une École de Santé.
                 function shouldShowAcademie() {
-                    return selectedType() !== 'École de Santé';
+                    return !['École de Santé', 'Enseignement Supérieur'].includes(selectedType());
                 }
 
                 function fieldMatches(field, type) {

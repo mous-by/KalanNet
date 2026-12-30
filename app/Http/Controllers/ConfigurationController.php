@@ -1753,7 +1753,7 @@ class ConfigurationController extends Controller
 
         $data = $request->validate([
             'nomEcole' => 'required|string|max:100',
-            'typeEcole' => 'required|string|in:Complexe Scolaire,Fondamentale I,Fondamentale II,Collège,Secondaire Generale,Secondaire Technique et Professionnel,Primaire,École de Santé',
+            'typeEcole' => 'required|string|in:Complexe Scolaire,Fondamentale I,Fondamentale II,Collège,Secondaire Generale,Secondaire Technique et Professionnel,Primaire,École de Santé,Enseignement Supérieur',
             'statut' => 'required|in:public,prive',
             'id_academie' => ['nullable', 'integer', Rule::exists('academie', 'id_academie')->where('id_pays', $paysId)],
             'nouvelle_academie_nom' => 'nullable|string|max:100',
@@ -1793,8 +1793,10 @@ class ConfigurationController extends Controller
         } else {
             unset($data['formation_modulaire']);
         }
-        // Enseignement supérieur (LMD) : activé par le SupAdmin seul.
-        if (Auth::user()->droit === 'SupAdmin' && $request->has('enseignement_superieur') && \App\Support\SchemaExiste::colonne('ecole', 'enseignement_superieur')) {
+        // Enseignement supérieur (LMD) : activé par le SupAdmin seul, et d'office pour un établissement de ce type.
+        if (($data['typeEcole'] ?? null) === Ecole::TYPE_SUPERIEUR && \App\Support\SchemaExiste::colonne('ecole', 'enseignement_superieur')) {
+            $data['enseignement_superieur'] = true;
+        } elseif (Auth::user()->droit === 'SupAdmin' && $request->has('enseignement_superieur') && \App\Support\SchemaExiste::colonne('ecole', 'enseignement_superieur')) {
             $data['enseignement_superieur'] = $request->boolean('enseignement_superieur');
         } else {
             unset($data['enseignement_superieur']);
@@ -1817,7 +1819,8 @@ class ConfigurationController extends Controller
         // L'Académie/CAP est la subdivision administrative du fondamental/
         // secondaire classique : elle ne s'applique pas à une École de Santé,
         // même au Mali.
-        $estSante = $data['typeEcole'] === 'École de Santé';
+        // Pas plus à un établissement de l'enseignement supérieur.
+        $estSante = in_array($data['typeEcole'], ['École de Santé', Ecole::TYPE_SUPERIEUR], true);
 
         if ($estMali && !$estSante && empty($data['id_academie'])) {
             throw ValidationException::withMessages([
@@ -1858,6 +1861,14 @@ class ConfigurationController extends Controller
             $data['nomFondamental'] = null;
             $data['nomLycee'] = null;
             $data['nomProfessionnel'] = $data['nomEcole'];
+            $data['nomComplexe'] = null;
+        } elseif ($data['typeEcole'] === Ecole::TYPE_SUPERIEUR) {
+            if ($estMali) {
+                $data['id_cap'] = null;
+            }
+            $data['nomFondamental'] = null;
+            $data['nomLycee'] = null;
+            $data['nomProfessionnel'] = null;
             $data['nomComplexe'] = null;
         }
 

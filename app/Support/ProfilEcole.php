@@ -13,6 +13,8 @@ use Illuminate\Support\Str;
  *
  *  - École entièrement modulaire (ETP, aucune classe classique) : pas de notes par matière, de bulletins,
  *    de cahier de présence (les heures se déclarent par l'émargement), d'appels d'épreuve, d'examens DEF/BAC, de programmes ni de référentiels de l'évaluation classique.
+ *  - Établissement de l'enseignement supérieur (licence LMD) : comme le modulaire, les notes et résultats passent par
+ *    l'offre de formation (UE, crédits) ; le cahier de présence reste.
  *  - École de Santé (filière / année) : pas d'examen national DEF/BAC, pas d'évaluation commune d'académie,
  *    pas de programme ni de classe officiels de l'Éducation nationale.
  *  - École hors Mali : pas de programme ni de classe officiels (seul le référentiel malien est modélisé).
@@ -53,6 +55,11 @@ class ProfilEcole
         self::PRESENCES,
     ];
 
+    private const SUPERIEUR = [
+        self::EVALUATIONS, self::BULLETINS, self::APPELS_EPREUVES, self::RESULTATS_NATIONAUX, self::PROGRAMMES,
+        self::EVALUATIONS_COMMUNES, self::MATIERES, self::TYPES_NOTES, self::CLASSES_OFFICIELLES, self::STATUTS_CONTROLES,
+    ];
+
     private const SANTE = [self::RESULTATS_NATIONAUX, self::EVALUATIONS_COMMUNES, self::PROGRAMMES, self::CLASSES_OFFICIELLES];
 
     private const HORS_MALI = [self::PROGRAMMES, self::CLASSES_OFFICIELLES];
@@ -83,6 +90,9 @@ class ProfilEcole
             if (self::estSante($ecole)) {
                 $exclusions = array_merge($exclusions, self::SANTE);
             }
+            if ($ecole->estSuperieur()) {
+                $exclusions = array_merge($exclusions, self::SUPERIEUR);
+            }
             if (!ExamenNational::estMali($ecole)) {
                 $exclusions = array_merge($exclusions, self::HORS_MALI);
             }
@@ -111,6 +121,9 @@ class ProfilEcole
             return 'votre établissement suit la formation modulaire';
         }
         $ecole = Ecole::withoutGlobalScopes()->find(session('idEcole') ?: $user?->idEcole);
+        if ($ecole?->estSuperieur()) {
+            return 'votre établissement relève de l\'enseignement supérieur (notes par UE dans l\'offre de formation)';
+        }
 
         return self::estSante($ecole) ? 'elle ne s\'applique pas à une École de Santé' : 'elle ne concerne pas votre établissement';
     }

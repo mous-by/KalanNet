@@ -99,6 +99,14 @@ class Ecole extends Model
 
     // Une école publique ne pratique ni réduction ni subvention : seules les
     // coopératives s'y appliquent.
+    /** Type d'établissement de l'enseignement supérieur seul (licence LMD) : ni académie, ni CAP, ni évaluation classique. */
+    public const TYPE_SUPERIEUR = 'Enseignement Supérieur';
+
+    public function estSuperieur(): bool
+    {
+        return $this->typeEcole === self::TYPE_SUPERIEUR;
+    }
+
     public function estPublique(): bool
     {
         return strtolower(trim((string) $this->statut)) === 'public';

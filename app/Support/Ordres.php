@@ -23,6 +23,7 @@ class Ordres
         'École de Santé',
         'Secondaire Generale', 'Lycée Privée',
         'Secondaire Technique et Professionnel', 'Technique et Professionnelle',
+        'Enseignement Supérieur',
     ];
 
     public static function surDix(?string $ordre): bool
