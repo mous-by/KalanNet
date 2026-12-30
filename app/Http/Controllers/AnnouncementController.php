@@ -51,8 +51,15 @@ class AnnouncementController extends Controller
         // Seul le SupAdmin peut diffuser une annonce à toutes les écoles à la fois.
         $isGlobal = $user->droit === 'SupAdmin' && $request->boolean('global');
 
-        if (!SchemaExiste::table('annonces_admin_gestionnaire') || (!$isGlobal && !$schoolId)) {
+        if (!SchemaExiste::table('annonces_admin_gestionnaire')) {
             return back()->with('error', 'Le module des annonces n’est pas encore disponible.');
+        }
+        // Sans école choisie (SupAdmin), une annonce ne peut viser que toutes les écoles : le dire, au lieu de
+        // laisser croire que le module manque.
+        if (!$isGlobal && !$schoolId) {
+            return back()->withInput()->with('error', $user->droit === 'SupAdmin'
+                ? 'Aucune école n’est choisie : activez « Diffuser à toutes les écoles » pour envoyer l’annonce à tous les administrateurs, ou choisissez d’abord une école.'
+                : 'Aucune école n’est rattachée à votre compte : l’annonce ne peut pas être publiée.');
         }
 
         $data = $request->validate([

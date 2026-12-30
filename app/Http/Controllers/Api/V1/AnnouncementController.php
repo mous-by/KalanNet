@@ -49,8 +49,13 @@ class AnnouncementController extends WebAnnouncementController
         $schoolId = session('idEcole') ?: $user->idEcole;
         $isGlobal = $user->droit === 'SupAdmin' && $request->boolean('global');
 
-        if (!SchemaExiste::table('annonces_admin_gestionnaire') || (!$isGlobal && !$schoolId)) {
+        if (!SchemaExiste::table('annonces_admin_gestionnaire')) {
             return response()->json(['message' => 'Le module des annonces n’est pas encore disponible.'], 422);
+        }
+        if (!$isGlobal && !$schoolId) {
+            return response()->json(['message' => $user->droit === 'SupAdmin'
+                ? 'Aucune école n’est choisie : activez « Diffuser à toutes les écoles » pour envoyer l’annonce à tous les administrateurs, ou choisissez d’abord une école.'
+                : 'Aucune école n’est rattachée à votre compte : l’annonce ne peut pas être publiée.'], 422);
         }
 
         $data = $request->validate([

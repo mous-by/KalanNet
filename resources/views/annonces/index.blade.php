@@ -40,12 +40,13 @@
                             @if(auth()->user()->droit === 'SupAdmin')
                                 <div class="col-12">
                                     <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" name="global" value="1" id="announcement-global" @checked(old('global'))>
+                                        <input class="form-check-input" type="checkbox" name="global" value="1" id="announcement-global" @checked(old('global', !session('idEcole')))>
                                         <label class="form-check-label fw-bold" for="announcement-global">
                                             Diffuser à toutes les écoles (tous les Admin)
                                         </label>
                                     </div>
-                                    <div class="form-text">Réservé au SupAdmin — visible par tous les directeurs d'école, toutes écoles confondues.</div>
+                                    <div class="form-text">Réservé au SupAdmin — visible par tous les directeurs d'école, toutes écoles confondues.
+                                        @if(!session('idEcole'))<br><strong>Aucune école n'est choisie : l'annonce ne peut viser que toutes les écoles.</strong>@endif</div>
                                 </div>
                             @endif
                             <div class="col-12" id="announcement-public-wrap">
