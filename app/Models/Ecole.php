@@ -40,6 +40,7 @@ class Ecole extends Model
         'enseignement_superieur',
         'lmd_regles',
         'designation_superieur',
+        'lmd_remuneration',
         'modulaire_frais_mode',
         'modulaire_de_titre',
         'modulaire_de_nom',
@@ -54,6 +55,7 @@ class Ecole extends Model
         'formation_modulaire' => 'boolean',
         'enseignement_superieur' => 'boolean',
         'lmd_regles' => 'array',
+        'lmd_remuneration' => 'array',
         'afficher_sur_csb' => 'boolean',
     ];
 

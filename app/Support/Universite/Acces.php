@@ -48,6 +48,16 @@ class Acces
         return self::a($user, ['universite_deliberation']);
     }
 
+    public static function peutSaisirSeances(?User $user = null): bool
+    {
+        return self::a($user, ['universite_seances_saisie', 'universite_seances_validation']);
+    }
+
+    public static function peutValiderSeances(?User $user = null): bool
+    {
+        return self::a($user, ['universite_seances_validation']);
+    }
+
     public static function peutSaisirNotes(?User $user = null): bool
     {
         return self::a($user, ['universite_notes_saisie']);

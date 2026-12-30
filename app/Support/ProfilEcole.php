@@ -34,6 +34,7 @@ class ProfilEcole
     public const CLASSES_OFFICIELLES = 'classes_officielles';
     public const STATUTS_CONTROLES = 'statuts_controles';
     public const PRESENCES = 'presences';
+    public const FOURNITURES = 'fournitures';
 
     public const LIBELLES = [
         self::EVALUATIONS => 'Notes & Évaluations',
@@ -58,6 +59,7 @@ class ProfilEcole
     private const SUPERIEUR = [
         self::EVALUATIONS, self::BULLETINS, self::APPELS_EPREUVES, self::RESULTATS_NATIONAUX, self::PROGRAMMES,
         self::EVALUATIONS_COMMUNES, self::MATIERES, self::TYPES_NOTES, self::CLASSES_OFFICIELLES, self::STATUTS_CONTROLES,
+        self::FOURNITURES,
     ];
 
     private const SANTE = [self::RESULTATS_NATIONAUX, self::EVALUATIONS_COMMUNES, self::PROGRAMMES, self::CLASSES_OFFICIELLES];

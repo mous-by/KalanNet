@@ -276,15 +276,19 @@
                             <td>{{ $row['contract'] }}</td>
                             <td>
                                 @if(($row['kind'] ?? 'salaire') === 'heures_sup')
-                                    <span class="fw-semibold">Heures supplémentaires</span>
+                                    <span class="fw-semibold">{{ isset($row['overtime']['libelle']) ? 'Heures complémentaires' : 'Heures supplémentaires' }}</span>
                                     <small class="d-block text-muted">
-                                        @if($row['overtime']['normal'] === null)
+                                        @if(isset($row['overtime']['libelle']))
+                                            {{ \Illuminate\Support\Str::after($row['overtime']['libelle'], ': ') }}
+                                        @elseif($row['overtime']['normal'] === null)
                                             Volume normal à renseigner dans la carrière
                                         @else
                                             Au-delà de {{ \App\Support\Duree::libelle($row['overtime']['normal']) }} / semaine
                                         @endif
                                         · {{ $row['hourly_rate'] > 0 ? number_format($row['hourly_rate'], 0, ',', ' ').' F / h' : 'taux à renseigner' }}
                                     </small>
+                                @elseif($row['contract'] === 'VCT' && !empty($row['detail']))
+                                    <small>{{ $row['detail'] }}</small>
                                 @elseif($row['contract'] === 'VCT')
                                     {{ number_format($row['hourly_rate'], 0, ',', ' ') }} F / h
                                 @else

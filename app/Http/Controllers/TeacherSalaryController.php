@@ -12,6 +12,8 @@ use App\Models\LigneSalaire;
 use App\Models\Presence;
 use App\Models\Salaire;
 use Barryvdh\DomPDF\Facade\Pdf;
+use App\Models\LmdSeance;
+use App\Support\Universite\ServiceEnseignants;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -55,7 +57,7 @@ class TeacherSalaryController extends Controller
             'id_enseignant' => 'required|integer|exists:enseignants,id_enseignant',
             'mois' => 'required|date_format:m',
             'annee' => 'required|integer|min:2000|max:2100',
-            'source' => 'required|string|in:emargement,presence',
+            'source' => 'required|string|in:emargement,presence,cours_lmd',
         ]);
 
         $this->authorizeSalaryAccess((int) $data['id_enseignant']);
@@ -72,7 +74,7 @@ class TeacherSalaryController extends Controller
             'id_enseignant' => $enseignant->id_enseignant,
         ];
         $row = $this->salaryRow($enseignant, $filters, $this->periodBounds((int) $filters['annee'], (int) $filters['mois']));
-        $overtime = \App\Support\Modulaire\HeuresSupPayees::concerne($enseignant) ? $this->overtimeRow($enseignant, $filters) : null;
+        $overtime = $this->aHeuresSup($enseignant, $filters['source']) ? $this->overtimeRow($enseignant, $filters) : null;
 
         $pdf = Pdf::loadView('pdf.enseignants.bulletin_salaire', [
             'row' => $row,
@@ -133,7 +135,7 @@ class TeacherSalaryController extends Controller
             'id_enseignant' => 'required|integer|exists:enseignants,id_enseignant',
             'mois' => 'required|date_format:m',
             'annee' => 'required|integer|min:2000|max:2100',
-            'source' => 'required|string|in:emargement,presence',
+            'source' => 'required|string|in:emargement,presence,cours_lmd',
             'montant_verse' => 'required|numeric|min:1',
             'date_paiement' => 'required|date',
             'type' => 'nullable|string|in:salaire,heures_sup',
@@ -201,7 +203,7 @@ class TeacherSalaryController extends Controller
             'rows.*.id_enseignant' => 'required|integer|exists:enseignants,id_enseignant',
             'rows.*.mois' => 'required|date_format:m',
             'rows.*.annee' => 'required|integer|min:2000|max:2100',
-            'rows.*.source' => 'required|string|in:emargement,presence',
+            'rows.*.source' => 'required|string|in:emargement,presence,cours_lmd',
             'rows.*.montant_verse' => 'nullable|numeric|min:0',
             'rows.*.type' => 'nullable|string|in:salaire,heures_sup',
         ]);
@@ -404,7 +406,7 @@ class TeacherSalaryController extends Controller
 
         return $enseignants->flatMap(fn (Enseignant $enseignant) => array_merge(
             [$this->salaryRow($enseignant, $filters, $period)],
-            \App\Support\Modulaire\HeuresSupPayees::concerne($enseignant) ? [$this->overtimeRow($enseignant, $filters)] : []
+            $this->aHeuresSup($enseignant, $filters['source']) ? [$this->overtimeRow($enseignant, $filters)] : []
         ))->values();
     }
 
@@ -452,7 +454,7 @@ class TeacherSalaryController extends Controller
                                 $periodFilters,
                                 $this->periodBounds((int) $period['year'], (int) $period['month'])
                             )];
-                            if (\App\Support\Modulaire\HeuresSupPayees::concerne($enseignant)) {
+                            if ($this->aHeuresSup($enseignant, $filters['source'])) {
                                 $rows[] = $this->overtimeRow($enseignant, $periodFilters);
                             }
 
@@ -502,6 +504,11 @@ class TeacherSalaryController extends Controller
 
     private function teacherHasActivityInAcademicYear(Enseignant $enseignant, string $source, AnneeScolaire $annee): bool
     {
+        if ($source === 'cours_lmd') {
+            return LmdSeance::withoutGlobalScopes()->where('id_enseignant', $enseignant->id_enseignant)->where('valide', true)
+                ->where('id_annee', $annee->id_anneeScolaire)->exists();
+        }
+
         $query = $source === 'presence'
             ? Presence::query()->where('id_enseignant', $enseignant->id_enseignant)
             : Emargement::query()->where('id_enseignant', $enseignant->id_enseignant);
@@ -578,6 +585,12 @@ class TeacherSalaryController extends Controller
 
     private function firstActivityMonthInAcademicYear(Enseignant $enseignant, string $source, AnneeScolaire $annee): ?Carbon
     {
+        if ($source === 'cours_lmd') {
+            $date = LmdSeance::withoutGlobalScopes()->where('id_enseignant', $enseignant->id_enseignant)->where('valide', true)
+                ->where('id_annee', $annee->id_anneeScolaire)->min('date_seance');
+
+            return $date ? Carbon::parse($date)->startOfMonth() : null;
+        }
         $dateColumn = $source === 'presence' ? 'date_presence' : 'date_emargement';
         $date = $source === 'presence'
             ? Presence::query()
@@ -597,7 +610,9 @@ class TeacherSalaryController extends Controller
     /** Ligne d'heures supplémentaires (IFP privé, CDI/CDD) : payée à part du salaire fixe, avec sa propre référence. */
     protected function overtimeRow(Enseignant $enseignant, array $filters): array
     {
-        $calcul = \App\Support\Modulaire\HeuresSupPayees::mois($enseignant, (int) $filters['annee'], (int) $filters['mois'], $filters['source']);
+        $calcul = $filters['source'] === 'cours_lmd'
+            ? ServiceEnseignants::complementaires($enseignant, (int) $filters['annee'], (int) $filters['mois'])
+            : \App\Support\Modulaire\HeuresSupPayees::mois($enseignant, (int) $filters['annee'], (int) $filters['mois'], $filters['source']);
         $reference = $this->salaryReference($enseignant, $filters, 'heures_sup');
         $salary = Salaire::with('lignes')->where('reference', $reference)->first();
         $paid = (float) ($salary?->lignes->sum('montant_verse') ?? 0);
@@ -626,7 +641,7 @@ class TeacherSalaryController extends Controller
     protected function payableRow(Enseignant $enseignant, array $filters, array $period, string $kind = 'salaire'): array
     {
         if ($kind === 'heures_sup') {
-            if (!\App\Support\Modulaire\HeuresSupPayees::concerne($enseignant)) {
+            if (!$this->aHeuresSup($enseignant, $filters['source'])) {
                 throw ValidationException::withMessages(['type' => 'Cet enseignant n’a pas d’heures supplémentaires payées par l’école.']);
             }
 
@@ -643,8 +658,15 @@ class TeacherSalaryController extends Controller
         $hourlyRate = (float) ($enseignant->prix_heure ?? 0);
         $monthlySalary = (float) ($enseignant->salaire_enseignant ?? 0);
         $isVacataire = $contract === 'VCT';
+        // Licence : le vacataire est payé au tarif de son grade pour chaque type de cours (CM, TD, TP).
+        $vacations = $isVacataire && $filters['source'] === 'cours_lmd'
+            ? ServiceEnseignants::vacations($enseignant, (int) $filters['annee'], (int) $filters['mois'])
+            : null;
+        if ($vacations) {
+            $hourlyRate = $hours > 0 ? round($vacations['montant'] / $hours, 2) : 0.0;
+        }
         // Arrondi au franc : 10 min à 1 500 F/h = 250 F (et non 250,05 F, qui laisserait le salaire « Partiel »).
-        $amountDue = round($isVacataire ? $hours * $hourlyRate : $this->monthlySalaryDue($enseignant, $filters, $period, $monthlySalary));
+        $amountDue = round($vacations ? $vacations['montant'] : ($isVacataire ? $hours * $hourlyRate : $this->monthlySalaryDue($enseignant, $filters, $period, $monthlySalary)));
         $paymentType = $isVacataire ? $filters['source'] : 'mensuel';
         $reference = $this->salaryReference($enseignant, $filters, $paymentType);
         $salary = Salaire::with('lignes')->where('reference', $reference)->first();
@@ -660,6 +682,7 @@ class TeacherSalaryController extends Controller
             'hours' => $hours,
             'hourly_rate' => $hourlyRate,
             'monthly_salary' => $monthlySalary,
+            'detail' => $vacations['detail'] ?? null,
             'amount_due' => $amountDue,
             'paid' => $paid,
             'remaining' => $remaining,
@@ -704,6 +727,10 @@ class TeacherSalaryController extends Controller
 
     private function validatedHours(Enseignant $enseignant, string $source, array $period): float
     {
+        if ($source === 'cours_lmd') {
+            return (float) array_sum(ServiceEnseignants::heures($enseignant, $period['start'], $period['end']));
+        }
+
         if ($source === 'presence') {
             return (float) Presence::query()
                 ->where('id_enseignant', $enseignant->id_enseignant)
@@ -796,7 +823,23 @@ class TeacherSalaryController extends Controller
         return [
             'emargement' => 'Émargements',
             'presence' => 'Cahier de présence',
-        ];
+        ] + ($this->ecoleLicence() ? ['cours_lmd' => 'Cours de licence'] : []);
+    }
+
+    /** Établissement courant avec des classes de licence : la source « Cours de licence » (séances CM, TD, TP). */
+    private function ecoleLicence(): bool
+    {
+        $id = (int) (session('idEcole') ?: Auth::user()?->idEcole);
+
+        return $id > 0 && once(fn () => ServiceEnseignants::ecoleConcernee(Ecole::withoutGlobalScopes()->find($id)));
+    }
+
+    /** Heures supplémentaires payées à part : IFP privé, ou heures complémentaires des permanents de licence. */
+    protected function aHeuresSup(Enseignant $enseignant, string $source): bool
+    {
+        return $source === 'cours_lmd'
+            ? $this->ecoleLicence() && ServiceEnseignants::estPermanent($enseignant)
+            : \App\Support\Modulaire\HeuresSupPayees::concerne($enseignant);
     }
 
     protected function availableSources($user, ?Ecole $school, string $mode): array
@@ -815,8 +858,9 @@ class TeacherSalaryController extends Controller
             return $this->sources();
         }
 
+        $permissionBySource['cours_lmd'] = [...$permissionBySource['emargement'], 'universite_seances_validation'];
         $available = collect($this->sources())
-            ->filter(fn ($label, $source) => $user->userHasAnyPermission($permissionBySource[$source]))
+            ->filter(fn ($label, $source) => in_array($user->droit, ['Admin'], true) && $source === 'cours_lmd' || $user->userHasAnyPermission($permissionBySource[$source]))
             ->all();
 
         // École modulaire : pas de cahier de présence, les heures viennent des émargements.
@@ -843,6 +887,10 @@ class TeacherSalaryController extends Controller
 
     private function sourceForSchoolType(?Ecole $school): string
     {
+        if ($school?->estSuperieur() && $this->ecoleLicence()) {
+            return 'cours_lmd';
+        }
+
         $type = str($school?->typeEcole ?? '')->lower()->ascii()->toString();
 
         return str_contains($type, 'fondamentale i') && !str_contains($type, 'fondamentale ii')

@@ -98,16 +98,16 @@ Route::middleware(['auth'])->group(function () {
     Route::match(['get', 'post'], '/eleves/cartes-scolaires', [EleveController::class, 'cartes'])->name('eleves.cartes');
     Route::post('/eleves/cartes-scolaires/pdf', [EleveController::class, 'downloadCartesPdf'])->name('eleves.cartes.pdf');
     Route::post('/eleves/cartes-scolaires/apercu', [EleveController::class, 'apercuCartes'])->name('eleves.cartes.apercu');
-    Route::post('/eleves/bons-fournitures', [EleveController::class, 'bonsFournituresClasse'])->name('eleves.bons-fournitures');
+    Route::post('/eleves/bons-fournitures', [EleveController::class, 'bonsFournituresClasse'])->name('eleves.bons-fournitures')->middleware('profil:fournitures');
     // Remise des fournitures : vérification par le QR code du bon, enregistrement d'un clic, liste par classe.
-    Route::get('/fournitures', [\App\Http\Controllers\FournituresController::class, 'classe'])->name('fournitures.classe');
-    Route::get('/fournitures/verifier/{eleve}', [\App\Http\Controllers\FournituresController::class, 'verifier'])->whereNumber('eleve')->name('fournitures.verifier');
-    Route::post('/fournitures/remise-globale', [\App\Http\Controllers\FournituresController::class, 'remiseGlobale'])->name('fournitures.remise-globale');
-    Route::get('/fournitures/recus', [\App\Http\Controllers\FournituresController::class, 'recus'])->name('fournitures.recus');
-    Route::post('/fournitures/montant-garantie', [\App\Http\Controllers\FournituresController::class, 'reglerMontant'])->name('fournitures.montant');
-    Route::post('/fournitures/{eleve}/remise', [\App\Http\Controllers\FournituresController::class, 'remettre'])->whereNumber('eleve')->name('fournitures.remettre');
-    Route::delete('/fournitures/{eleve}/remise', [\App\Http\Controllers\FournituresController::class, 'annuler'])->whereNumber('eleve')->name('fournitures.annuler');
-    Route::get('/eleves/{id}/bon-fournitures', [EleveController::class, 'bonFournitures'])->whereNumber('id')->name('eleves.bon-fournitures');
+    Route::get('/fournitures', [\App\Http\Controllers\FournituresController::class, 'classe'])->name('fournitures.classe')->middleware('profil:fournitures');
+    Route::get('/fournitures/verifier/{eleve}', [\App\Http\Controllers\FournituresController::class, 'verifier'])->whereNumber('eleve')->name('fournitures.verifier')->middleware('profil:fournitures');
+    Route::post('/fournitures/remise-globale', [\App\Http\Controllers\FournituresController::class, 'remiseGlobale'])->name('fournitures.remise-globale')->middleware('profil:fournitures');
+    Route::get('/fournitures/recus', [\App\Http\Controllers\FournituresController::class, 'recus'])->name('fournitures.recus')->middleware('profil:fournitures');
+    Route::post('/fournitures/montant-garantie', [\App\Http\Controllers\FournituresController::class, 'reglerMontant'])->name('fournitures.montant')->middleware('profil:fournitures');
+    Route::post('/fournitures/{eleve}/remise', [\App\Http\Controllers\FournituresController::class, 'remettre'])->whereNumber('eleve')->name('fournitures.remettre')->middleware('profil:fournitures');
+    Route::delete('/fournitures/{eleve}/remise', [\App\Http\Controllers\FournituresController::class, 'annuler'])->whereNumber('eleve')->name('fournitures.annuler')->middleware('profil:fournitures');
+    Route::get('/eleves/{id}/bon-fournitures', [EleveController::class, 'bonFournitures'])->whereNumber('id')->name('eleves.bon-fournitures')->middleware('profil:fournitures');
     Route::post('/eleves/cartes-scolaires/cachet', [EleveController::class, 'enregistrerCachet'])->name('eleves.cartes.cachet');
     Route::delete('/eleves/cartes-scolaires/cachet', [EleveController::class, 'supprimerCachet'])->name('eleves.cartes.cachet.supprimer');
     Route::post('/eleves/liste/pdf', [EleveController::class, 'downloadListPdf'])->name('eleves.list.pdf');
@@ -204,6 +204,14 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/{id}/deliberation/rouvrir', 'rouvrir')->whereNumber('id')->name('deliberation.rouvrir');
         Route::get('/{id}/proces-verbal', 'pv')->whereNumber('id')->name('pv');
         Route::get('/{id}/releves', 'releves')->whereNumber('id')->name('releves');
+    });
+    Route::prefix('/universite')->name('universite.')->controller(\App\Http\Controllers\UniversiteEnseignantsController::class)->group(function () {
+        Route::get('/enseignants', 'index')->name('enseignants');
+        Route::post('/enseignants/grades', 'grades')->name('enseignants.grades');
+        Route::get('/seances', 'seances')->name('seances');
+        Route::post('/seances', 'enregistrer')->name('seances.enregistrer');
+        Route::post('/seances/validation', 'valider')->name('seances.valider');
+        Route::delete('/seances/{id}', 'supprimer')->whereNumber('id')->name('seances.supprimer');
     });
 
     // Formation modulaire : notes par module et par session
@@ -495,6 +503,7 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/elements/{id}', 'ecueUpdate')->whereNumber('id')->name('.ecue.update');
         Route::delete('/elements/{id}', 'ecueDestroy')->whereNumber('id')->name('.ecue.destroy');
         Route::put('/regles', 'regles')->name('.regles');
+        Route::put('/remuneration', 'remuneration')->name('.remuneration');
         Route::post('/classes', 'classeStore')->name('.classes.store');
         Route::put('/classes/{id}', 'classeUpdate')->whereNumber('id')->name('.classes.update');
     });

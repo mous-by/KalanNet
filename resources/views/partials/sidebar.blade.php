@@ -232,7 +232,9 @@
                 @endif
                 @if ($user->droit === 'SupAdmin' || $user->userHasAnyPermission(['eleves_dossier', 'dossiers_eleves_apercu']))
                 <li><a href="{{ route('eleves.cartes') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.student_cards') }}</a></li>
+                @unless(\App\Support\ProfilEcole::exclut(\App\Support\ProfilEcole::FOURNITURES, $user))
                 <li><a href="{{ route('fournitures.classe') }}"><i class="bi bi-circle"></i>Remise des fournitures</a></li>
+                @endunless
                 @endif
                 @if ($user->droit === 'SupAdmin' || $user->userHasPermission('parents_apercu'))
                 <li><a href="{{ route('pedagogie.parents') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.student_parents') }}</a></li>
@@ -344,6 +346,14 @@
             <a href="{{ route('universite.index') }}">
                 <div class="parent-icon"><i class="bi bi-bank"></i></div>
                 <div class="menu-title">Licence : notes et résultats</div>
+            </a>
+        </li>
+        @endif
+        @if(session('idEcole') && \App\Support\Universite\Acces::peutSaisirSeances($user))
+        <li>
+            <a href="{{ route('universite.enseignants') }}">
+                <div class="parent-icon"><i class="bi bi-person-badge"></i></div>
+                <div class="menu-title">Licence : cours et service</div>
             </a>
         </li>
         @endif

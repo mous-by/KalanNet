@@ -130,6 +130,8 @@ class Permission extends Model
                 'universite_notes_saisie' => 'Saisir les notes (devoir, examen, rattrapage)',
                 'universite_resultats' => 'Voir les résultats (moyennes, crédits, décisions)',
                 'universite_deliberation' => 'Délibérer (points de jury, arrêt des résultats, procès-verbal)',
+                'universite_seances_saisie' => 'Saisir les séances de cours (CM, TD, TP) des enseignants',
+                'universite_seances_validation' => 'Valider les séances de cours et voir le service des enseignants',
             ],
         ],
         'evaluations' => [

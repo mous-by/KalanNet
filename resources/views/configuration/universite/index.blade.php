@@ -29,6 +29,7 @@
                 <li class="nav-item"><button class="nav-link text-nowrap {{ $actif('classes') ? 'active theme-pill-active' : '' }}" data-bs-toggle="tab" data-bs-target="#classes" type="button"><i class="bi bi-people-fill me-1"></i>Classes <span class="badge theme-icon-soft ms-1">{{ $classes->count() }}</span></button></li>
                 <li class="nav-item"><button class="nav-link text-nowrap {{ $actif('parcours') ? 'active theme-pill-active' : '' }}" data-bs-toggle="tab" data-bs-target="#parcours" type="button"><i class="bi bi-diagram-3-fill me-1"></i>Parcours et maquettes <span class="badge theme-icon-soft ms-1">{{ $parcours->count() }}</span></button></li>
                 <li class="nav-item"><button class="nav-link text-nowrap" data-bs-toggle="tab" data-bs-target="#regles" type="button"><i class="bi bi-calculator me-1"></i>Règles de calcul</button></li>
+                <li class="nav-item"><button class="nav-link text-nowrap" data-bs-toggle="tab" data-bs-target="#remuneration" type="button"><i class="bi bi-cash-coin me-1"></i>Rémunération</button></li>
             </ul>
             <div class="tab-content">
                 {{-- Classes --}}
@@ -157,6 +158,48 @@
                                     @if($peutParametrer)
                                         <div class="col-12"><button class="btn btn-primary">Enregistrer les règles</button></div>
                                     @endif
+                                </fieldset>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Rémunération des enseignants --}}
+                <div class="tab-pane fade" id="remuneration" role="tabpanel">
+                    <div class="card theme-card shadow-sm">
+                        <div class="card-header theme-header"><h5 class="mb-0 fw-bold"><i class="bi bi-cash-coin me-2"></i>Rémunération des enseignants</h5></div>
+                        <div class="card-body">
+                            <p class="text-muted small">Les heures viennent des séances de cours validées (Licence → Cours et service). Un <strong>vacataire</strong> est payé au tarif de son grade pour chaque type de cours ;
+                                un <strong>permanent</strong> (CDI, CDD) fait ses heures dues dans l'année (en équivalent TD), puis ses heures complémentaires sont payées au taux complémentaire de son grade.
+                                Tarifs en F par heure ; 0 = à renseigner.</p>
+                            <form method="POST" action="{{ route('configuration.universite.remuneration') }}">
+                                @csrf @method('PUT')
+                                <fieldset @disabled(!$peutParametrer)>
+                                    <div class="row g-3 mb-3">
+                                        @foreach(\App\Support\Universite\ServiceEnseignants::TYPES as $t => $libelle)
+                                            <div class="col-4 col-md-2"><label class="form-label">1 h de {{ $t }} =</label>
+                                                <div class="input-group"><input type="number" name="equivalences[{{ $t }}]" class="form-control" min="0.1" max="5" step="0.05" required value="{{ $grille['equivalences'][$t] }}"><span class="input-group-text">h TD</span></div></div>
+                                        @endforeach
+                                    </div>
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered table-sm align-middle">
+                                            <thead class="text-center"><tr><th class="text-start">Grade</th><th>Heures dues / an<div class="small fw-normal">permanents, éq. TD</div></th>
+                                                @foreach(\App\Support\Universite\ServiceEnseignants::TYPES as $t => $libelle)<th>Vacation {{ $t }}<div class="small fw-normal">F / h</div></th>@endforeach
+                                                <th>Heure complémentaire<div class="small fw-normal">F / h éq. TD</div></th></tr></thead>
+                                            <tbody>
+                                                @foreach($grille['grades'] as $cle => $g)
+                                                    <tr>
+                                                        <td class="fw-semibold">{{ $g['libelle'] }}</td>
+                                                        <td><input type="number" name="grades[{{ $cle }}][heures_dues]" class="form-control form-control-sm text-end" min="0" max="1000" step="1" required value="{{ $g['heures_dues'] + 0 }}" aria-label="Heures dues {{ $g['libelle'] }}"></td>
+                                                        @foreach([...array_keys(\App\Support\Universite\ServiceEnseignants::TYPES), 'complementaire'] as $tarif)
+                                                            <td><input type="number" name="grades[{{ $cle }}][{{ $tarif }}]" class="form-control form-control-sm text-end" min="0" step="50" value="{{ $g[$tarif] + 0 }}" aria-label="{{ $tarif }} {{ $g['libelle'] }}"></td>
+                                                        @endforeach
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    @if($peutParametrer)<button class="btn btn-primary">Enregistrer la rémunération</button>@endif
                                 </fieldset>
                             </form>
                         </div>

@@ -71,9 +71,9 @@
             @endphp
             @if($row['contract'] === 'VCT')
                 <tr>
-                    <td>Heures validées</td>
+                    <td>Heures validées@if(!empty($row['detail']))<br><span style="font-size:8px">{{ $row['detail'] }}</span>@endif</td>
                     <td class="right">{{ number_format($row['hours'], 2, ',', ' ') }} h</td>
-                    <td class="right">{{ number_format($row['hourly_rate'], 0, ',', ' ') }} F</td>
+                    <td class="right">{{ !empty($row['detail']) ? 'grille' : number_format($row['hourly_rate'], 0, ',', ' ').' F' }}</td>
                     <td class="right">{{ number_format($row['amount_due'], 0, ',', ' ') }} F</td>
                 </tr>
             @else
@@ -86,7 +86,7 @@
             @endif
             @if($hs)
                 <tr>
-                    <td>Heures supplémentaires{{ $hs['overtime']['normal'] !== null ? ' (au-delà de '.number_format($hs['overtime']['normal'], 2, ',', ' ').' h / semaine)' : '' }}</td>
+                    <td>{{ isset($hs['overtime']['libelle']) ? $hs['overtime']['libelle'] : 'Heures supplémentaires' }}{{ !isset($hs['overtime']['libelle']) && $hs['overtime']['normal'] !== null ? ' (au-delà de '.number_format($hs['overtime']['normal'], 2, ',', ' ').' h / semaine)' : '' }}</td>
                     <td class="right">{{ number_format($hs['hours'], 2, ',', ' ') }} h</td>
                     <td class="right">{{ number_format($hs['hourly_rate'], 0, ',', ' ') }} F</td>
                     <td class="right">{{ number_format($hs['amount_due'], 0, ',', ' ') }} F</td>

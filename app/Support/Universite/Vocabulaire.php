@@ -15,6 +15,10 @@ class Vocabulaire
 {
     /** Motif => remplacement, appliqués dans l'ordre (le féminin d'abord). */
     private const MOTS = [
+        '/(?<!\p{L})CARTES? (D’IDENTITÉ )?SCOLAIRES?(?!\p{L})/u' => 'CARTE D’ÉTUDIANT',
+        '/(?<!\p{L})([Cc])artes ([Ss])colaires(?!\p{L})/u' => '$1artes d’étudiant',
+        '/(?<!\p{L})([Cc])arte ([Ss])colaire(?!\p{L})/u' => '$1arte d’étudiant',
+        '/(?<!\p{L})([Cc])arte d’identité scolaire(?!\p{L})/u' => '$1arte d’étudiant',
         '/(?<!\p{L})([Uu]ne) élève(?!\p{L})/u' => '$1 étudiante',
         '/(?<!\p{L})([Cc]ette) élève(?!\p{L})/u' => '$1 étudiante',
         '/(?<!\p{L})ÉLÈVES(?!\p{L})/u' => 'ÉTUDIANTS',

@@ -46,6 +46,7 @@ class UniversiteController extends Controller
             'credits' => $credits,
             'classes' => $classes,
             'regles' => ReglesLmd::lire($ecole),
+            'grille' => \App\Support\Universite\ServiceEnseignants::grille($ecole),
             'peutParametrer' => Acces::peutParametrer(),
         ]);
     }
@@ -294,6 +295,15 @@ class UniversiteController extends Controller
         Ecole::withoutGlobalScopes()->whereKey($ecole->idEcole)->update(['lmd_regles' => json_encode($data)]);
 
         return redirect()->to(route('configuration.universite').'#regles')->with('success', 'Règles de calcul enregistrées.');
+    }
+
+    public function remuneration(Request $request)
+    {
+        $ecole = $this->autoriser(true);
+        $data = \App\Support\Universite\ServiceEnseignants::normaliser($request->validate(\App\Support\Universite\ServiceEnseignants::validation()));
+        Ecole::withoutGlobalScopes()->whereKey($ecole->idEcole)->update(['lmd_remuneration' => json_encode($data)]);
+
+        return redirect()->to(route('configuration.universite').'#remuneration')->with('success', 'Rémunération des enseignants enregistrée.');
     }
 
     /* ---------------- Classes (L1, L2, L3 d'un parcours) ---------------- */

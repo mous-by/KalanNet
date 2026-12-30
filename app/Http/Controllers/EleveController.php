@@ -540,7 +540,7 @@ class EleveController extends Controller
         [$eleves, $classe, $annee, $ecole] = $this->listExportData($request);
 
         $pdf = $this->cartesPdf($eleves, $classe, $annee, $ecole, $this->cardPrintConfig($request));
-        $fichier = 'Cartes_scolaires_' . str_replace(' ', '_', $classe->nom_classe) . '.pdf';
+        $fichier = ($classe->estLmd() ? 'Cartes_etudiant_' : 'Cartes_scolaires_') . str_replace(' ', '_', $classe->nom_classe) . '.pdf';
 
         // ?imprimer=1 : affiché dans la page pour être imprimé directement.
         return $request->boolean('imprimer') ? $pdf->stream($fichier) : $pdf->download($fichier);
