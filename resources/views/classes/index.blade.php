@@ -106,6 +106,9 @@
                                 <td>
                                     @if($classe->id_filiere)
                                         {{ $classe->filiere->nom_filiere ?? __('classes.filiere_supprimee') }}
+                                    @elseif($classe->estLmd())
+                                        {{ ($parcoursLmd ??= \App\Models\LmdParcours::withoutGlobalScopes()->whereIn('id_parcours', $classes->pluck('id_lmd_parcours')->filter()->unique())->pluck('nom', 'id_parcours'))[$classe->id_lmd_parcours] ?? 'Licence' }}
+                                        — {{ \App\Http\Controllers\UniversiteController::NIVEAUX[(int) $classe->niveau_lmd] ?? '' }}
                                     @else
                                         {{ $classe->ordreEnseignement }}
                                     @endif

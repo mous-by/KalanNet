@@ -47,8 +47,10 @@
                                     <th>{{ __('configuration.menu_ecoles') }}</th>
                                     <th>{{ __('configuration.menu_pays') }}</th>
                                     <th>{{ __('configuration.eco_th_type') }}</th>
+                                    @unless($sansTerritoire = Auth::user()->droit !== 'SupAdmin' && collect($ecoles instanceof \Illuminate\Pagination\AbstractPaginator ? $ecoles->items() : $ecoles)->every(fn ($e) => $e->estSuperieur()))
                                     <th>{{ __('configuration.menu_academies') }}</th>
                                     <th>{{ __('configuration.menu_caps') }}</th>
+                                    @endunless
                                     <th>{{ __('configuration.eco_th_contact') }}</th>
                                     <th>{{ __('configuration.th_statut') }}</th>
                                     <th class="text-end">{{ __('configuration.th_actions') }}</th>
@@ -74,8 +76,10 @@
                                         </td>
                                         <td>{{ $ecole->pays->nom ?? 'N/A' }}</td>
                                         <td>{{ $ecole->typeEcole }}</td>
+                                        @unless($sansTerritoire)
                                         <td>{{ $ecole->academieRef->nom_academie ?? $ecole->academie ?? 'N/A' }}</td>
                                         <td>{{ $ecole->capRef->nom_cap ?? $ecole->cap ?? 'N/A' }}</td>
+                                        @endunless
                                         <td>
                                             <div>{{ $ecole->telephone ?? 'N/A' }}</div>
                                             <small class="text-muted">{{ $ecole->email ?: __('configuration.eco_email_non_renseigne') }}</small>

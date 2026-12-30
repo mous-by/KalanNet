@@ -69,6 +69,52 @@ class ProfilEcole
 
     private const HORS_MALI = [self::PROGRAMMES, self::CLASSES_OFFICIELLES];
 
+    /** Permissions propres à chaque fonction (préfixes ou noms exacts), pour ne proposer que celles qui ont un objet. */
+    private const PERMISSIONS = [
+        self::EVALUATIONS => ['evaluation_'],
+        self::BULLETINS => ['bulletins_', 'trimestres_'],
+        self::APPELS_EPREUVES => ['controle_'],
+        self::PROGRAMMES => ['programmes_', 'classes_programme_officiel'],
+        self::EVALUATIONS_COMMUNES => ['evaluations_communes_'],
+        self::MATIERES => ['matieres_'],
+        self::TYPES_NOTES => ['types_notes_'],
+        self::CLASSES_OFFICIELLES => ['classes_officielles_'],
+        self::STATUTS_CONTROLES => ['status_controles_'],
+        self::PRESENCES => ['presence_'],
+        self::EMARGEMENTS => ['emargement_'],
+        self::EMPLOIS_DU_TEMPS => ['planning_', 'enseignants_emploi'],
+    ];
+
+    /**
+     * Permission sans objet pour l'école : la licence hors du supérieur ; pour un établissement du supérieur,
+     * les fonctions qu'il n'a pas (bulletins, matières, émargements…) et le modulaire s'il n'y est pas ouvert.
+     * Les écoles classiques et modulaires gardent toutes leurs permissions.
+     */
+    public static function permissionSansObjet(string $nom, ?Ecole $ecole): bool
+    {
+        if (!$ecole) {
+            return false;
+        }
+        if (str_starts_with($nom, 'universite_')) {
+            return !$ecole->enseignement_superieur;
+        }
+        if (!$ecole->estSuperieur()) {
+            return false;
+        }
+        if (str_starts_with($nom, 'modulaire_')) {
+            return !$ecole->formation_modulaire;
+        }
+        foreach (self::SUPERIEUR as $fonction) {
+            foreach (self::PERMISSIONS[$fonction] ?? [] as $motif) {
+                if (str_ends_with($motif, '_') ? str_starts_with($nom, $motif) : $nom === $motif) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     /** Fonctions sans objet pour l'école de l'utilisateur (une lecture par requête). */
     public static function exclusions(?User $user = null): array
     {

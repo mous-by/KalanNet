@@ -151,4 +151,43 @@ class UniversiteIsolationTest extends IntegrationTestCase
         $this->assertStringNotContainsString(route('universite.seances'), $menu);
         $this->get('/dashboard')->assertOk()->assertDontSee('Avancement de la licence')->assertDontSee('Admis en licence');
     }
+
+    public function test_permissions_proposees_selon_le_type_d_ecole(): void
+    {
+        [$a] = $this->ecoles;
+        $id = fn (string $nom) => (int) DB::table('permissions')->where('name', $nom)->value('id');
+        $gestionnaire = DB::table('utilisateurs')->insertGetId(['nomPrenom' => 'ZTEST Gestionnaire', 'email' => 'ztest.gest.'.uniqid().'@example.test',
+            'pwd' => bcrypt('x'), 'droit' => 'Gestionnaire', 'statut' => 1, 'idEcole' => $a, 'doit_changer_mdp' => 0]);
+        $page = fn () => $this->get(route('configuration.utilisateurs.permissions.assigner', ['user_id' => $gestionnaire]))->assertOk()->getContent();
+        $case = fn (string $nom) => 'name="permissions[]" value="'.$id($nom).'"';
+
+        // Établissement du supérieur : ni bulletins, ni matières, ni émargements, ni modulaire ; la licence oui.
+        DB::table('ecole')->where('idEcole', $a)->update(['typeEcole' => Ecole::TYPE_SUPERIEUR, 'formation_modulaire' => 0]);
+        $this->entrerDans($a);
+        $ecole = Ecole::withoutGlobalScopes()->find($a);
+        foreach (['bulletins_publication', 'matieres_apercu', 'emargement_faire', 'presence_apercu', 'planning_apercu', 'modulaire_notes_saisie'] as $nom) {
+            $this->assertTrue(ProfilEcole::permissionSansObjet($nom, $ecole), $nom);
+        }
+        foreach (['universite_resultats', 'eleves_apercu', 'paiements_faire', 'enseignants_apercu'] as $nom) {
+            $this->assertFalse(ProfilEcole::permissionSansObjet($nom, $ecole), $nom);
+        }
+        $html = $page();
+        $this->assertStringContainsString($case('universite_resultats'), $html);
+        $this->assertStringNotContainsString($case('bulletins_publication'), $html);
+        $this->assertStringNotContainsString($case('emargement_faire'), $html);
+        // Même envoyée de force, une permission sans objet n'est pas accordée.
+        $this->put(route('configuration.utilisateurs.permissions.update', $gestionnaire), ['permissions' => [$id('bulletins_publication'), $id('universite_resultats')]])
+            ->assertRedirect();
+        $accordees = DB::table('user_permission')->where('user_id', $gestionnaire)->pluck('permission_id')->map(fn ($v) => (int) $v)->all();
+        $this->assertContains($id('universite_resultats'), $accordees);
+        $this->assertNotContains($id('bulletins_publication'), $accordees);
+
+        // École classique : toutes ses permissions, sans celles de la licence.
+        DB::table('ecole')->where('idEcole', $a)->update(['typeEcole' => 'Complexe Scolaire']);
+        $this->entrerDans($a, false);
+        $html = $page();
+        $this->assertStringContainsString($case('bulletins_publication'), $html);
+        $this->assertStringContainsString($case('emargement_faire'), $html);
+        $this->assertStringNotContainsString($case('universite_resultats'), $html);
+    }
 }

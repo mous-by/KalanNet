@@ -852,10 +852,14 @@ class ConfigurationController extends Controller
         $autorisees = $autorisees === null ? null : array_flip($autorisees);
 
         // On ne propose pas non plus ce que le rôle de la personne ne peut pas
-        // avoir (ex. classes officielles : réservé au SupAdmin).
+        // avoir (ex. classes officielles : réservé au SupAdmin), ni ce qui est
+        // sans objet pour son école (ex. bulletins pour le supérieur).
+        $ecole = $this->ecoleDesPermissions($cible);
+
         return collect(Permission::groupedByModule())
             ->map(fn ($items) => array_values(array_filter($items, fn ($permission) => ($autorisees === null || isset($autorisees[$permission->name]))
-                && (!$cible || Permission::accessiblePourRole($permission->name, $cible->droit)))))
+                && (!$cible || Permission::accessiblePourRole($permission->name, $cible->droit))
+                && !\App\Support\ProfilEcole::permissionSansObjet($permission->name, $ecole))))
             ->filter()
             ->all();
     }
@@ -865,10 +869,23 @@ class ConfigurationController extends Controller
      * peut accorder, plus celles que $cible avait déjà hors de ce périmètre
      * (invisibles pour l'assigneur, donc jamais retirées par lui).
      */
+    /** École dont dépendent les permissions proposées : celle de la personne, sinon l'école courante. */
+    protected function ecoleDesPermissions(?User $cible): ?Ecole
+    {
+        if ($cible && $cible->droit === 'SupAdmin') {
+            return null;
+        }
+        $idEcole = (int) ($cible?->idEcole ?: session('idEcole'));
+
+        return $idEcole ? Ecole::withoutGlobalScopes()->find($idEcole) : null;
+    }
+
     protected function permissionsApresAssignation(User $assigneur, User $cible, array $idsSoumis): array
     {
+        $ecole = $this->ecoleDesPermissions($cible);
         $soumises = Permission::whereIn('id', $idsSoumis)->get(['id', 'name'])
-            ->filter(fn ($permission) => Permission::accessiblePourRole($permission->name, $cible->droit));
+            ->filter(fn ($permission) => Permission::accessiblePourRole($permission->name, $cible->droit)
+                && !\App\Support\ProfilEcole::permissionSansObjet(Permission::canonicalName($permission->name), $ecole));
         $autorisees = $this->permissionsAssignables($assigneur);
         if ($autorisees === null) {
             return $soumises->pluck('id')->map(fn ($id) => (int) $id)->all();
