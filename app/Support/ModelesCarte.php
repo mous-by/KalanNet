@@ -77,6 +77,14 @@ class ModelesCarte
         return $ecole?->estSuperieur() ? array_diff_key(self::MODELES, array_flip(self::HORS_SUPERIEUR)) : self::MODELES;
     }
 
+    /** Vignette du modèle : celle du supérieur (tutelle, carte d'étudiant, licence) pour un établissement du supérieur. */
+    public static function vignette(string $code, ?Ecole $ecole): string
+    {
+        $superieur = 'assets/images/cartes/'.$code.'_superieur.png';
+
+        return $ecole?->estSuperieur() && is_file(public_path($superieur)) ? $superieur : 'assets/images/cartes/'.$code.'.png';
+    }
+
     /** Modèle proposé d'office selon l'école. */
     public static function parDefaut(?Ecole $ecole): string
     {

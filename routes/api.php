@@ -178,6 +178,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/bulletins/{id}/telecharger', [WebBulletinController::class, 'downloadBulletin'])->middleware('profil:bulletins');
         Route::get('/parent/modulaire/{eleve}/releve/{type}', [\App\Http\Controllers\ParentModulaireController::class, 'releve'])
             ->whereNumber('eleve')->whereIn('type', ['notes', 'competences']);
+        Route::get('/parent/licence/{eleve}/releve/{type}', [\App\Http\Controllers\ParentLicenceController::class, 'releve'])
+            ->whereNumber('eleve')->where('type', 'S[1-6]|annee');
 
         Route::get('/programmes', [ProgrammeController::class, 'index'])->middleware('profil:programmes');
         Route::get('/programmes/create', [ProgrammeController::class, 'create'])->middleware('profil:programmes');

@@ -161,6 +161,10 @@ class DashboardController extends Controller
         $teacherProgressRows = $sansProgrammes ? collect() : $this->schoolTeacherProgress($schoolId, $idAnnee);
         $presenceProgressRows = \App\Support\ProfilEcole::exclut('presences', $user) ? collect() : $this->schoolPresenceProgress($schoolId, $idAnnee);
         $subscriptionOverview = $user->droit === 'SupAdmin' ? $this->subscriptionOverview() : collect();
+        // Établissement du supérieur : avancement des notes et délibérations de la licence.
+        $licence = $schoolId && \App\Support\Universite\Acces::peutVoirNotes($user)
+            ? \App\Support\Universite\TableauDeBord::licence((int) $schoolId, \App\Support\AnneeAffichee::id((int) $schoolId) ?: $idAnnee) : null;
+        $superieur = $schoolId && $typeEcole === Ecole::TYPE_SUPERIEUR;
 
         return compact(
             'totalEleves',
@@ -183,7 +187,9 @@ class DashboardController extends Controller
             'subscriptionOverview',
             'modulaireSeul',
             'avancementCohortes',
-            'sansProgrammes'
+            'sansProgrammes',
+            'licence',
+            'superieur'
         );
     }
 
@@ -505,6 +511,7 @@ class DashboardController extends Controller
         $annonces = $this->parentAnnouncements($parent, $schoolId);
         $publishedBulletins = $this->parentPublishedBulletins($children);
         $modulaire = \App\Support\Modulaire\EspaceParent::resultats($children, request()->is('api/*'));
+        $licence = \App\Support\Universite\EspaceParent::resultats($children, request()->is('api/*'));
         $childrenProgressRows = $this->parentChildrenProgress($children, $anneeEnCours?->id_anneeScolaire);
         $childrenPresenceProgressRows = $this->parentChildrenPresenceProgress($children, $anneeEnCours?->id_anneeScolaire);
         $callPeriod = request('appel_presence_periode', 'today');
@@ -522,6 +529,7 @@ class DashboardController extends Controller
             'annonces',
             'publishedBulletins',
             'modulaire',
+            'licence',
             'anneeEnCours',
             'totalExpected',
             'totalPaid',

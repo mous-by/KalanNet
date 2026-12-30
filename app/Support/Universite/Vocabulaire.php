@@ -73,6 +73,7 @@ class Vocabulaire
             'cachet_supprime' => 'Cachet {de} supprimé.',
             'entete_aide' => 'Prérempli avec la tutelle de l’enseignement supérieur (Configuration → Offre de formation → Règles), modifiable ici pour les cartes. Une ligne par retour à la ligne.',
             'card_title_default' => 'CARTE D’ÉTUDIANT',
+            'entete_gauche_placeholder' => 'Ex. : MINISTÈRE DE L’ENSEIGNEMENT SUPÉRIEUR ET DE LA RECHERCHE SCIENTIFIQUE',
         ],
         'finances' => ['ecole_fallback' => '{Nom}'],
     ];

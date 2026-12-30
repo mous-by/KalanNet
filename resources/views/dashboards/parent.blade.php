@@ -339,6 +339,75 @@
             </div>
         @endif
 
+        @if(($licence ?? collect())->isNotEmpty())
+            @php($note20 = fn ($v) => $v === null ? '—' : number_format($v, 2, ',', ' '))
+            <div class="card theme-card shadow-sm mb-4" id="licence-parent">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-1">Résultats de licence</h5>
+                    <p class="small text-muted mb-3">Résultats publiés après la délibération du jury : moyennes sur 20, unités d'enseignement (UE) et crédits acquis par semestre.</p>
+                    @foreach($licence as $l)
+                        <div class="border rounded p-3 mb-3">
+                            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+                                <div>
+                                    <div class="fw-bold">{{ $l['nom'] }}</div>
+                                    <div class="small text-muted">{{ $l['classe'] }}@if($l['annee']) · {{ $l['annee'] }}@endif</div>
+                                </div>
+                                @if($l['publie'])
+                                    <div class="d-flex gap-2 flex-wrap">
+                                        <span class="badge {{ $l['code_decision'] === 'admis' ? 'bg-success' : ($l['code_decision'] === 'admis_dettes' ? 'bg-info text-dark' : 'bg-warning text-dark') }}">{{ $l['decision'] }}</span>
+                                        <span class="badge bg-secondary">{{ $l['credits_acquis'] }}/{{ $l['credits'] }} crédits</span>
+                                    </div>
+                                @endif
+                            </div>
+                            @unless($l['publie'])
+                                <div class="text-muted small">Les résultats seront publiés après la délibération du jury.</div>
+                            @else
+                                <div class="small mb-2">
+                                    Moyenne de l'année : <strong>{{ $note20($l['moyenne']) }}/20</strong>
+                                    @if($l['mention']) · Mention : <strong>{{ $l['mention'] }}</strong>@endif
+                                </div>
+                                @foreach($l['semestres'] as $s)
+                                    <div class="fw-semibold small mt-2">
+                                        {{ $s['semestre'] }} — moyenne {{ $note20($s['moyenne']) }}/20 · {{ $s['credits_acquis'] }}/{{ $s['credits'] }} crédits
+                                        @if($s['valide'])<span class="badge bg-success ms-1">Validé</span>@elseif($s['valide'] === false)<span class="badge bg-warning text-dark ms-1">Non validé</span>@endif
+                                    </div>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm align-middle mb-1">
+                                            <thead><tr><th style="width:5rem">Code</th><th>Unité d'enseignement</th><th class="text-center">Crédits</th><th class="text-center">Moyenne</th><th>Résultat</th></tr></thead>
+                                            <tbody>
+                                                @foreach($s['ues'] as $u)
+                                                    <tr>
+                                                        <td>{{ $u['code'] }}</td>
+                                                        <td>{{ $u['intitule'] }}</td>
+                                                        <td class="text-center">{{ $u['credits'] }}</td>
+                                                        <td class="text-center">{{ $note20($u['moyenne']) }}</td>
+                                                        <td><span class="badge {{ $u['statut'] === 'NA' ? 'bg-warning text-dark' : 'bg-success' }}">{{ $u['libelle'] }}</span>@if($u['capitalisee']) <span class="small text-muted">(acquise une année antérieure)</span>@endif</td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                @endforeach
+                                @if($l['dettes'])
+                                    <div class="fw-semibold small mt-2">UE à rattraper des années précédentes (dettes)</div>
+                                    <ul class="small mb-2">
+                                        @foreach($l['dettes'] as $u)
+                                            <li>{{ $u['code'] }} {{ $u['intitule'] }} : {{ $note20($u['moyenne']) }}/20 — {{ $u['libelle'] }}</li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+                                <div class="d-flex gap-2 flex-wrap mt-2">
+                                    @foreach($l['releves'] as $r)
+                                        <a href="{{ $r['url'] }}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-earmark-pdf me-1"></i>{{ $r['libelle'] }}</a>
+                                    @endforeach
+                                </div>
+                            @endunless
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
         @unless($sansObjet('bulletins'))
 <div class="card theme-card shadow-sm mb-4">
             <div class="card-body p-4">

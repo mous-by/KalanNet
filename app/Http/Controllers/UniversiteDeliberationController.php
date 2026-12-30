@@ -2,11 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Ecole;
 use App\Models\LmdDeliberation;
-use App\Models\LmdParcours;
 use App\Models\LmdPointJury;
-use App\Support\LogoEcole;
 use App\Support\Universite\Acces;
 use App\Support\Universite\ResultatsLmd;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -116,9 +113,11 @@ class UniversiteDeliberationController extends Controller
             return back()->with('error', "{$n} étudiant(s) ont des notes manquantes : complétez-les avant d'arrêter la délibération.");
         }
         $resultats->arreter((int) Auth::id());
+        $avises = \App\Support\Universite\EspaceParent::notifierArret($classe, $annee, new ResultatsLmd($classe, (int) $annee->id_anneeScolaire));
 
         return redirect()->route('universite.deliberation', ['id' => $classe->id_classe, 'annee' => $annee->id_anneeScolaire])
-            ->with('success', 'Délibération arrêtée : les résultats sont définitifs et les notes ne se modifient plus.');
+            ->with('success', 'Délibération arrêtée : les résultats sont définitifs et les notes ne se modifient plus.'
+                .($avises ? " {$avises} parent(s) avisé(s) dans l'application." : ''));
     }
 
     public function rouvrir(Request $request, int $id)
@@ -172,28 +171,7 @@ class UniversiteDeliberationController extends Controller
     /** En-tête et signataire des documents. */
     private function donnees($classe, $annee, ResultatsLmd $resultats): array
     {
-        $ecole = Ecole::withoutGlobalScopes()->find($classe->idEcole);
-        $parcours = LmdParcours::withoutGlobalScopes()->find($classe->id_lmd_parcours);
-
-        return [
-            'classe' => $classe,
-            'annee' => $annee,
-            'resultats' => $resultats,
-            'parcours' => $parcours,
-            'deliberation' => $resultats->deliberation,
-            'e' => [
-                'ecole' => trim((string) $ecole?->nomEcole),
-                'tutelle' => $resultats->regles['tutelle'],
-                'republique' => trim((string) ($ecole?->pays?->entete_document_droite ?? '')) ?: 'RÉPUBLIQUE DU MALI'."\n".'Un Peuple – Un But – Une Foi',
-                'adresse' => $ecole?->adresse,
-                'telephone' => $ecole?->telephone,
-                'logo' => LogoEcole::dataUri($ecole),
-                'ville' => trim((string) ($ecole?->adresse ?? '')),
-                'date' => now()->format('d/m/Y'),
-                'signataire_titre' => $resultats->regles['signataire_titre'],
-                'signataire_nom' => $resultats->regles['signataire_nom'],
-            ],
-        ];
+        return \App\Support\Universite\DocumentsLmd::donnees($classe, $annee, $resultats);
     }
 
     private function contexte(Request $request, int $id): array

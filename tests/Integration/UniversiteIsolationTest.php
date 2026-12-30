@@ -114,6 +114,11 @@ class UniversiteIsolationTest extends IntegrationTestCase
         $this->assertSame('classique', ModelesCarte::parDefaut($ecole));
         $this->assertSame('classique', ModelesCarte::normaliser('franco_arabe', $ecole));
         $this->assertArrayNotHasKey('primaire', ModelesCarte::pourEcole($ecole));
+        // Vignettes du supérieur : tutelle et carte d'étudiant, jamais le ministère de l'éducation.
+        $cartes = $this->get(route('eleves.cartes'))->assertOk()->getContent();
+        $this->assertStringContainsString('cartes/classique_superieur.png', $cartes);
+        $this->assertStringNotContainsString('cartes/classique.png', $cartes);
+        $this->assertStringContainsString('ENSEIGNEMENT SUPÉRIEUR', $cartes);
 
         // Menu et paie : séances de cours au lieu des émargements, source « Cours de licence » seule.
         $menu = $this->get(route('universite.enseignants'))->assertOk()->getContent();
@@ -139,9 +144,11 @@ class UniversiteIsolationTest extends IntegrationTestCase
         }
         $this->assertSame(ModelesCarte::MODELES, ModelesCarte::pourEcole($ecole));
         $this->assertSame('franco_arabe', ModelesCarte::normaliser('franco_arabe', $ecole));
+        $this->assertSame('assets/images/cartes/classique.png', ModelesCarte::vignette('classique', $ecole));
         $this->get(route('universite.index'))->assertNotFound();
         $this->get(route('universite.seances'))->assertNotFound();
         $menu = $this->get(route('enseignants.index'))->assertOk()->getContent();
         $this->assertStringNotContainsString(route('universite.seances'), $menu);
+        $this->get('/dashboard')->assertOk()->assertDontSee('Avancement de la licence')->assertDontSee('Admis en licence');
     }
 }

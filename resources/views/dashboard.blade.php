@@ -61,7 +61,7 @@
                 <div>
                     <p class="text-muted text-uppercase small fw-bold mb-1">{{ $modulaireSeul ? 'Cohortes' : 'Classes' }}</p>
                     <h3 class="fw-bold mb-0">{{ number_format($totalClasses) }}</h3>
-                    <small class="text-muted d-block mt-2">{{ $modulaireSeul ? 'Classes modulaires' : 'Divisions pédagogiques' }}</small>
+                    <small class="text-muted d-block mt-2">{{ $modulaireSeul ? 'Classes modulaires' : ($superieur ? 'Classes de licence' : 'Divisions pédagogiques') }}</small>
                 </div>
                 <div class="widget-icon theme-icon-box rounded-3">
                     <i class="bi bi-door-open fs-4"></i>
@@ -87,7 +87,11 @@
         <div class="card theme-card shadow-sm h-100">
             <div class="card-body p-4 d-flex align-items-center justify-content-between">
                 <div>
-                    @if($modulaireSeul)
+                    @if($superieur && $licence)
+                    <p class="text-muted text-uppercase small fw-bold mb-1">Admis en licence</p>
+                    <h3 class="fw-bold mb-0 text-success">{{ number_format($licence['admis']) }}</h3>
+                    <small class="text-muted d-block mt-2">{{ $licence['arretees'] }}/{{ $licence['classes']->count() }} délibération(s) arrêtée(s)</small>
+                    @elseif($modulaireSeul)
                     <p class="text-muted text-uppercase small fw-bold mb-1">Modules validés</p>
                     <h3 class="fw-bold mb-0 text-success">{{ number_format($avancementCohortes->sum('valides')) }}</h3>
                     <small class="text-muted d-block mt-2">Résultats « Validé » dans les cohortes</small>
@@ -147,6 +151,60 @@
                             @empty
                                 <tr><td colspan="6" class="text-center py-4 text-muted">Aucune cohorte. Créez-les dans Configuration → Formation modulaire.</td></tr>
                             @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@endif
+
+@if($licence && $licence['classes']->isNotEmpty())
+<div class="row g-4 mb-4" id="licence-avancement">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm rounded-4 bg-card">
+            <div class="card-header bg-transparent border-0 p-4 pb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h5 class="fw-bold mb-0">Avancement de la licence</h5>
+                <div class="d-flex gap-2 flex-wrap">
+                    @if($licence['seances_a_valider'])
+                        <a href="{{ route('universite.seances') }}" class="btn btn-sm btn-outline-warning">{{ $licence['seances_a_valider'] }} séance(s) de cours à valider</a>
+                    @endif
+                    <a href="{{ route('universite.index') }}" class="btn btn-sm btn-outline-primary">Notes et résultats</a>
+                </div>
+            </div>
+            <div class="card-body p-4">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr><th>Classe</th><th>Parcours</th><th class="text-center">Semestres</th><th class="text-center">Étudiants</th><th style="min-width: 200px;">Notes saisies</th><th>Délibération</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach($licence['classes'] as $c)
+                                <tr>
+                                    <td class="fw-bold"><a href="{{ route('universite.classe', $c['id']) }}">{{ $c['nom'] }}</a></td>
+                                    <td>{{ $c['parcours'] ?? '—' }}</td>
+                                    <td class="text-center">{{ $c['semestres'] }}</td>
+                                    <td class="text-center">{{ $c['effectif'] }}</td>
+                                    <td>
+                                        @if($c['taux'] === null)
+                                            <span class="text-muted small">{{ $c['elements'] ? 'Aucun étudiant' : 'Maquette à compléter' }}</span>
+                                        @else
+                                            <div class="d-flex align-items-center gap-2">
+                                                <div class="progress flex-grow-1" style="height: 8px;"><div class="progress-bar {{ $c['taux'] >= 100 ? 'bg-success' : 'bg-primary' }}" style="width: {{ $c['taux'] }}%"></div></div>
+                                                <span class="fw-bold text-primary text-nowrap">{{ number_format($c['taux'], 0, ',', ' ') }}%</span>
+                                            </div>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if($c['arretee'])
+                                            <span class="badge bg-success">Arrêtée</span> <span class="small text-muted">{{ $c['admis'] }}/{{ $c['effectif'] }} admis</span>
+                                        @else
+                                            <span class="badge bg-light text-dark">En cours</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
                         </tbody>
                     </table>
                 </div>
@@ -372,7 +430,24 @@
                             <small class="text-muted">Enregistrer un versement</small>
                         </div>
                     </a>
-                    @if($modulaireSeul)
+                    @if($licence)
+                    <a href="{{ route('universite.index') }}" class="btn btn-outline-warning text-start p-3 rounded-3 d-flex align-items-center transition">
+                        <i class="bi bi-journal-check fs-4 me-3"></i>
+                        <div>
+                            <div class="fw-bold">Notes de licence</div>
+                            <small class="text-muted">Saisie par élément constitutif, résultats et délibération</small>
+                        </div>
+                    </a>
+                    @if(\App\Support\Universite\Acces::peutSaisirSeances())
+                    <a href="{{ route('universite.seances') }}" class="btn btn-outline-success text-start p-3 rounded-3 d-flex align-items-center transition">
+                        <i class="bi bi-calendar-check fs-4 me-3"></i>
+                        <div>
+                            <div class="fw-bold">Séances de cours</div>
+                            <small class="text-muted">CM, TD et TP des enseignants</small>
+                        </div>
+                    </a>
+                    @endif
+                    @elseif($modulaireSeul)
                     <a href="{{ route('modulaire.index') }}" class="btn btn-outline-warning text-start p-3 rounded-3 d-flex align-items-center transition">
                         <i class="bi bi-list-check fs-4 me-3"></i>
                         <div>

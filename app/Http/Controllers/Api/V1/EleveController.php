@@ -379,7 +379,7 @@ class EleveController extends WebEleveController
                 'nom' => __('cartes.modele_'.$code),
                 'description' => __('cartes.modele_'.$code.'_desc'),
                 'couleurs' => $m['couleurs'],
-                'vignette' => asset('assets/images/cartes/'.$code.'.png'),
+                'vignette' => asset(\App\Support\ModelesCarte::vignette($code, $ecole)),
             ])->values(),
             'modele_defaut' => \App\Support\ModelesCarte::parDefaut($ecole),
             'entete_gauche' => $ecole?->pays?->entete_document_gauche,
