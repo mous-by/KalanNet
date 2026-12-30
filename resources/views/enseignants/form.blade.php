@@ -106,6 +106,13 @@
                                 <label class="form-label">Durée du contrat</label>
                                 <input name="duree_contrat" type="text" class="form-control" value="{{ old('duree_contrat', $enseignant->duree_contrat) }}">
                             </div>
+                            @if(($avecCarriere ?? false) && $ecole && !$ecole->estPublique())
+                                <div class="col-md-4 private-field">
+                                    <label class="form-label">Taux de l'heure supplémentaire</label>
+                                    <input name="taux_heure_sup" type="number" class="form-control" min="0" step="1" value="{{ old('taux_heure_sup', $enseignant->taux_heure_sup) }}" placeholder="F CFA par heure">
+                                    <div class="form-text">Heures émargées au-delà du volume normal de la carrière, payées à part du salaire.</div>
+                                </div>
+                            @endif
                             <div class="col-md-4 vct-field">
                                 <label class="form-label">Nombre d'heures/semaine</label>
                                 <input name="nombre_heure" type="number" class="form-control" min="0" value="{{ old('nombre_heure', $enseignant->nombre_heure) }}">
@@ -183,6 +190,15 @@
                                         <label class="form-label">Volume horaire normal (h/semaine)</label>
                                         <input name="etp[volume_horaire_normal]" id="etp_volume" type="number" class="form-control" min="0" max="40" step="0.5" value="{{ $c('volume_horaire_normal') !== null ? (float) $c('volume_horaire_normal') : '' }}" placeholder="Celui du grade si vide">
                                     </div>
+                                    @if($ecole && $ecole->estPublique())
+                                    <div class="col-12">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" name="etp[administratif]" value="1" id="etp_administratif" @checked((bool) $c('administratif'))>
+                                            <label class="form-check-label fw-semibold" for="etp_administratif">En poste dans l'administration (il donne cours en plus)</label>
+                                        </div>
+                                        <div class="form-text mt-0">Directeur, directeur des études, surveillant… : son volume normal est de 0 h, toutes les heures qu'il fait en classe sont des heures supplémentaires.</div>
+                                    </div>
+                                    @endif
                                     <div class="col-md-4">
                                         <label class="form-label">Corps</label>
                                         <input name="etp[corps]" type="text" class="form-control" maxlength="120" value="{{ $c('corps') }}" placeholder="Ex : Professeur de l'enseignement technique" list="liste-corps" autocomplete="off">

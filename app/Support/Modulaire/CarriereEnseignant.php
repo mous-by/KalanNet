@@ -7,7 +7,8 @@ use App\Support\SchemaExiste;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Carrière de l'enseignant dans un établissement à formation modulaire : grade, corps, catégorie, échelon,
+ * Carrière de l'enseignant dans un établissement à formation modulaire ou un lycée public (secondaire général,
+ * technique et professionnel) : grade, corps, catégorie, échelon,
  * décisions et volume horaire hebdomadaire normal. Le volume normal vient du grade (arrêté fixant les volumes
  * horaires des enseignants) et reste modifiable fiche par fiche ; un vacataire n'a pas de volume normal :
  * toutes ses heures sont des heures supplémentaires.
@@ -63,6 +64,7 @@ class CarriereEnseignant
             'etp.decision_avancement' => 'nullable|string|max:120',
             'etp.pays_naissance' => 'nullable|string|max:80',
             'etp.volume_horaire_normal' => 'nullable|numeric|between:0,40',
+            'etp.administratif' => 'nullable|boolean',
         ];
     }
 
@@ -104,16 +106,58 @@ class CarriereEnseignant
             $valeur = $etp[$champ] ?? null;
             $valeurs[$champ] = $valeur === '' ? null : $valeur;
         }
+        // En poste dans l'administration (case du formulaire : absente = non) : règle des écoles publiques seulement.
+        if (SchemaExiste::colonne('enseignants_etp', 'administratif')) {
+            $valeurs['administratif'] = !empty($etp['administratif']) && self::reglePublique((int) $enseignant->id_ecole);
+        }
         // Volume normal laissé vide : celui du grade, calculé à la lecture (voir volumeNormal()).
         DB::table('enseignants_etp')->updateOrInsert(['id_enseignant' => $enseignant->id_enseignant], $valeurs + [
             'id_ecole' => $enseignant->id_ecole, 'updated_at' => now(), 'created_at' => now(),
         ]);
     }
 
-    /** Volume hebdomadaire normal : 0 pour un vacataire, sinon celui de la fiche ou du grade (null : inconnu). */
+    /**
+     * École publique : un agent en poste dans l'administration qui donne cours n'a pas de volume normal
+     * (toutes ses heures sont supplémentaires, règle du Directeur des études). Ne vaut pas pour le privé.
+     */
+    /** École où servent la fiche carrière et l'état des heures supplémentaires : formation modulaire ou lycée public. */
+    public static function ecoleCourante(?\App\Models\User $user = null): ?\App\Models\Ecole
+    {
+        if ($ecole = Acces::ecoleCourante($user)) {
+            return $ecole;
+        }
+        $user ??= auth()->user();
+        $idEcole = (int) (session('idEcole') ?: $user?->idEcole);
+
+        return $idEcole && self::secondairePublic($idEcole) ? \App\Models\Ecole::withoutGlobalScopes()->find($idEcole) : null;
+    }
+
+    /** Lycée public : de type secondaire ou avec des classes du secondaire (complexe). Pas de frais de correction ici. */
+    public static function secondairePublic(int $idEcole): bool
+    {
+        return once(function () use ($idEcole) {
+            $ecole = \App\Models\Ecole::withoutGlobalScopes()->find($idEcole);
+
+            return $ecole && $ecole->estPublique()
+                && (str_starts_with(\Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii((string) $ecole->typeEcole)), 'secondaire')
+                    || DB::table('classe')->where('idEcole', $idEcole)->whereIn('ordreEnseignement', \App\Support\RapportSuccinctDonnees::SECONDAIRE)->exists());
+        });
+    }
+
+    public static function reglePublique(int $idEcole): bool
+    {
+        return once(fn () => (bool) \App\Models\Ecole::withoutGlobalScopes()->find($idEcole)?->estPublique());
+    }
+
+    /**
+     * Volume hebdomadaire normal : 0 pour un vacataire, et dans le public pour un agent en poste dans l'administration
+     * qui donne cours ; sinon celui de la fiche ou du grade (null : inconnu).
+     */
     public static function volumeNormal(?object $carriere, ?Enseignant $enseignant = null): ?float
     {
-        if (($carriere->statut_agent ?? null) === 'vacataire' || (!$carriere && $enseignant?->type_contrat_enseignant === 'VCT')) {
+        $administration = !empty($carriere->administratif) && self::reglePublique((int) ($carriere->id_ecole ?? $enseignant?->id_ecole));
+        if (($carriere->statut_agent ?? null) === 'vacataire' || $administration
+            || (!$carriere && $enseignant?->type_contrat_enseignant === 'VCT')) {
             return 0.0;
         }
         if ($carriere?->volume_horaire_normal !== null && $carriere?->volume_horaire_normal !== '') {

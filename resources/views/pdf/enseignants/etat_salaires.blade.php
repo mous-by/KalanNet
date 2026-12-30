@@ -54,10 +54,11 @@
         <tbody>
             @forelse($rows as $row)
                 <tr>
-                    <td>{{ $row['enseignant']->nom_prenom_enseignant }}</td>
+                    @php $parHeure = $row['contract'] === 'VCT' || ($row['kind'] ?? 'salaire') === 'heures_sup'; @endphp
+                    <td>{{ $row['enseignant']->nom_prenom_enseignant }}{{ ($row['kind'] ?? 'salaire') === 'heures_sup' ? ' (heures supplémentaires)' : '' }}</td>
                     <td>{{ $row['contract'] }}</td>
-                    <td class="right">{{ $row['contract'] === 'VCT' ? number_format($row['hours'], 2, ',', ' ') : '-' }}</td>
-                    <td class="right">{{ $row['contract'] === 'VCT' ? number_format($row['hourly_rate'], 0, ',', ' ') . ' F' : '-' }}</td>
+                    <td class="right">{{ $parHeure ? number_format($row['hours'], 2, ',', ' ') : '-' }}</td>
+                    <td class="right">{{ $parHeure ? number_format($row['hourly_rate'], 0, ',', ' ') . ' F' : '-' }}</td>
                     <td class="right">{{ number_format($row['amount_due'], 0, ',', ' ') }} F</td>
                     <td class="right">{{ number_format($row['paid'], 0, ',', ' ') }} F</td>
                     <td class="right">{{ number_format($row['remaining'], 0, ',', ' ') }} F</td>

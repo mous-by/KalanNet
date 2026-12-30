@@ -55,7 +55,7 @@
     @if($avecEdt)
         @foreach($lignes as $l)
             <div class="saut">
-                @include('pdf.partials.edt_individuel', ['enseignant' => $l['enseignant'], 'edt' => $l['edt'], 'signataire' => 'Le Directeur des Études'])
+                @include('pdf.partials.edt_individuel', ['enseignant' => $l['enseignant'], 'edt' => $l['edt'], 'signataire' => $filtres['signataire_edt'] ?? 'Le Directeur des Études'])
             </div>
         @endforeach
     @endif

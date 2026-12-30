@@ -9,7 +9,8 @@ use Illuminate\Support\Collection;
 
 /**
  * Heures supplémentaires par semaine : volume exécuté (emploi du temps individuel) moins le volume normal
- * (celui du grade ou de la fiche carrière). Un vacataire n'a pas de volume normal : toutes ses heures comptent.
+ * (celui du grade ou de la fiche carrière). Un vacataire, ou dans le public un agent en poste dans l'administration
+ * qui donne cours, n'a pas de volume normal : toutes ses heures comptent.
  * Volume normal inconnu (grade non renseigné) : heures supplémentaires « à compléter ».
  */
 class HeuresSupplementaires
@@ -39,10 +40,13 @@ class HeuresSupplementaires
 
     public static function statut(?object $carriere, Enseignant $e): string
     {
-        return CarriereEnseignant::STATUTS[$carriere->statut_agent ?? ''] ?? match ($e->type_contrat_enseignant) {
+        $statut = CarriereEnseignant::STATUTS[$carriere->statut_agent ?? ''] ?? match ($e->type_contrat_enseignant) {
             'VCT' => 'Vacataire',
             'FONCTIONNAIRE' => 'Fonctionnaire',
             default => (string) $e->type_contrat_enseignant,
         };
+
+        // En poste dans l'administration : toutes ses heures de cours sont supplémentaires.
+        return !empty($carriere->administratif) && CarriereEnseignant::reglePublique((int) $e->id_ecole) ? trim($statut.' (administration)') : $statut;
     }
 }

@@ -63,9 +63,9 @@ class EnseignantController extends Controller
             'mode' => 'create',
             'ecole' => $ecole,
             'contratsAutorises' => $this->contratsAutorises($ecole),
-            'avecCarriere' => (bool) \App\Support\Modulaire\Acces::ecoleCourante(),
+            'avecCarriere' => (bool) \App\Support\Modulaire\CarriereEnseignant::ecoleCourante(),
             'carriere' => null,
-            'suggestions' => \App\Support\Modulaire\Acces::ecoleCourante() ? \App\Support\Modulaire\CarriereEnseignant::suggestions((int) $ecole?->idEcole) : [],
+            'suggestions' => \App\Support\Modulaire\CarriereEnseignant::ecoleCourante() ? \App\Support\Modulaire\CarriereEnseignant::suggestions((int) $ecole?->idEcole) : [],
         ]);
     }
 
@@ -167,9 +167,9 @@ class EnseignantController extends Controller
             'mode' => 'edit',
             'ecole' => Auth::user()->ecole,
             'contratsAutorises' => $this->contratsAutorises(Auth::user()->ecole),
-            'avecCarriere' => (bool) \App\Support\Modulaire\Acces::ecoleCourante(),
+            'avecCarriere' => (bool) \App\Support\Modulaire\CarriereEnseignant::ecoleCourante(),
             'carriere' => \App\Support\Modulaire\CarriereEnseignant::lire($enseignant->id_enseignant),
-            'suggestions' => \App\Support\Modulaire\Acces::ecoleCourante() ? \App\Support\Modulaire\CarriereEnseignant::suggestions((int) $enseignant->id_ecole) : [],
+            'suggestions' => \App\Support\Modulaire\CarriereEnseignant::ecoleCourante() ? \App\Support\Modulaire\CarriereEnseignant::suggestions((int) $enseignant->id_ecole) : [],
         ]);
     }
 
@@ -288,7 +288,7 @@ class EnseignantController extends Controller
     {
         $this->autoriserImportExport('enseignants_importer');
         $ecole = \App\Models\Ecole::withoutGlobalScopes()->find($this->ecoleCourante());
-        $classeur = app(ExcelEnseignants::class)->modele($this->contratsAutorises($ecole), (bool) \App\Support\Modulaire\Acces::ecoleCourante());
+        $classeur = app(ExcelEnseignants::class)->modele($this->contratsAutorises($ecole), (bool) \App\Support\Modulaire\CarriereEnseignant::ecoleCourante());
 
         return response()->streamDownload(function () use ($classeur) {
             (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($classeur))->save('php://output');
@@ -326,7 +326,7 @@ class EnseignantController extends Controller
             return back()->with('error', 'Le fichier contient '.count($lignes).' enseignants : '.ExcelEnseignants::MAX_LIGNES.' au plus par fichier.');
         }
 
-        $carriere = (bool) \App\Support\Modulaire\Acces::ecoleCourante();
+        $carriere = (bool) \App\Support\Modulaire\CarriereEnseignant::ecoleCourante();
         $regles = $this->reglesEnseignant($schoolId) + ($carriere ? \App\Support\Modulaire\CarriereEnseignant::regles() : []);
         $noms = collect(ExcelEnseignants::COLONNES)->mapWithKeys(fn ($c) => [$c[0] => '« '.$c[1].' »'])->all();
         $erreurs = [];
@@ -427,10 +427,10 @@ class EnseignantController extends Controller
         ] + \App\Support\Modulaire\CarriereEnseignant::regles());
     }
 
-    /** Carrière (grade, échelon, volume horaire...) : seulement dans un établissement à formation modulaire. */
+    /** Carrière (grade, échelon, volume horaire...) : établissement à formation modulaire ou lycée public. */
     protected function enregistrerCarriere(Request $request, Enseignant $enseignant, array $data): void
     {
-        if ($request->has('etp') && \App\Support\Modulaire\Acces::ecoleCourante()) {
+        if ($request->has('etp') && \App\Support\Modulaire\CarriereEnseignant::ecoleCourante()) {
             \App\Support\Modulaire\CarriereEnseignant::enregistrer($enseignant, $data['etp'] ?? []);
         }
     }
@@ -468,6 +468,7 @@ class EnseignantController extends Controller
             'duree_contrat' => 'nullable|string|max:100',
             'nombre_heure' => 'nullable|numeric|min:0',
             'prix_heure' => 'nullable|numeric|min:0',
+            'taux_heure_sup' => 'nullable|integer|min:0|max:1000000',
             'matricule' => ['nullable', 'string', 'max:100', Rule::unique('enseignants', 'matricule')->ignore($ignoreId, 'id_enseignant')],
             'statut_matrimonial' => 'nullable|string|max:50',
             'nombre_enfants' => 'nullable|integer|min:0',
@@ -682,6 +683,11 @@ class EnseignantController extends Controller
             'service_employeur' => $isPublic ? ($data['service_employeur'] ?? null) : null,
             'anciennete_annees' => $isPublic ? ($data['anciennete_annees'] ?? 0) : null,
         ];
+
+        // Taux de l'heure supplémentaire (CDI/CDD d'un IFP privé) : seulement si le formulaire l'a envoyé.
+        if (array_key_exists('taux_heure_sup', $data) && \App\Support\SchemaExiste::colonne('enseignants', 'taux_heure_sup')) {
+            $mapped['taux_heure_sup'] = $isSalariedPrivateContract && $data['taux_heure_sup'] !== null && $data['taux_heure_sup'] !== '' ? (int) $data['taux_heure_sup'] : null;
+        }
 
         foreach (['avatar_enseignant', 'pwd', 'id_ecole'] as $optionalField) {
             if (array_key_exists($optionalField, $data)) {

@@ -40,6 +40,7 @@ class Enseignant extends Model
         'specialite',
         'service_employeur',
         'anciennete_annees',
+        'taux_heure_sup',
     ];
 
     protected $hidden = ['pwd'];

@@ -63,6 +63,12 @@
             </tr>
         </thead>
         <tbody>
+            @php
+                $hs = $overtime ?? null;
+                $totalDu = $row['amount_due'] + ($hs['amount_due'] ?? 0);
+                $totalVerse = $row['paid'] + ($hs['paid'] ?? 0);
+                $totalReste = $row['remaining'] + ($hs['remaining'] ?? 0);
+            @endphp
             @if($row['contract'] === 'VCT')
                 <tr>
                     <td>Heures validées</td>
@@ -78,17 +84,25 @@
                     <td class="right">{{ number_format($row['amount_due'], 0, ',', ' ') }} F</td>
                 </tr>
             @endif
+            @if($hs)
+                <tr>
+                    <td>Heures supplémentaires{{ $hs['overtime']['normal'] !== null ? ' (au-delà de '.number_format($hs['overtime']['normal'], 2, ',', ' ').' h / semaine)' : '' }}</td>
+                    <td class="right">{{ number_format($hs['hours'], 2, ',', ' ') }} h</td>
+                    <td class="right">{{ number_format($hs['hourly_rate'], 0, ',', ' ') }} F</td>
+                    <td class="right">{{ number_format($hs['amount_due'], 0, ',', ' ') }} F</td>
+                </tr>
+            @endif
             <tr>
                 <td colspan="3" class="right"><strong>Total brut</strong></td>
-                <td class="right"><strong>{{ number_format($row['amount_due'], 0, ',', ' ') }} F</strong></td>
+                <td class="right"><strong>{{ number_format($totalDu, 0, ',', ' ') }} F</strong></td>
             </tr>
             <tr>
                 <td colspan="3" class="right">Déjà versé</td>
-                <td class="right">{{ number_format($row['paid'], 0, ',', ' ') }} F</td>
+                <td class="right">{{ number_format($totalVerse, 0, ',', ' ') }} F</td>
             </tr>
             <tr class="net">
                 <td colspan="3" class="right">Net à payer</td>
-                <td class="right">{{ number_format($row['remaining'], 0, ',', ' ') }} F</td>
+                <td class="right">{{ number_format($totalReste, 0, ',', ' ') }} F</td>
             </tr>
         </tbody>
     </table>
@@ -101,7 +115,7 @@
             </tr>
         </thead>
         <tbody>
-            @forelse(($row['salary']?->lignes ?? collect())->sortBy('date_paiement') as $line)
+            @forelse(($row['salary']?->lignes ?? collect())->concat($hs['salary']?->lignes ?? collect())->sortBy('date_paiement') as $line)
                 <tr>
                     <td>{{ optional($line->date_paiement)->format('d/m/Y') }}</td>
                     <td class="right">{{ number_format($line->montant_verse, 0, ',', ' ') }} F</td>

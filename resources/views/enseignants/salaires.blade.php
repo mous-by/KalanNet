@@ -151,7 +151,7 @@
                             <div class="teacher-payment-head">
                                 <div>
                                     <div class="fw-bold">{{ $teacher->nom_prenom_enseignant }}</div>
-                                    <small>{{ $contract }} - {{ $teacherRows->count() }} mois à régulariser</small>
+                                    <small>{{ $contract }} - {{ $teacherRows->pluck('period_value')->unique()->count() }} mois à régulariser</small>
                                 </div>
                                 <div class="text-end">
                                     <small class="d-block">Reste total</small>
@@ -175,6 +175,10 @@
                                             <tr>
                                                 <td class="fw-bold">
                                                     {{ $row['period_label'] }}
+                                                    @if(($row['kind'] ?? 'salaire') === 'heures_sup')
+                                                        <span class="badge bg-info-subtle text-info-emphasis ms-1">Heures sup. · {{ \App\Support\Duree::libelle($row['hours']) }}</span>
+                                                    @endif
+                                                    <input type="hidden" name="rows[{{ $rowIndex }}][type]" value="{{ $row['kind'] ?? 'salaire' }}">
                                                     <input type="hidden" name="rows[{{ $rowIndex }}][id_enseignant]" value="{{ $row['enseignant']->id_enseignant }}">
                                                     <input type="hidden" name="rows[{{ $rowIndex }}][mois]" value="{{ $row['period_value'] ? substr($row['period_value'], 5, 2) : $filters['mois'] }}">
                                                     <input type="hidden" name="rows[{{ $rowIndex }}][annee]" value="{{ $row['period_value'] ? substr($row['period_value'], 0, 4) : $filters['annee'] }}">
@@ -271,7 +275,17 @@
                             </td>
                             <td>{{ $row['contract'] }}</td>
                             <td>
-                                @if($row['contract'] === 'VCT')
+                                @if(($row['kind'] ?? 'salaire') === 'heures_sup')
+                                    <span class="fw-semibold">Heures supplémentaires</span>
+                                    <small class="d-block text-muted">
+                                        @if($row['overtime']['normal'] === null)
+                                            Volume normal à renseigner dans la carrière
+                                        @else
+                                            Au-delà de {{ \App\Support\Duree::libelle($row['overtime']['normal']) }} / semaine
+                                        @endif
+                                        · {{ $row['hourly_rate'] > 0 ? number_format($row['hourly_rate'], 0, ',', ' ').' F / h' : 'taux à renseigner' }}
+                                    </small>
+                                @elseif($row['contract'] === 'VCT')
                                     {{ number_format($row['hourly_rate'], 0, ',', ' ') }} F / h
                                 @else
                                     Salaire mensuel
@@ -298,6 +312,7 @@
                                         <input type="hidden" name="mois" value="{{ $filters['mois'] }}">
                                         <input type="hidden" name="annee" value="{{ $filters['annee'] }}">
                                         <input type="hidden" name="source" value="{{ $filters['source'] }}">
+                                        <input type="hidden" name="type" value="{{ $row['kind'] ?? 'salaire' }}">
                                         <div class="salary-inline-field">
                                             <label class="form-label">Montant</label>
                                             <input type="number" name="montant_verse" class="form-control form-control-sm" min="1" max="{{ max(1, (int) $row['remaining']) }}" placeholder="0" @disabled($row['remaining'] <= 0 || $row['amount_due'] <= 0)>

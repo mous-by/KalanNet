@@ -72,9 +72,11 @@ class TeacherSalaryController extends Controller
             'id_enseignant' => $enseignant->id_enseignant,
         ];
         $row = $this->salaryRow($enseignant, $filters, $this->periodBounds((int) $filters['annee'], (int) $filters['mois']));
+        $overtime = \App\Support\Modulaire\HeuresSupPayees::concerne($enseignant) ? $this->overtimeRow($enseignant, $filters) : null;
 
         $pdf = Pdf::loadView('pdf.enseignants.bulletin_salaire', [
             'row' => $row,
+            'overtime' => $overtime,
             'enseignant' => $enseignant,
             'ecole' => $enseignant->ecole,
             'filters' => $filters,
@@ -134,7 +136,9 @@ class TeacherSalaryController extends Controller
             'source' => 'required|string|in:emargement,presence',
             'montant_verse' => 'required|numeric|min:1',
             'date_paiement' => 'required|date',
+            'type' => 'nullable|string|in:salaire,heures_sup',
         ]);
+        $kind = $data['type'] ?? 'salaire';
 
         $user = Auth::user();
         $schoolId = session('idEcole') ?: $user->idEcole;
@@ -157,11 +161,11 @@ class TeacherSalaryController extends Controller
             'annee' => (string) $data['annee'],
             'source' => $data['source'],
         ];
-        $row = $this->salaryRow($enseignant, $filters, $this->periodBounds((int) $data['annee'], (int) $filters['mois']));
+        $row = $this->payableRow($enseignant, $filters, $this->periodBounds((int) $data['annee'], (int) $filters['mois']), $kind);
 
         if ($row['amount_due'] <= 0) {
             throw ValidationException::withMessages([
-                'montant_verse' => 'Aucun salaire à payer pour cette période.',
+                'montant_verse' => $kind === 'heures_sup' ? 'Aucune heure supplémentaire à payer pour cette période.' : 'Aucun salaire à payer pour cette période.',
             ]);
         }
 
@@ -174,7 +178,7 @@ class TeacherSalaryController extends Controller
         DB::transaction(function () use ($enseignant, $filters, $row, $data, $schoolId) {
             $amount = (float) $data['montant_verse'];
             $this->recordSalaryPayment($enseignant, $filters, $row, $amount, $data['date_paiement']);
-            $this->recordSalaryDisbursement($schoolId, $amount, $data['date_paiement'], $filters, "Paiement salaire - {$enseignant->nom_prenom_enseignant}");
+            $this->recordSalaryDisbursement($schoolId, $amount, $data['date_paiement'], $filters, ($row['kind'] === 'heures_sup' ? 'Paiement heures supplémentaires - ' : 'Paiement salaire - ').$enseignant->nom_prenom_enseignant);
         });
 
         return redirect()
@@ -184,7 +188,7 @@ class TeacherSalaryController extends Controller
                 'source' => $filters['source'],
                 'id_enseignant' => $enseignant->id_enseignant,
             ])
-            ->with('success', 'Versement de salaire enregistré avec succès.');
+            ->with('success', $kind === 'heures_sup' ? 'Versement des heures supplémentaires enregistré avec succès.' : 'Versement de salaire enregistré avec succès.');
     }
 
     protected function storeBulkPayment(Request $request)
@@ -199,6 +203,7 @@ class TeacherSalaryController extends Controller
             'rows.*.annee' => 'required|integer|min:2000|max:2100',
             'rows.*.source' => 'required|string|in:emargement,presence',
             'rows.*.montant_verse' => 'nullable|numeric|min:0',
+            'rows.*.type' => 'nullable|string|in:salaire,heures_sup',
         ]);
 
         $user = Auth::user();
@@ -241,7 +246,7 @@ class TeacherSalaryController extends Controller
                 'source' => $source,
             ];
             $period = $this->periodBounds($year, $month);
-            $row = $this->salaryRow($enseignant, $filters, $period);
+            $row = $this->payableRow($enseignant, $filters, $period, $inputRow['type'] ?? 'salaire');
 
             if ($row['amount_due'] <= 0 || $row['remaining'] <= 0) {
                 throw ValidationException::withMessages([
@@ -397,7 +402,10 @@ class TeacherSalaryController extends Controller
             ->orderBy('nom_prenom_enseignant')
             ->get();
 
-        return $enseignants->map(fn (Enseignant $enseignant) => $this->salaryRow($enseignant, $filters, $period));
+        return $enseignants->flatMap(fn (Enseignant $enseignant) => array_merge(
+            [$this->salaryRow($enseignant, $filters, $period)],
+            \App\Support\Modulaire\HeuresSupPayees::concerne($enseignant) ? [$this->overtimeRow($enseignant, $filters)] : []
+        ))->values();
     }
 
     private function salarySummary($salaryRows): array
@@ -406,7 +414,7 @@ class TeacherSalaryController extends Controller
             'due' => $salaryRows->sum('amount_due'),
             'paid' => $salaryRows->sum('paid'),
             'remaining' => $salaryRows->sum('remaining'),
-            'teachers' => $salaryRows->count(),
+            'teachers' => $salaryRows->pluck('enseignant.id_enseignant')->unique()->count(),
         ];
     }
 
@@ -439,17 +447,22 @@ class TeacherSalaryController extends Controller
                                 'source' => $filters['source'],
                                 'id_enseignant' => $enseignant->id_enseignant,
                             ];
-                            $row = $this->salaryRow(
+                            $rows = [$this->salaryRow(
                                 $enseignant,
                                 $periodFilters,
                                 $this->periodBounds((int) $period['year'], (int) $period['month'])
-                            );
-                            $row['period_label'] = $period['label'];
-                            $row['period_value'] = $period['year'] . '-' . $period['month'];
-                            $row['academic_year'] = $period['academic_year'];
+                            )];
+                            if (\App\Support\Modulaire\HeuresSupPayees::concerne($enseignant)) {
+                                $rows[] = $this->overtimeRow($enseignant, $periodFilters);
+                            }
 
-                            return $row;
+                            return array_map(fn (array $row) => $row + [
+                                'period_label' => $period['label'],
+                                'period_value' => $period['year'] . '-' . $period['month'],
+                                'academic_year' => $period['academic_year'],
+                            ], $rows);
                         })
+                        ->flatten(1)
                         ->filter(fn (array $row) => $row['amount_due'] > 0 && $row['remaining'] > 0);
                 });
             })
@@ -581,6 +594,48 @@ class TeacherSalaryController extends Controller
         return $date ? Carbon::parse($date)->startOfMonth() : null;
     }
 
+    /** Ligne d'heures supplémentaires (IFP privé, CDI/CDD) : payée à part du salaire fixe, avec sa propre référence. */
+    protected function overtimeRow(Enseignant $enseignant, array $filters): array
+    {
+        $calcul = \App\Support\Modulaire\HeuresSupPayees::mois($enseignant, (int) $filters['annee'], (int) $filters['mois'], $filters['source']);
+        $reference = $this->salaryReference($enseignant, $filters, 'heures_sup');
+        $salary = Salaire::with('lignes')->where('reference', $reference)->first();
+        $paid = (float) ($salary?->lignes->sum('montant_verse') ?? 0);
+        $remaining = max($calcul['montant'] - $paid, 0);
+
+        return [
+            'kind' => 'heures_sup',
+            'enseignant' => $enseignant,
+            'contract' => $enseignant->type_contrat_enseignant ?: 'N/A',
+            'source' => $filters['source'],
+            'payment_type' => 'heures_sup',
+            'hours' => $calcul['sup'],
+            'hourly_rate' => $calcul['taux'],
+            'monthly_salary' => 0.0,
+            'overtime' => $calcul,
+            'amount_due' => $calcul['montant'],
+            'paid' => $paid,
+            'remaining' => $remaining,
+            'reference' => $reference,
+            'salary' => $salary,
+            'status' => $remaining <= 0 && $calcul['montant'] > 0 ? 'Payé' : ($paid > 0 ? 'Partiel' : 'À payer'),
+        ];
+    }
+
+    /** Salaire du mois, ou ses heures supplémentaires ($kind = « heures_sup »). */
+    protected function payableRow(Enseignant $enseignant, array $filters, array $period, string $kind = 'salaire'): array
+    {
+        if ($kind === 'heures_sup') {
+            if (!\App\Support\Modulaire\HeuresSupPayees::concerne($enseignant)) {
+                throw ValidationException::withMessages(['type' => 'Cet enseignant n’a pas d’heures supplémentaires payées par l’école.']);
+            }
+
+            return $this->overtimeRow($enseignant, $filters);
+        }
+
+        return $this->salaryRow($enseignant, $filters, $period);
+    }
+
     protected function salaryRow(Enseignant $enseignant, array $filters, array $period): array
     {
         $hours = $this->validatedHours($enseignant, $filters['source'], $period);
@@ -597,6 +652,7 @@ class TeacherSalaryController extends Controller
         $remaining = max($amountDue - $paid, 0);
 
         return [
+            'kind' => 'salaire',
             'enseignant' => $enseignant,
             'contract' => $contract,
             'source' => $filters['source'],
