@@ -522,6 +522,10 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('/configuration/commissions/{paiement}/versee', [RevendeurController::class, 'markCommissionVersee'])->name('configuration.commissions.versee');
 
     Route::post('/configuration/maintenance', [MaintenanceController::class, 'toggle'])->name('configuration.maintenance.toggle');
+    // Sauvegarde de la base en SQL (SupAdmin, mot de passe redemandé, téléchargements notés dans un journal)
+    Route::get('/configuration/sauvegarde', [\App\Http\Controllers\SauvegardeBaseController::class, 'index'])->name('configuration.sauvegarde');
+    Route::post('/configuration/sauvegarde/confirmer', [\App\Http\Controllers\SauvegardeBaseController::class, 'confirmer'])->middleware('throttle:5,1')->name('configuration.sauvegarde.confirmer');
+    Route::get('/configuration/sauvegarde/telecharger', [\App\Http\Controllers\SauvegardeBaseController::class, 'telecharger'])->middleware('throttle:30,1')->name('configuration.sauvegarde.telecharger');
     Route::post('/configuration/campagne-paiement', [\App\Http\Controllers\CampagnePaiementController::class, 'enregistrer'])->name('configuration.campagne-paiement');
 
     // Revendeurs — espace en libre-service
