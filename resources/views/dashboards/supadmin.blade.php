@@ -112,19 +112,6 @@
     </div>
 </div>
 
-<div class="card theme-card shadow-sm mb-4">
-    <div class="card-body p-4 d-flex align-items-center justify-content-between flex-wrap gap-3">
-        <div class="d-flex align-items-center gap-3">
-            <div class="widget-icon rounded-3 theme-icon-box"><i class="bi bi-database-down fs-4"></i></div>
-            <div>
-                <h5 class="fw-bold mb-1">Sauvegarde de la base</h5>
-                <div class="text-muted small">Télécharger toute la base de KalanNet en SQL (mot de passe redemandé, téléchargements notés dans un journal).</div>
-            </div>
-        </div>
-        <a href="{{ route('configuration.sauvegarde') }}" class="btn btn-sm btn-outline-primary">Ouvrir</a>
-    </div>
-</div>
-
 <div class="card theme-card shadow-sm mb-4 {{ $maintenance->actif ? 'border-danger' : '' }}">
     <div class="card-body p-4 d-flex align-items-center justify-content-between flex-wrap gap-3">
         <div class="d-flex align-items-center gap-3">

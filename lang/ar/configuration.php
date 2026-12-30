@@ -14,6 +14,8 @@ return [
     'menu_filieres' => 'الشعب',
     'menu_section_partenaires' => 'الشركاء',
     'menu_revendeurs' => 'الموزعون',
+    'menu_sauvegarde' => 'النسخ الاحتياطي لقاعدة البيانات',
+    'menu_section_donnees' => 'البيانات',
     'menu_section_parametres' => 'الإعدادات البيداغوجية',
     'menu_annees' => 'السنوات الدراسية',
     'menu_types_notes' => 'أنواع النقاط',

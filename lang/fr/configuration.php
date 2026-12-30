@@ -14,6 +14,8 @@ return [
     'menu_filieres' => 'Filières',
     'menu_section_partenaires' => 'Partenaires',
     'menu_revendeurs' => 'Revendeurs',
+    'menu_sauvegarde' => 'Sauvegarde de la base',
+    'menu_section_donnees' => 'Données',
     'menu_section_parametres' => 'Paramètres',
     'menu_annees' => 'Années scolaires',
     'menu_types_notes' => 'Types de notes',

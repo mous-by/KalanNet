@@ -118,6 +118,17 @@
             <hr class="my-2 opacity-25">
         @endif
 
+        {{-- Données : sauvegarde de la base --}}
+        @if($connectedUser->droit === 'SupAdmin')
+            <p class="text-uppercase fw-bold px-2 mb-1" class="config-menu-section-label">{{ __('configuration.menu_section_donnees') }}</p>
+            <ul class="nav flex-column mb-1">
+                <li class="nav-item">
+                    @include('configuration._menu_link', ['route' => 'configuration.sauvegarde', 'icon' => 'bi-database-down', 'label' => __('configuration.menu_sauvegarde')])
+                </li>
+            </ul>
+            <hr class="my-2 opacity-25">
+        @endif
+
         {{-- Paramètres pédagogiques --}}
         @if($showAnnees || $showNotes || $showClasses || $showStatus)
             <p class="text-uppercase fw-bold px-2 mb-1" class="config-menu-section-label">{{ __('configuration.menu_section_parametres') }}</p>

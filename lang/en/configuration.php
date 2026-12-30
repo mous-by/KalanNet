@@ -14,6 +14,8 @@ return [
     'menu_filieres' => 'Tracks',
     'menu_section_partenaires' => 'Partners',
     'menu_revendeurs' => 'Resellers',
+    'menu_sauvegarde' => 'Database backup',
+    'menu_section_donnees' => 'Data',
     'menu_section_parametres' => 'Settings',
     'menu_annees' => 'School years',
     'menu_types_notes' => 'Grade types',

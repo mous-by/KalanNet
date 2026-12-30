@@ -14,6 +14,12 @@
     $nombre = fn (int $n) => number_format($n, 0, ',', ' ');
 @endphp
 
+<div class="row g-4">
+<div class="col-12 col-lg-3">
+    @include('configuration._menu')
+</div>
+<div class="col-12 col-lg-9">
+
 @if(session('success'))
     <div class="alert alert-success border-0 shadow-sm">{{ session('success') }}</div>
 @endif
@@ -140,5 +146,7 @@
             </table>
         </div>
     </div>
+</div>
+</div>
 </div>
 @endsection

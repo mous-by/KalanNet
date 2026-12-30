@@ -37,7 +37,7 @@ class SauvegardeBaseTest extends IntegrationTestCase
     {
         $sup = $this->supAdmin();
 
-        $this->actingAs($sup)->get('/configuration/sauvegarde')->assertOk()->assertSee('Confirmez votre identité')->assertDontSee('Télécharger le socle');
+        $this->actingAs($sup)->get('/configuration/sauvegarde')->assertOk()->assertSee('Confirmez votre identité')->assertSee(route('configuration.sauvegarde'), false)->assertDontSee('Télécharger le socle');
         $this->actingAs($sup)->get('/configuration/sauvegarde/telecharger?mode=socle')->assertRedirect(route('configuration.sauvegarde'));
         $this->actingAs($sup)->from('/configuration/sauvegarde')->post('/configuration/sauvegarde/confirmer', ['pwd' => 'mauvais'])
             ->assertSessionHasErrors('pwd');
