@@ -122,6 +122,10 @@
                                                     <a class="dropdown-item py-2" href="{{ route('modulaire.classe', $classe->id_classe) }}">
                                                         <i class="bi bi-list-check text-info me-2"></i>Modules et notes
                                                     </a>
+                                                @elseif($classe->estLmd())
+                                                    <a class="dropdown-item py-2" href="{{ route('classes.show', $classe->id_classe) }}">
+                                                        <i class="bi bi-list-ol text-info me-2"></i>Maquette (UE et crédits)
+                                                    </a>
                                                 @else
                                                 <a class="dropdown-item py-2" href="{{ route('classes.show', $classe->id_classe) }}">
                                                     <i class="bi bi-eye text-info me-2"></i>{{ __('classes.action_preview') }}
@@ -148,7 +152,7 @@
                                                     </form>
                                                 </li>
                                             @endif
-                                            @unless($classe->estModulaire())
+                                            @unless($classe->estModulaire() || $classe->estLmd())
                                             <li>
                                                 <a class="dropdown-item py-2" href="{{ route('pedagogie.timetable', ['id_classe' => $classe->id_classe]) }}">
                                                     <i class="bi bi-calendar-plus text-primary me-2"></i>{{ __('classes.action_timetable') }}

@@ -1776,6 +1776,7 @@ class ConfigurationController extends Controller
             'franco_arabe' => 'nullable|boolean',
             'adhesion_payee' => 'nullable|boolean',
             'formation_modulaire' => 'nullable|boolean',
+            'enseignement_superieur' => 'nullable|boolean',
         ]);
 
         unset($data['abonnement_offre_id']);
@@ -1791,6 +1792,12 @@ class ConfigurationController extends Controller
             $data['formation_modulaire'] = $request->boolean('formation_modulaire');
         } else {
             unset($data['formation_modulaire']);
+        }
+        // Enseignement supérieur (LMD) : activé par le SupAdmin seul.
+        if (Auth::user()->droit === 'SupAdmin' && $request->has('enseignement_superieur') && \App\Support\SchemaExiste::colonne('ecole', 'enseignement_superieur')) {
+            $data['enseignement_superieur'] = $request->boolean('enseignement_superieur');
+        } else {
+            unset($data['enseignement_superieur']);
         }
         $data['id_pays'] = $paysId;
 

@@ -211,6 +211,10 @@ class ClasseController extends Controller
         if ($classe->estModulaire() && \App\Support\Modulaire\Acces::peutVoirNotes()) {
             return redirect()->route('modulaire.classe', $classe->id_classe);
         }
+        // Classe LMD : ses UE et éléments constitutifs sont dans la maquette de son parcours.
+        if ($classe->estLmd() && $classe->id_lmd_parcours && \App\Support\Universite\Acces::peutVoir()) {
+            return redirect()->route('configuration.universite.maquette', $classe->id_lmd_parcours);
+        }
 
         $trimestreF1 = \App\Support\TrimestreFondamental1::concerne($classe);
         $matieresTrimestre = $trimestreF1 ? \App\Support\TrimestreFondamental1::matieres((int) $classe->id_classe) : [];
@@ -265,6 +269,10 @@ class ClasseController extends Controller
             return redirect()->to(route('configuration.modulaire').'#cohortes')
                 ->with('error', 'Classe de la formation modulaire : modifiez-la dans Formation modulaire › Cohortes.');
         }
+        if ($classe->estLmd()) {
+            return redirect()->to(route('configuration.universite').'#classes')
+                ->with('error', 'Classe de licence : modifiez-la dans Offre de formation › Classes.');
+        }
 
         $user = Auth::user();
         if ($user->droit !== 'SupAdmin' && $user->idEcole !== $classe->idEcole) {
@@ -300,6 +308,7 @@ class ClasseController extends Controller
             abort(403);
         }
         abort_if($classe->estModulaire(), 422, 'Classe de la formation modulaire : modifiez-la dans Formation modulaire.');
+        abort_if($classe->estLmd(), 422, 'Classe de licence : modifiez-la dans Offre de formation.');
 
         $estSante = $this->estSante($classe->ecole);
         $data = $this->validateClasse($request, $classe->ecole);

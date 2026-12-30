@@ -37,6 +37,8 @@ class Ecole extends Model
         'franco_arabe',
         'adhesion_payee',
         'formation_modulaire',
+        'enseignement_superieur',
+        'lmd_regles',
         'modulaire_frais_mode',
         'modulaire_de_titre',
         'modulaire_de_nom',
@@ -49,6 +51,8 @@ class Ecole extends Model
     protected $casts = [
         'franco_arabe' => 'boolean',
         'formation_modulaire' => 'boolean',
+        'enseignement_superieur' => 'boolean',
+        'lmd_regles' => 'array',
         'afficher_sur_csb' => 'boolean',
     ];
 

@@ -122,6 +122,13 @@ class Permission extends Model
                 'modulaire_frais_correction' => 'Voir et payer les frais de correction',
             ],
         ],
+        'enseignement_superieur' => [
+            'label' => 'Enseignement supérieur (LMD)',
+            'permissions' => [
+                'universite_apercu' => 'Voir l\'offre de formation (parcours, UE, règles)',
+                'universite_parametrage' => 'Paramétrer parcours, UE, règles et classes',
+            ],
+        ],
         'evaluations' => [
             'label' => 'Évaluations',
             'permissions' => [

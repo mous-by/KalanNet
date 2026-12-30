@@ -462,6 +462,24 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/cohortes/{id}', 'cohorteUpdate')->whereNumber('id')->name('.cohortes.update');
     });
 
+    // Enseignement supérieur (LMD, licence) — écoles ouvertes par le SupAdmin
+    Route::prefix('/configuration/universite')->name('configuration.universite')->controller(\App\Http\Controllers\UniversiteController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/parcours', 'parcoursStore')->name('.parcours.store');
+        Route::get('/parcours/{id}', 'maquette')->whereNumber('id')->name('.maquette');
+        Route::put('/parcours/{id}', 'parcoursUpdate')->whereNumber('id')->name('.parcours.update');
+        Route::delete('/parcours/{id}', 'parcoursDestroy')->whereNumber('id')->name('.parcours.destroy');
+        Route::post('/parcours/{id}/ue', 'ueStore')->whereNumber('id')->name('.ue.store');
+        Route::put('/ue/{id}', 'ueUpdate')->whereNumber('id')->name('.ue.update');
+        Route::delete('/ue/{id}', 'ueDestroy')->whereNumber('id')->name('.ue.destroy');
+        Route::post('/ue/{id}/elements', 'ecueStore')->whereNumber('id')->name('.ecue.store');
+        Route::put('/elements/{id}', 'ecueUpdate')->whereNumber('id')->name('.ecue.update');
+        Route::delete('/elements/{id}', 'ecueDestroy')->whereNumber('id')->name('.ecue.destroy');
+        Route::put('/regles', 'regles')->name('.regles');
+        Route::post('/classes', 'classeStore')->name('.classes.store');
+        Route::put('/classes/{id}', 'classeUpdate')->whereNumber('id')->name('.classes.update');
+    });
+
     // Revendeurs — gestion par le SupAdmin
     Route::get('/configuration/revendeurs', [RevendeurController::class, 'index'])->name('configuration.revendeurs');
     Route::post('/configuration/revendeurs', [RevendeurController::class, 'store'])->name('configuration.revendeurs.store');

@@ -21,9 +21,9 @@ class Classe extends Model
     /** Classes qui ont des notes et des bulletins (le Jardin n'en a pas). */
     public function scopeAvecNotes($query)
     {
-        // Ni le Jardin (pas de notes), ni les cohortes modulaires (notes par module, écrans de la formation modulaire).
+        // Ni le Jardin (pas de notes), ni les cohortes modulaires (notes par module), ni les classes LMD (notes par UE).
         return $query->where(fn ($q) => $q->whereNull('ordreEnseignement')->orWhere('ordreEnseignement', '!=', \App\Support\Ordres::JARDIN))
-            ->where(fn ($q) => $q->whereNull('mode_evaluation')->orWhere('mode_evaluation', '!=', self::MODE_MODULAIRE));
+            ->where(fn ($q) => $q->whereNull('mode_evaluation')->orWhereNotIn('mode_evaluation', [self::MODE_MODULAIRE, self::MODE_LMD]));
     }
 
     protected $fillable = [
@@ -42,6 +42,8 @@ class Classe extends Model
         'id_cycle',
         'promotion',
         'groupe',
+        'id_lmd_parcours',
+        'niveau_lmd',
     ];
 
     protected $casts = [
@@ -50,10 +52,20 @@ class Classe extends Model
 
     public const MODE_MODULAIRE = 'modulaire';
 
+    /** Enseignement supérieur : parcours de licence + niveau (L1, L2, L3), noté par UE et semestres. */
+    public const MODE_LMD = 'lmd';
+
+    public const ORDRE_SUPERIEUR = 'superieur';
+
     /** Cohorte de la formation modulaire (cycle + filière + promotion + groupe), notée par modules et sessions. */
     public function estModulaire(): bool
     {
         return ($this->mode_evaluation ?? null) === self::MODE_MODULAIRE;
+    }
+
+    public function estLmd(): bool
+    {
+        return ($this->mode_evaluation ?? null) === self::MODE_LMD;
     }
 
     public function ecole()

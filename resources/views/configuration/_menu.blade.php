@@ -31,6 +31,7 @@
                          && \App\Support\ExamenNational::estMali($connectedUser->ecole));
     $showStatus    = $connectedUser->droit === 'SupAdmin' || $connectedUser->userHasPermission('status_controles_apercu');
     $showModulaire = \App\Support\Modulaire\Acces::peutVoir($connectedUser);
+    $showUniversite = \App\Support\Universite\Acces::peutVoir($connectedUser);
     // Ce qui ne concerne pas l'école (ProfilEcole : formation modulaire, École de Santé, hors Mali).
     $showNotes = $showNotes && !\App\Support\ProfilEcole::exclut('types_notes', $connectedUser);
     $showClasses = $showClasses && !\App\Support\ProfilEcole::exclut('classes_officielles', $connectedUser);
@@ -151,6 +152,17 @@
             <ul class="nav flex-column mb-1">
                 <li class="nav-item">
                     @include('configuration._menu_link', ['route' => 'configuration.modulaire', 'icon' => 'bi-mortarboard-fill', 'label' => 'Cycles, filières et modules'])
+                </li>
+            </ul>
+            <hr class="my-2 opacity-25">
+        @endif
+
+        {{-- Enseignement supérieur (LMD) --}}
+        @if($showUniversite)
+            <p class="text-uppercase fw-bold px-2 mb-1" class="config-menu-section-label">Enseignement supérieur</p>
+            <ul class="nav flex-column mb-1">
+                <li class="nav-item">
+                    @include('configuration._menu_link', ['route' => 'configuration.universite', 'icon' => 'bi-bank', 'label' => 'Offre de formation (LMD)'])
                 </li>
             </ul>
             <hr class="my-2 opacity-25">

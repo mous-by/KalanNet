@@ -57,6 +57,14 @@
                                 </div>
                                 <div class="form-text">Cochée : l'école dispose du menu « Formation modulaire » (cycles BT/CAP, filières, référentiel des modules, notes par session).</div>
                             </div>
+                            <div class="col-12">
+                                <div class="form-check">
+                                    <input type="hidden" name="enseignement_superieur" value="0">
+                                    <input type="checkbox" name="enseignement_superieur" value="1" id="enseignement_superieur_{{ $modalId }}" class="form-check-input" @checked(old('enseignement_superieur', isset($ecole) ? $ecole->enseignement_superieur : false))>
+                                    <label for="enseignement_superieur_{{ $modalId }}" class="form-check-label fw-semibold">Enseignement supérieur (LMD, licence)</label>
+                                </div>
+                                <div class="form-text">Cochée : l'école dispose de l'« Offre de formation » (parcours, UE de S1 à S6, crédits, règles de calcul, classes L1 à L3).</div>
+                            </div>
                         @endif
                         @if(auth()->user()->droit === 'SupAdmin')
                             <div class="col-12">
