@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { formatMontant } from '@/lib/currency';
 import { SURFACE } from '@/lib/themes';
 
+import LicenceParentSection, { type EnfantLicence } from './LicenceParentSection';
 import ModulaireParentSection, { type EnfantModulaire } from './ModulaireParentSection';
 
 interface Classe {
@@ -58,6 +59,8 @@ export interface ParentDashboardData {
   publishedBulletins: PublishedBulletin[];
   /** Enfants en formation modulaire (absent sur un serveur plus ancien). */
   modulaire?: EnfantModulaire[];
+  /** Enfants en licence (LMD), résultats après délibération (absent sur un serveur plus ancien). */
+  licence?: EnfantLicence[];
   totalExpected: number;
   totalPaid: number;
   totalRemaining: number;
@@ -141,6 +144,8 @@ export default function ParentDashboardView({ data }: { data: ParentDashboardDat
       )}
 
       {data.modulaire && data.modulaire.length > 0 ? <ModulaireParentSection enfants={data.modulaire} /> : null}
+
+      {data.licence && data.licence.length > 0 ? <LicenceParentSection enfants={data.licence} /> : null}
 
       {data.publishedBulletins.length > 0 ? (
         <View style={styles.bulletinBanner}>
