@@ -158,7 +158,9 @@ class TimetableController extends Controller
             ->whereIn('id_filiere', Classe::where('idEcole', $idEcole)->where('mode_evaluation', Classe::MODE_MODULAIRE)->whereNotNull('id_filiere')->pluck('id_filiere'))
             ->orderBy('nom_filiere')->get(['id_filiere', 'nom_filiere', 'code']) : collect();
 
-        return view('pedagogie.timetable', compact('filieresEdt', 'classes', 'annees', 'timetable', 'coursesList', 'matieres', 'matieresForGrid', 'enseignants', 'selectedClasse', 'selectedAnnee', 'ecole', 'recesses', 'storedHourRows', 'lignesGrille', 'placement', 'lignesClasse', 'teacherSuggestionMap', 'canEditTimetable', 'isTeacher'));
+        $edtIndividuel = \App\Support\EmploiDuTempsIndividuel::concerne($idEcole ? (int) $idEcole : null);
+
+        return view('pedagogie.timetable', compact('edtIndividuel', 'filieresEdt', 'classes', 'annees', 'timetable', 'coursesList', 'matieres', 'matieresForGrid', 'enseignants', 'selectedClasse', 'selectedAnnee', 'ecole', 'recesses', 'storedHourRows', 'lignesGrille', 'placement', 'lignesClasse', 'teacherSuggestionMap', 'canEditTimetable', 'isTeacher'));
     }
 
     public function store(Request $request)
@@ -381,6 +383,7 @@ class TimetableController extends Controller
         abort_unless(in_array($user->droit, ['SupAdmin', 'Admin', 'Gestionnaire', 'enseignant'], true), 403, 'Permission insuffisante.');
         abort_if($user->droit === 'enseignant' && (int) $user->id_enseignant !== $id, 403, 'Permission insuffisante.');
         $enseignant = Enseignant::query()->when($user->droit !== 'SupAdmin', fn ($q) => $q->where('id_ecole', $idEcole))->findOrFail($id);
+        abort_unless(\App\Support\EmploiDuTempsIndividuel::concerne((int) $enseignant->id_ecole), 404);
         $idAnnee = (int) ($request->query('annee') ?: session('timetable_id_annee') ?: \App\Support\AnneeAffichee::id((int) $enseignant->id_ecole));
         $annee = AnneeScolaire::findOrFail($idAnnee);
         $ecole = Ecole::withoutGlobalScopes()->find($enseignant->id_ecole);
@@ -472,7 +475,7 @@ class TimetableController extends Controller
         $user = Auth::user();
         abort_unless(in_array($user->droit, ['SupAdmin', 'Admin', 'Gestionnaire'], true), 403, 'Permission insuffisante.');
         $idEcole = (int) (session('idEcole') ?: $user->idEcole);
-        abort_unless($idEcole, 404);
+        abort_unless($idEcole && \App\Support\EmploiDuTempsIndividuel::concerne($idEcole), 404);
         $annee = AnneeScolaire::query()->findOrFail((int) ($request->query('annee') ?: session('timetable_id_annee') ?: \App\Support\AnneeAffichee::id($idEcole)));
         $ecole = Ecole::withoutGlobalScopes()->find($idEcole);
         $ids = EmploiDuTemps::query()->where('id_annee_scolaire', $annee->id_anneeScolaire)->whereNotNull('id_enseignant')

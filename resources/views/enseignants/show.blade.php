@@ -207,9 +207,9 @@
                                 <h5 class="fw-bold mb-0">Expérience professionnelle</h5>
                                 <div class="d-flex gap-2">
                                     <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ route('enseignants.fiche-actualisation', $enseignant->id_enseignant) }}"><i class="bi bi-file-earmark-pdf me-1"></i>Fiche d'actualisation</a>
-                                    @unless($licence)
+                                    @if(!$licence && \App\Support\EmploiDuTempsIndividuel::concerne((int) $enseignant->id_ecole))
                                     <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ route('pedagogie.timetable.individuel', ['id' => $enseignant->id_enseignant, 'affichage' => 1]) }}"><i class="bi bi-calendar-week me-1"></i>Emploi du temps individuel</a>
-                                    @endunless
+                                    @endif
                                     @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('enseignants_modification'))
                                         <form method="POST" action="{{ route('enseignants.actualiser', $enseignant->id_enseignant) }}">@csrf
                                             <button class="btn btn-sm btn-outline-success" title="La fiche signée a été reçue"><i class="bi bi-check2-circle me-1"></i>Fiche reçue</button></form>

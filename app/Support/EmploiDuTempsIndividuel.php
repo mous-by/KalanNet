@@ -20,6 +20,20 @@ class EmploiDuTempsIndividuel
     {
     }
 
+    /**
+     * Écoles concernées : celles qui calculent les heures supplémentaires (formation modulaire, lycée public).
+     * Une école classique ne voit ni ne télécharge d'emploi du temps individuel.
+     */
+    public static function concerne(?int $idEcole): bool
+    {
+        if (!$idEcole) {
+            return false;
+        }
+
+        return (bool) \App\Models\Ecole::withoutGlobalScopes()->whereKey($idEcole)->value('formation_modulaire')
+            || \App\Support\Modulaire\CarriereEnseignant::secondairePublic($idEcole);
+    }
+
     public function cours(): Collection
     {
         return $this->cours ??= EmploiDuTemps::with(['classe', 'matiere', 'module'])

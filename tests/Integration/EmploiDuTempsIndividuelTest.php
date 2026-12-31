@@ -39,4 +39,18 @@ class EmploiDuTempsIndividuelTest extends IntegrationTestCase
             ->get('/pedagogie/timetable/download-pdf?affichage=1&du=2026-10-05&au=2026-12-19')->assertOk();
         $this->get('/pedagogie/timetable')->assertOk()->assertSee('Emploi du temps individuel')->assertSee('Période du');
     }
+
+    /** École classique (ni modulaire ni lycée public) : pas d'emploi du temps individuel, ni à l'écran ni par l'adresse. */
+    public function test_ecole_classique_sans_edt_individuel(): void
+    {
+        DB::table('ecole')->where('idEcole', $this->ecole)->update(['formation_modulaire' => false, 'statut' => 'Privé']);
+        $this->assertFalse(EmploiDuTempsIndividuel::concerne($this->ecole));
+        $id = (int) DB::table('enseignants')->insertGetId(['nom_prenom_enseignant' => 'ZTEST Classique EDT', 'telephone_enseignant' => '70000030',
+            'matricule' => 'ZT-EDT2', 'id_ecole' => $this->ecole, 'is_deleted' => 0]);
+
+        $this->get("/pedagogie/timetable/enseignant/{$id}?affichage=1")->assertNotFound();
+        $this->get('/pedagogie/timetable/individuels?affichage=1')->assertNotFound();
+        $this->get('/pedagogie/timetable')->assertOk()->assertDontSee("Emploi du temps individuel d'un enseignant")->assertDontSee('Tous les EDT individuels');
+        $this->get("/enseignants/{$id}")->assertDontSee('Emploi du temps individuel');
+    }
 }

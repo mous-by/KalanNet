@@ -71,7 +71,7 @@
 
     {{-- Emploi du temps individuel : tous les cours d'un enseignant, toutes classes, et son nombre d'heures. --}}
     @php $anneeIndividuel = session('timetable_id_annee') ?: \App\Support\AnneeAffichee::id(); @endphp
-    @if($anneeIndividuel && ($isTeacher ? auth()->user()->id_enseignant : $enseignants->isNotEmpty()))
+    @if($edtIndividuel && $anneeIndividuel && ($isTeacher ? auth()->user()->id_enseignant : $enseignants->isNotEmpty()))
         <div class="card theme-card shadow-sm mb-3">
             <div class="card-body py-2">
                 @if($isTeacher)
@@ -94,7 +94,7 @@
     @endif
 
     {{-- Impressions groupées : calculées à partir des grilles des classes, rien à saisir en plus. --}}
-    @if(!$isTeacher && $anneeIndividuel)
+    @if(!$isTeacher && $anneeIndividuel && ($edtIndividuel || $filieresEdt->isNotEmpty()))
         <div class="card theme-card shadow-sm mb-3">
             <div class="card-body py-2">
                 <div class="small fw-semibold mb-2"><i class="bi bi-printer me-1"></i>Impressions groupées <span class="text-muted fw-normal">— à partir des emplois du temps déjà saisis</span></div>
@@ -117,7 +117,9 @@
                         @if($filieresEdt->isNotEmpty())
                             <button class="btn btn-outline-primary btn-sm" formaction="{{ route('pedagogie.timetable.filiere') }}"><i class="bi bi-grid-3x3 me-1"></i>EDT annuel de la filière</button>
                         @endif
-                        <button class="btn btn-outline-primary btn-sm" formaction="{{ route('pedagogie.timetable.individuels') }}"><i class="bi bi-people me-1"></i>Tous les EDT individuels</button>
+                        @if($edtIndividuel)
+                            <button class="btn btn-outline-primary btn-sm" formaction="{{ route('pedagogie.timetable.individuels') }}"><i class="bi bi-people me-1"></i>Tous les EDT individuels</button>
+                        @endif
                     </div>
                 </form>
             </div>
