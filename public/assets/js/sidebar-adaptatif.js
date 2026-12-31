@@ -48,6 +48,8 @@
     // sans suivre le lien touché ; les touchers suivants fonctionnent normalement.
     var dernierPointeur = 'mouse';
     menu.addEventListener('pointerdown', function (e) { dernierPointeur = e.pointerType || 'mouse'; }, true);
+    // Navigateurs anciens sans événements « pointer » : le toucher se reconnaît à touchstart.
+    menu.addEventListener('touchstart', function () { dernierPointeur = 'touch'; }, { capture: true, passive: true });
     menu.addEventListener('click', function (e) {
         if (!petitEcran.matches || estOuvert() || dernierPointeur === 'mouse') return;
         e.preventDefault();
@@ -56,13 +58,15 @@
     }, true);
 
     // Toucher ailleurs (voile compris) : fermé.
-    document.addEventListener('pointerdown', function (e) {
+    var toucherAilleurs = function (e) {
         if (!petitEcran.matches || !estOuvert()) return;
         if (!menu.contains(e.target)) {
             fermer();
-            if (e.target.closest && e.target.closest('.overlay')) e.preventDefault();
+            if (e.type === 'pointerdown' && e.target.closest && e.target.closest('.overlay')) e.preventDefault();
         }
-    }, true);
+    };
+    document.addEventListener('pointerdown', toucherAilleurs, true);
+    if (!window.PointerEvent) document.addEventListener('touchstart', toucherAilleurs, { capture: true, passive: true });
     var voile = document.querySelector('.wrapper > .overlay');
     if (voile) {
         voile.addEventListener('click', function (e) {

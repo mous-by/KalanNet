@@ -9,10 +9,19 @@
  *   toucher (écran tactile), et se referme dès qu'on touche ailleurs.
  *
  * Chargé après themes.css : ces règles l'emportent.
+ *
+ * Navigateurs anciens (tablettes de quelques années) : chaque largeur a une valeur fixe de secours écrite
+ * juste avant sa variable, et min() n'est utilisé que là où il est compris. Sans cela, le menu ouvert
+ * y prenait une largeur nulle (écran assombri, menu invisible).
  */
 :root {
     --kalan-rail: 64px;
-    --kalan-menu-ouvert: min(280px, 85vw);
+    --kalan-menu-ouvert: 280px;
+}
+@supports (width: min(280px, 85vw)) {
+    :root {
+        --kalan-menu-ouvert: min(280px, 85vw);
+    }
 }
 
 /* Déconnexion dans le menu latéral : seulement sur téléphone et tablette. */
@@ -24,18 +33,22 @@
     /* Barre d'icônes toujours visible. */
     .wrapper .sidebar-wrapper {
         left: 0 !important;
+        width: 64px !important;
         width: var(--kalan-rail) !important;
         overflow: hidden;
         z-index: 1040;
         transition: width .2s ease, box-shadow .2s ease;
     }
     .wrapper .page-content {
+        margin-left: 64px !important;
         margin-left: var(--kalan-rail) !important;
     }
     .wrapper .top-header .navbar {
+        left: 64px !important;
         left: var(--kalan-rail) !important;
     }
     .wrapper .footer {
+        left: 64px !important;
         left: var(--kalan-rail) !important;
     }
     /* Le bouton ☰ du haut et celui du menu ne servent plus : le menu s'ouvre seul. */
@@ -46,6 +59,7 @@
 
     /* Menu replié : icônes seules, centrées. */
     .wrapper:not(.sidebar-hovered) .sidebar-wrapper .sidebar-header {
+        width: 64px !important;
         width: var(--kalan-rail) !important;
         justify-content: center;
         padding-left: 0;
@@ -77,16 +91,23 @@
 
     /* Menu ouvert : par-dessus la page (la page ne bouge pas), avec un voile. */
     .wrapper.sidebar-hovered .sidebar-wrapper {
+        width: 280px !important;
+        max-width: 85vw;
         width: var(--kalan-menu-ouvert) !important;
         overflow-y: auto;
         box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .35) !important;
     }
     .wrapper.sidebar-hovered .sidebar-wrapper .sidebar-header {
+        width: 280px !important;
+        max-width: 85vw;
         width: var(--kalan-menu-ouvert) !important;
     }
     .wrapper.sidebar-hovered .overlay {
         position: fixed;
-        inset: 0;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         background: #000;
         opacity: .45;
         z-index: 1035;
@@ -147,6 +168,7 @@
     /* Champs de saisie : 16 px au moins, sinon le téléphone zoome en les touchant. */
     .page-content .form-control,
     .page-content .form-select {
+        font-size: 16px;
         font-size: max(16px, 1rem);
     }
     .page-content .btn {
@@ -253,6 +275,7 @@
 /* Pied de page « dans le flux » (≤ 1025 px) : décalé de la barre d'icônes. */
 @media screen and (max-width: 1025px) {
     .wrapper .footer {
+        margin-left: 64px;
         margin-left: var(--kalan-rail);
     }
 }
