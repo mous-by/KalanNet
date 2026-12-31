@@ -675,39 +675,10 @@ class EleveController extends Controller
         $this->authorizePermission('eleves_exporter');
         [$eleves, $classe, $annee, $ecole] = $this->listExportData($request);
 
-        if (!class_exists(\PhpOffice\PhpSpreadsheet\Spreadsheet::class)) {
-            return response()->streamDownload(function () use ($eleves) {
-                $out = fopen('php://output', 'w');
-                fputcsv($out, ['N°', 'Matricule', 'Prénom', 'Nom', 'Genre', 'Date de naissance', 'Lieu de naissance']);
-                foreach ($eleves as $index => $eleve) {
-                    fputcsv($out, $this->excelRow($eleve, $index));
-                }
-                fclose($out);
-            }, 'liste_eleves.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
-        }
-
-        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
-        $sheet = $spreadsheet->getActiveSheet();
-        $sheet->setTitle('Liste eleves');
-        $sheet->mergeCells('A1:G1');
-        $sheet->setCellValue('A1', $ecole?->nomEcole ?? 'Établissement scolaire');
-        $sheet->mergeCells('A2:G2');
-        $sheet->setCellValue('A2', 'Liste des élèves inscrits - ' . $classe->nom_classe . ' - ' . $annee->annee);
-        $sheet->fromArray(['N°', 'Matricule', 'Prénom', 'Nom', 'Genre', 'Date de naissance', 'Lieu de naissance'], null, 'A4');
-
-        $line = 5;
-        foreach ($eleves as $index => $eleve) {
-            $sheet->fromArray($this->excelRow($eleve, $index), null, 'A' . $line);
-            $line++;
-        }
-
-        $sheet->getStyle('A1:A2')->getFont()->setBold(true);
-        $sheet->getStyle('A1:A2')->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
-        $sheet->getStyle('A4:G4')->getFont()->setBold(true);
-        $sheet->getStyle('A4:G' . max(4, $line - 1))->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
-        foreach (range('A', 'G') as $column) {
-            $sheet->getColumnDimension($column)->setAutoSize(true);
-        }
+        // Même format que le modèle d'inscription en groupe : le fichier exporté se réimporte tel quel.
+        $modele = app(\App\Services\Inscriptions\ModeleInscriptionGroupe::class);
+        $spreadsheet = $modele->remplir($modele->creer($ecole), $eleves);
+        $spreadsheet->getProperties()->setTitle('Élèves - '.$classe->nom_classe.' - '.$annee->annee);
 
         return response()->streamDownload(function () use ($spreadsheet) {
             (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
@@ -1163,19 +1134,6 @@ class EleveController extends Controller
             ->value('telephone');
 
         return $adminPhone ?: ($ecole->telephone ?: null);
-    }
-
-    private function excelRow(Eleve $eleve, int $index): array
-    {
-        return [
-            $index + 1,
-            $eleve->matricule,
-            $eleve->prenom_eleve,
-            $eleve->nom_eleve,
-            $eleve->genre_eleve,
-            \App\Support\DateNaissance::afficher($eleve->date_naissance),
-            $eleve->lieu_naiss,
-        ];
     }
 
 }

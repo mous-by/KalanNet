@@ -23,7 +23,7 @@ class ModeleInscriptionGroupe
     public const MAX_LIGNES = 1000;
 
     /** Colonne => [titre, obligatoire, largeur]. */
-    private const COLONNES = [
+    public const COLONNES = [
         'A' => ['Prénom', true, 20],
         'B' => ['Nom', true, 20],
         'C' => ['Date de naissance', false, 18],
@@ -139,6 +139,59 @@ class ModeleInscriptionGroupe
         $aide->getColumnDimension('A')->setWidth(120);
 
         $classeur->setActiveSheetIndex(0);
+
+        return $classeur;
+    }
+
+    /**
+     * Export de la liste des élèves au format même du modèle : feuille « Élèves » remplie à partir de la ligne 2,
+     * pour qu'un fichier exporté se réimporte tel quel (classe et année se choisissent à l'import).
+     *
+     * @param  iterable<\App\Models\Eleve>  $eleves
+     */
+    public function remplir(Spreadsheet $classeur, iterable $eleves): Spreadsheet
+    {
+        $feuille = $classeur->getSheet(0);
+        $avecEtp = trim((string) $feuille->getCell('K1')->getValue()) !== '';
+        $eleves = collect($eleves);
+        $lv2 = Matiere::whereIn('id_matiere', $eleves->pluck('id_matiere_lv2')->filter()->unique())->pluck('nom_matiere', 'id_matiere')
+            ->map(fn ($nom) => trim(preg_replace('/\s*LV2$/i', '', $nom)));
+        $etp = $avecEtp && \App\Support\SchemaExiste::table('eleves_etp')
+            ? \Illuminate\Support\Facades\DB::table('eleves_etp')->whereIn('id_eleve', $eleves->pluck('id_eleve'))->get()->keyBy('id_eleve')
+            : collect();
+
+        $ligne = 2;
+        foreach ($eleves as $eleve) {
+            $casSocial = \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii(trim((string) $eleve->cas_social)));
+            $valeurs = [
+                'A' => $eleve->prenom_eleve,
+                'B' => $eleve->nom_eleve,
+                'C' => \App\Support\DateNaissance::pourSaisie($eleve->date_naissance),
+                'D' => \App\Support\DateNaissance::lieu($eleve->lieu_naiss),
+                'E' => $eleve->adresse_eleve,
+                'F' => \App\Support\PropositionPassageDonnees::fille($eleve->genre_eleve) ? 'Féminin' : 'Masculin',
+                'G' => match (true) {
+                    str_starts_with($casSocial, 'dip') || str_starts_with($casSocial, 'disp') => 'Dispensé',
+                    $casSocial === 'malade' => 'Malade',
+                    default => 'Normal',
+                },
+                'H' => $eleve->matricule,
+                'I' => $lv2[$eleve->id_matiere_lv2] ?? null,
+                'J' => $eleve->statut_paiement === 'subventionne' ? 'Oui' : null,
+            ];
+            if ($avecEtp && ($fiche = $etp->get($eleve->id_eleve))) {
+                foreach (self::COLONNES_ETP as $colonne => [$champ]) {
+                    $valeurs[$colonne] = $champ === 'reoriente' ? ($fiche->reoriente ? 'Oui' : null) : $fiche->{$champ};
+                }
+            }
+            foreach ($valeurs as $colonne => $valeur) {
+                if ($valeur !== null && $valeur !== '') {
+                    // Texte tel quel : ni date convertie par Excel, ni matricule tronqué de ses zéros.
+                    $feuille->setCellValueExplicit($colonne.$ligne, (string) $valeur, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                }
+            }
+            $ligne++;
+        }
 
         return $classeur;
     }
