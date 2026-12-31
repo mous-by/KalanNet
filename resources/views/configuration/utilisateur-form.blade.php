@@ -93,6 +93,13 @@
                                         </option>
                                     @endforeach
                                 </select>
+                                @if(!$isEdit && app(\App\Services\Notifications\WhatsApp::class)->actif())
+                                    <div class="form-check mt-2">
+                                        <input type="hidden" name="envoyer_whatsapp" value="0">
+                                        <input type="checkbox" class="form-check-input" name="envoyer_whatsapp" id="envoyer_whatsapp" value="1" @checked(old('envoyer_whatsapp', '1') === '1')>
+                                        <label class="form-check-label small" for="envoyer_whatsapp"><i class="bi bi-whatsapp text-success me-1"></i>{{ __('securite.whatsapp_case') }}</label>
+                                    </div>
+                                @endif
                             </div>
 
                             <div class="col-md-4 js-field js-parent d-none">

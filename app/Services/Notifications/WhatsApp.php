@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Envoi d'un message WhatsApp à un parent (élève absent à un appel d'épreuve), par le fournisseur choisi dans
+ * Envoi d'un message WhatsApp (parent : absence, résultat de module ; enseignant : son compte), par le fournisseur choisi dans
  * config/services.php ('whatsapp.driver') : « meta » (API WhatsApp Business, modèle approuvé) ou « ultramsg ».
  * Sans fournisseur configuré, rien n'est envoyé. Une erreur d'envoi est journalisée, jamais remontée.
  */
@@ -66,6 +66,25 @@ class WhatsApp
     {
         return $this->envoyer($numero, self::texteResultatModule($d), (string) config('services.whatsapp.meta.template_module', 'resultat_module'),
             [$d['eleve'], $d['module'], $d['session'], $d['resultat'], $d['ecole']]);
+    }
+
+    /** Compte créé pour un enseignant : identifiant et mot de passe temporaire, à changer à la 1re connexion. */
+    public static function texteCompte(array $d): string
+    {
+        return "*{$d['ecole']}*\nBonjour {$d['nom']}, votre compte KalanNet a été créé.\n"
+            ."Identifiant : {$d['identifiant']}\n"
+            ."Mot de passe temporaire : *{$d['mot_de_passe']}*\n"
+            ."Connectez-vous sur {$d['lien']} : ce mot de passe est valable {$d['heures']} heures et vous serez invité à le changer.\n"
+            .'Ne le communiquez à personne.';
+    }
+
+    /**
+     * @param  array{nom: string, ecole: string, identifiant: string, mot_de_passe: string, lien: string, heures: int|string}  $d
+     */
+    public function envoyerCompte(string $numero, array $d): bool
+    {
+        return $this->envoyer($numero, self::texteCompte($d), (string) config('services.whatsapp.meta.template_compte', 'compte_kalannet'),
+            [$d['nom'], $d['ecole'], $d['identifiant'], $d['mot_de_passe'], $d['lien'], $d['heures']]);
     }
 
     /** Meta : modèle approuvé et ses paramètres ; UltraMsg : le texte. */

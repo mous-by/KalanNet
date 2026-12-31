@@ -654,11 +654,48 @@ class ConfigurationController extends Controller
             ? ['user_id' => $createdUser->idUtilisateur]
             : [];
 
+        $envoiWhatsApp = $type === 0 && $request->boolean('envoyer_whatsapp')
+            ? $this->envoyerCompteParWhatsApp($createdUser, $motDePasseTemporaire)
+            : null;
+
         return redirect()
             ->route($redirectRoute, $redirectParameters)
             ->with('success', 'Utilisateur créé. Les permissions de base ont été attribuées.')
             ->with('mot_de_passe_temporaire', $motDePasseTemporaire)
-            ->with('mot_de_passe_temporaire_pour', $createdUser->nomPrenom);
+            ->with('mot_de_passe_temporaire_pour', $createdUser->nomPrenom)
+            ->with('mot_de_passe_whatsapp', $envoiWhatsApp);
+    }
+
+    /**
+     * Envoie à l'enseignant, par WhatsApp, son identifiant (son numéro) et son mot de passe temporaire.
+     *
+     * @return array{envoye: bool, texte: string}
+     */
+    protected function envoyerCompteParWhatsApp(User $compte, string $motDePasse): array
+    {
+        $whatsapp = app(\App\Services\Notifications\WhatsApp::class);
+        if (!$whatsapp->actif()) {
+            return ['envoye' => false, 'texte' => __('securite.whatsapp_inactif')];
+        }
+        $enseignant = Enseignant::withoutGlobalScopes()->find($compte->id_enseignant);
+        $telephone = trim((string) ($enseignant?->telephone_enseignant ?? ''));
+        $numero = $telephone !== '' ? \App\Services\Notifications\WhatsApp::numeroInternational($telephone, (int) $compte->idEcole) : null;
+        if ($numero === null) {
+            return ['envoye' => false, 'texte' => __('securite.whatsapp_sans_numero')];
+        }
+
+        $envoye = $whatsapp->envoyerCompte($numero, [
+            'nom' => (string) $compte->nomPrenom,
+            'ecole' => (string) (Ecole::withoutGlobalScopes()->where('idEcole', $compte->idEcole)->value('nomEcole') ?? 'KalanNet'),
+            'identifiant' => \App\Support\Telephone::normalize($telephone, \App\Support\Devise::resolvePays((int) $compte->idEcole)),
+            'mot_de_passe' => $motDePasse,
+            'lien' => route('login'),
+            'heures' => \App\Support\MotDePasse::DUREE_TEMPORAIRE_HEURES,
+        ]);
+
+        return $envoye
+            ? ['envoye' => true, 'texte' => __('securite.whatsapp_envoye', ['numero' => '+'.$numero])]
+            : ['envoye' => false, 'texte' => __('securite.whatsapp_echec')];
     }
 
     /**

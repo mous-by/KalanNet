@@ -54,6 +54,8 @@ return [
             'template' => env('WHATSAPP_META_TEMPLATE', 'absence_eleve'),
             // Formation modulaire : résultat d'un module (paramètres : apprenant, module, session, résultat, école).
             'template_module' => env('WHATSAPP_META_TEMPLATE_MODULE', 'resultat_module'),
+            // Compte d'un enseignant (paramètres : nom, école, identifiant, mot de passe temporaire, lien, heures de validité).
+            'template_compte' => env('WHATSAPP_META_TEMPLATE_COMPTE', 'compte_kalannet'),
             'langue' => env('WHATSAPP_META_LANGUE', 'fr'),
             'version' => env('WHATSAPP_META_VERSION', 'v21.0'),
         ],

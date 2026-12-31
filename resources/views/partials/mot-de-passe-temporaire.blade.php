@@ -15,6 +15,11 @@
                     <div class="small text-success mt-2 d-none" id="mot-de-passe-temporaire-copie">{{ __('securite.copie') }}</div>
                     <p class="small fw-semibold mt-3 mb-1"><i class="bi bi-hourglass-split me-1"></i>{{ __('securite.modal_duree', ['heures' => \App\Support\MotDePasse::DUREE_TEMPORAIRE_HEURES, 'date' => \App\Support\MotDePasse::finValidite()]) }}</p>
                     <p class="small text-muted mb-0">{{ __('securite.modal_aide') }}</p>
+                    @if($envoiWhatsApp = session('mot_de_passe_whatsapp'))
+                        <div class="alert {{ $envoiWhatsApp['envoye'] ? 'alert-success' : 'alert-warning' }} small mt-3 mb-0 py-2">
+                            <i class="bi bi-whatsapp me-1"></i>{{ $envoiWhatsApp['texte'] }}
+                        </div>
+                    @endif
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-primary" data-bs-dismiss="modal">{{ __('securite.note') }}</button>

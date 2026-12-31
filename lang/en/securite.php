@@ -43,4 +43,9 @@ return [
     'temporaire_expire' => 'Your temporary password has expired (it was valid for 72 hours). Ask your administrator to generate a new one.',
     'temporaire_valable' => 'This temporary password is valid until :date.',
     'modal_duree' => 'Valid for :heures hours: until :date. After that, a new one must be generated.',
+    'whatsapp_case' => 'Send the login and temporary password to the teacher\'s number by WhatsApp',
+    'whatsapp_envoye' => 'Login and password sent by WhatsApp to :numero.',
+    'whatsapp_echec' => 'Sending by WhatsApp failed: give this password to the person yourself.',
+    'whatsapp_sans_numero' => 'Not sent by WhatsApp: the teacher\'s number is missing or incomplete. Give this password to the person yourself.',
+    'whatsapp_inactif' => 'WhatsApp is not configured on the server: give this password to the person yourself.',
 ];

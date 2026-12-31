@@ -43,4 +43,9 @@ return [
     'temporaire_expire' => 'Votre mot de passe temporaire a expiré (il était valable 72 heures). Demandez à votre administrateur de vous en générer un nouveau.',
     'temporaire_valable' => 'Ce mot de passe temporaire est valable jusqu\'au :date.',
     'modal_duree' => 'Valable :heures heures : jusqu\'au :date. Passé ce délai, il faudra en générer un nouveau.',
+    'whatsapp_case' => 'Envoyer l\'identifiant et le mot de passe temporaire par WhatsApp au numéro de l\'enseignant',
+    'whatsapp_envoye' => 'Identifiant et mot de passe envoyés par WhatsApp au :numero.',
+    'whatsapp_echec' => 'L\'envoi par WhatsApp a échoué : transmettez ce mot de passe vous-même.',
+    'whatsapp_sans_numero' => 'Pas d\'envoi par WhatsApp : le numéro de l\'enseignant est absent ou incomplet. Transmettez ce mot de passe vous-même.',
+    'whatsapp_inactif' => 'WhatsApp n\'est pas configuré sur le serveur : transmettez ce mot de passe vous-même.',
 ];
