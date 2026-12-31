@@ -305,6 +305,32 @@ class ExportExcel
         return $x;
     }
 
+    /** Liste des candidats au DEF : une seule feuille, toutes les colonnes du modèle des CAP. */
+    public static function candidatsDef(array $e, array $lignes, ?string $directeur, ?\DateTimeInterface $dateLimite): self
+    {
+        $x = new self('Candidats au '.$e['examen'].' '.$e['session']);
+        $x->titre('CAP '.$e['cap'], 13);
+        $x->titre('Liste des candidats au '.$e['examen'].' '.$e['session'], 12);
+        $x->paires(['École fondamentale' => $e['ecole'], 'Classe' => $e['classe'], 'Année scolaire' => $e['annee'], 'Statut de l\'école' => $e['statut_ecole']]);
+
+        $rangs = [];
+        foreach ($lignes as $i => $l) {
+            $rangs[] = [$i + 1, $l['prenom'], $l['nom'], $l['sexe'], $l['jour'], $l['mois'], $l['annee'], $l['lieu'], $l['nationalite'],
+                $l['prenom_pere'], $l['nom_pere'], $l['prenom_mere'], $l['nom_mere'], $l['option'],
+                $l['annee_recrutement'], $l['annee_7e'], $l['ajournement'], $l['ref_ajournement'], $l['sco_2c'], $l['sc_9e'], $l['statut_eleve'],
+                $e['ecole'], $e['statut_ecole']];
+        }
+        $x->tableau(null, self::simple(['N° place', 'Prénoms de l\'élève', 'Nom de l\'élève', 'Sexe', 'Jour', 'Mois', 'Année', 'Lieu de naissance', 'Nationalité',
+            'Prénom du père', 'Nom du père', 'Prénom de la mère', 'Nom de la mère', 'Option '.$e['examen'],
+            'Année de recrutement', 'Année 7è', 'Ajournement', 'Réf. ajournement', 'SCO 2C', 'SC9è', 'Statut élève', 'École', 'Statut école']), $rangs);
+        $x->paires(array_filter([
+            'Prénoms et nom du directeur d\'école' => $directeur,
+            'À remettre au CAP avant le' => $dateLimite?->format('d/m/Y'),
+        ]));
+
+        return $x;
+    }
+
     /** @param list<array<string, mixed>> $tableaux */
     public static function rapportSecondaire(array $d, string $type, string $annee, array $tableaux, array $annexes = []): self
     {

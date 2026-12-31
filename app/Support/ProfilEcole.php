@@ -74,6 +74,7 @@ class ProfilEcole
         self::EVALUATIONS => ['evaluation_'],
         self::BULLETINS => ['bulletins_', 'trimestres_'],
         self::APPELS_EPREUVES => ['controle_'],
+        self::RESULTATS_NATIONAUX => ['candidats_def_'],
         self::PROGRAMMES => ['programmes_', 'classes_programme_officiel'],
         self::EVALUATIONS_COMMUNES => ['evaluations_communes_'],
         self::MATIERES => ['matieres_'],

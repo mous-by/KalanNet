@@ -387,6 +387,16 @@
             </li>
         @endif
 
+        {{-- Liste des candidats au DEF : écoles qui ont une classe d'examen du fondamental. --}}
+        @if(session('idEcole') && \App\Http\Controllers\CandidatsDefController::autorise($user) && \App\Support\CandidatsDefDonnees::ecoleConcernee((int) session('idEcole')))
+            <li>
+                <a href="{{ route('candidats-def.index') }}">
+                    <div class="parent-icon"><i class="bi bi-person-lines-fill"></i></div>
+                    <div class="menu-title">Candidats au DEF</div>
+                </a>
+            </li>
+        @endif
+
         {{-- Évaluations communes reçues de l'académie / du CAP : Admin et Gestionnaire. --}}
         @if(!$sansObjet('evaluations_communes') && in_array($user->droit, ['Admin', 'Gestionnaire'], true) && \App\Http\Controllers\EvaluationCommuneController::autorise($user))
             <li>

@@ -359,6 +359,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/proposition-passage', [\App\Http\Controllers\PropositionPassageController::class, 'index'])->name('proposition-passage.index');
     Route::post('/proposition-passage', [\App\Http\Controllers\PropositionPassageController::class, 'store'])->name('proposition-passage.store');
     Route::get('/proposition-passage/pdf', [\App\Http\Controllers\PropositionPassageController::class, 'pdf'])->name('proposition-passage.pdf');
+    // Liste des candidats au DEF (modèle des CAP) : écoles qui ont une classe d'examen du fondamental.
+    Route::get('/candidats-def', [\App\Http\Controllers\CandidatsDefController::class, 'index'])->name('candidats-def.index');
+    Route::post('/candidats-def', [\App\Http\Controllers\CandidatsDefController::class, 'store'])->name('candidats-def.store');
+    Route::get('/candidats-def/fichier', [\App\Http\Controllers\CandidatsDefController::class, 'fichier'])->name('candidats-def.fichier');
     Route::get('/territoire/propositions-passage', [\App\Http\Controllers\PropositionPassageController::class, 'territoire'])->name('territoire.propositions-passage');
     Route::get('/territoire/propositions-passage/{id}', [\App\Http\Controllers\PropositionPassageController::class, 'show'])->whereNumber('id')->name('territoire.propositions-passage.show');
     Route::post('/territoire/propositions-passage/{id}/decision', [\App\Http\Controllers\PropositionPassageController::class, 'decider'])->whereNumber('id')->name('territoire.propositions-passage.decider');
