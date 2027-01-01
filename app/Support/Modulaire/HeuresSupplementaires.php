@@ -21,7 +21,13 @@ class HeuresSupplementaires
         $ids = EmploiDuTemps::where('id_annee_scolaire', $idAnnee)->whereNotNull('id_enseignant')
             ->whereHas('classe', fn ($q) => $q->where('idEcole', $idEcole))->distinct()->pluck('id_enseignant');
 
-        return Enseignant::withoutGlobalScopes()->where('id_ecole', $idEcole)->where('is_deleted', 0)->whereIn('id_enseignant', $ids)
+        $requete = Enseignant::withoutGlobalScopes()->where('id_ecole', $idEcole)->where('is_deleted', 0)->whereIn('id_enseignant', $ids);
+        // Gestionnaire d'un complexe : les enseignants de ses ordres seulement.
+        if ($user = auth()->user()) {
+            \App\Support\SchoolOrderAccess::applyEnseignantFilter($requete, $user, \App\Models\Ecole::withoutGlobalScopes()->find($idEcole));
+        }
+
+        return $requete
             ->orderBy('nom_prenom_enseignant')->get()
             ->map(function (Enseignant $e) use ($idAnnee) {
                 $carriere = CarriereEnseignant::lire($e->id_enseignant);

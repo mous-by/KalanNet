@@ -107,4 +107,50 @@ class SchoolOrderAccess
 
         return $query->whereIn('ordreEnseignement', $orders);
     }
+
+    /**
+     * Enseignants d'un gestionnaire de complexe : ceux qui ont au moins une classe de ses ordres
+     * (matière, module, maître, emploi du temps), et ceux qui n'ont encore aucune classe (à affecter).
+     * Un enseignant des deux ordres est vu des deux gestionnaires.
+     */
+    public static function applyEnseignantFilter(Builder|\Illuminate\Database\Query\Builder $query, User $user, ?Ecole $school = null, string $colonne = 'enseignants.id_enseignant'): Builder|\Illuminate\Database\Query\Builder
+    {
+        if (!self::userNeedsOrderFilter($user, $school)) {
+            return $query;
+        }
+
+        $orders = self::allowedOrders($user, $school);
+        if (empty($orders)) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        $liens = self::liensEnseignantClasse($colonne);
+
+        return $query->where(function ($q) use ($liens, $orders) {
+            foreach ($liens as $lien) {
+                $q->orWhereExists(fn ($sous) => $lien($sous)->whereIn('c.ordreEnseignement', $orders));
+            }
+            $q->orWhere(function ($sansClasse) use ($liens) {
+                foreach ($liens as $lien) {
+                    $sansClasse->whereNotExists(fn ($sous) => $lien($sous));
+                }
+            });
+        });
+    }
+
+    /** Sous-requêtes « classe c de l'enseignant » pour chaque façon d'être rattaché à une classe. */
+    private static function liensEnseignantClasse(string $colonne): array
+    {
+        $via = fn (string $table, string $champ) => fn ($sous) => $sous->selectRaw('1')->from($table.' as l')
+            ->join('classe as c', 'c.id_classe', '=', 'l.id_classe')->whereColumn('l.'.$champ, $colonne);
+
+        return [
+            $via('ligneclasse', 'id_enseignants'),
+            $via('affectations_modules', 'id_enseignant'),
+            $via('classe_maitres', 'id_enseignant'),
+            $via('emploi_du_temps', 'id_enseignant'),
+            fn ($sous) => $sous->selectRaw('1')->from('classe as c')
+                ->where(fn ($m) => $m->whereColumn('c.id_maitre_arabe', $colonne)->orWhereColumn('c.id_maitre_francais', $colonne)),
+        ];
+    }
 }

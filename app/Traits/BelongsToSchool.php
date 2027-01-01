@@ -142,6 +142,11 @@ trait BelongsToSchool
             return;
         }
 
+        if ($table === 'enseignants') {
+            SchoolOrderAccess::applyEnseignantFilter($builder, $user, $school);
+            return;
+        }
+
         if (in_array($table, ['eleve', 'paiement', 'controle_eleve', 'presences', 'emargements'], true)) {
             SchoolOrderAccess::applyClassOrderFilter($builder, $user, $school);
         }
