@@ -156,7 +156,7 @@
                                                 @endif
                                                 @if($canArchiveTeacher)
                                                     <li>
-                                                        <form action="{{ route('enseignants.archive', $enseignant->id_enseignant) }}" method="POST" onsubmit="return confirm('Archiver cet enseignant ?');">
+                                                        <form action="{{ route('enseignants.archive', $enseignant->id_enseignant) }}" method="POST" data-confirm="Archiver cet enseignant ?">
                                                             @csrf
                                                             @method('PATCH')
                                                             <button type="submit" class="dropdown-item text-danger">
@@ -167,7 +167,7 @@
                                                 @endif
                                             @elseif($canArchiveTeacher)
                                                 <li>
-                                                <form action="{{ route('enseignants.reactivate', $enseignant->id_enseignant) }}" method="POST" onsubmit="return confirm('Réactiver cet enseignant ?');">
+                                                <form action="{{ route('enseignants.reactivate', $enseignant->id_enseignant) }}" method="POST" data-confirm="Réactiver cet enseignant ?">
                                                     @csrf
                                                     @method('PATCH')
                                                     <button type="submit" class="dropdown-item">
@@ -180,7 +180,7 @@
                                             @if($canDeleteTeacher && isset($supprimables[$enseignant->id_enseignant]))
                                                 <li><hr class="dropdown-divider"></li>
                                                 <li>
-                                                    <form action="{{ route('enseignants.destroy', $enseignant->id_enseignant) }}" method="POST" onsubmit="return confirm('Supprimer définitivement cet enseignant ? Il n’a aucune activité enregistrée. Son compte de connexion et ses affectations seront retirés.');">
+                                                    <form action="{{ route('enseignants.destroy', $enseignant->id_enseignant) }}" method="POST" data-confirm="Supprimer définitivement cet enseignant ? Il n’a aucune activité enregistrée. Son compte de connexion et ses affectations seront retirés.">
                                                         @csrf
                                                         @method('DELETE')
                                                         <button type="submit" class="dropdown-item text-danger">

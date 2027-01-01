@@ -114,7 +114,7 @@
                                                 <a href="{{ route('configuration.modulaire.filieres.show', $filiere->id_filiere) }}" class="btn btn-sm btn-light" title="Modules"><i class="bi bi-list-ol text-primary"></i> Modules</a>
                                                 @if($peutParametrer)
                                                     <button type="button" class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#filiereModal-{{ $filiere->id_filiere }}" title="{{ __('configuration.modifier') }}"><i class="bi bi-pencil text-warning"></i></button>
-                                                    <form method="POST" action="{{ route('configuration.modulaire.filieres.destroy', $filiere->id_filiere) }}" class="d-inline" onsubmit="return confirm('Supprimer la filière {{ $filiere->code }} et ses {{ $filiere->modules_count }} modules ?');">
+                                                    <form method="POST" action="{{ route('configuration.modulaire.filieres.destroy', $filiere->id_filiere) }}" class="d-inline" data-confirm="Supprimer la filière {{ $filiere->code }} et ses {{ $filiere->modules_count }} modules ?">
                                                         @csrf @method('DELETE')
                                                         <button class="btn btn-sm btn-light" title="{{ __('configuration.supprimer') }}"><i class="bi bi-trash text-danger"></i></button>
                                                     </form>
@@ -168,7 +168,7 @@
                                             @if($peutParametrer)
                                                 <td class="text-center text-nowrap">
                                                     <button type="button" class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#cycleModal-{{ $cycle->id_cycle }}" title="{{ __('configuration.modifier') }}"><i class="bi bi-pencil text-warning"></i></button>
-                                                    <form method="POST" action="{{ route('configuration.modulaire.cycles.destroy', $cycle->id_cycle) }}" class="d-inline" onsubmit="return confirm('Supprimer ce cycle ?');">
+                                                    <form method="POST" action="{{ route('configuration.modulaire.cycles.destroy', $cycle->id_cycle) }}" class="d-inline" data-confirm="Supprimer ce cycle ?">
                                                         @csrf @method('DELETE')
                                                         <button class="btn btn-sm btn-light" title="{{ __('configuration.supprimer') }}"><i class="bi bi-trash text-danger"></i></button>
                                                     </form>
@@ -227,7 +227,7 @@
                             <div class="col-12 d-flex gap-2 flex-wrap">
                                 <button class="btn btn-sm btn-primary">Enregistrer</button>
                                 @unless($regles->parDefaut())
-                                    <button class="btn btn-sm btn-outline-secondary" name="action" value="defaut" formnovalidate onclick="return confirm('Remettre les règles par défaut ?');">Remettre par défaut</button>
+                                    <button class="btn btn-sm btn-outline-secondary" name="action" value="defaut" formnovalidate data-confirm="Remettre les règles par défaut ?">Remettre par défaut</button>
                                 @endunless
                             </div>
                         </form>

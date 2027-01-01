@@ -185,7 +185,7 @@
                                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                                         <div class="fw-bold"><i class="bi bi-award me-1"></i>Suivi des attestations</div>
                                         @if($parametrer && $suiviAttestations->contains(fn ($a) => !$a->recue_le))
-                                            <form method="POST" action="{{ $doc('attestations.recues') }}" onsubmit="return confirm('Noter les attestations de cette cohorte comme reçues ?');">@csrf
+                                            <form method="POST" action="{{ $doc('attestations.recues') }}" data-confirm="Noter les attestations de cette cohorte comme reçues ?">@csrf
                                                 <button class="btn btn-sm btn-outline-primary"><i class="bi bi-inbox me-1"></i>Attestations reçues</button></form>
                                         @endif
                                     </div>
@@ -257,7 +257,7 @@
                         @if($parametrer)
                             <div class="d-flex flex-wrap gap-2">
                                 @foreach(['sans', 'avec'] as $sorte)
-                                    <form method="POST" action="{{ route('modulaire.transmettre', $classe->id_classe) }}" onsubmit="return confirm('Transmettre cette liste à l\'Académie ?');">
+                                    <form method="POST" action="{{ route('modulaire.transmettre', $classe->id_classe) }}" data-confirm="Transmettre cette liste à l'Académie ?">
                                         @csrf <input type="hidden" name="sorte" value="{{ $sorte }}"><input type="hidden" name="palier" value="1">
                                         <button class="btn btn-sm btn-outline-primary"><i class="bi bi-send me-1"></i>Transmettre « {{ $sorte }} dette » {{ $cycle->palier_code }} à l'Académie</button>
                                     </form>
@@ -277,7 +277,7 @@
                                     <p class="small text-muted">Copie numérique des listes signées, visible par la DAE de votre académie.</p>
                                     <div class="d-flex flex-wrap gap-2">
                                         @foreach(['sans' => 'Transmettre « sans dette »', 'avec' => 'Transmettre « avec dette »'] as $sorte => $libelle)
-                                            <form method="POST" action="{{ route('modulaire.transmettre', $classe->id_classe) }}" onsubmit="return confirm('Transmettre cette liste à l\'Académie ?');">
+                                            <form method="POST" action="{{ route('modulaire.transmettre', $classe->id_classe) }}" data-confirm="Transmettre cette liste à l'Académie ?">
                                                 @csrf <input type="hidden" name="sorte" value="{{ $sorte }}">
                                                 <button class="btn btn-sm btn-outline-primary">{{ $libelle }}</button>
                                             </form>
@@ -295,7 +295,7 @@
                                 <div class="border rounded-3 p-3 h-100">
                                     <div class="fw-bold mb-1"><i class="bi bi-briefcase me-1"></i>Anciens apprenants</div>
                                     <p class="small text-muted">Les apprenants qui ont validé tous les modules du référentiel rejoignent la liste des anciens (suivi de l'insertion).</p>
-                                    <form method="POST" action="{{ route('modulaire.anciens.inscrire', $classe->id_classe) }}" onsubmit="return confirm('Ajouter les diplômés de la cohorte aux anciens apprenants ?');">
+                                    <form method="POST" action="{{ route('modulaire.anciens.inscrire', $classe->id_classe) }}" data-confirm="Ajouter les diplômés de la cohorte aux anciens apprenants ?">
                                         @csrf <button class="btn btn-sm btn-outline-success">Ajouter les diplômés aux anciens</button>
                                         <a href="{{ route('modulaire.anciens') }}" class="btn btn-sm btn-link">Voir la liste</a>
                                     </form>
@@ -322,8 +322,7 @@
                         @if($autreCohorte)
                         <h6 class="fw-bold mb-1">Changer des apprenants de cohorte</h6>
                         <p class="small text-muted mb-3">Cochez un ou plusieurs apprenants, choisissez la cohorte, validez. Les modules déjà validés restent acquis ; les autres notes sont reprises dans la nouvelle cohorte.</p>
-                        <form method="POST" action="{{ route('modulaire.changer-cohorte', $classe->id_classe) }}" data-changement-groupe
-                              onsubmit="const n = this.querySelectorAll('[name=&quot;id_eleves[]&quot;]:checked').length; if (!n) { alert('Cochez au moins un apprenant.'); return false; } return confirm(n + ' apprenant(s) vont changer de cohorte. Continuer ?');">
+                        <form method="POST" action="{{ route('modulaire.changer-cohorte', $classe->id_classe) }}" data-changement-groupe>
                             @csrf
                             <div class="row g-2 align-items-end mb-2">
                                 <div class="col-md-6">
@@ -388,6 +387,18 @@
                 });
                 form.addEventListener('change', e => { if (e.target.name === 'id_eleves[]') compter(); });
                 compter();
+                // Au moins un apprenant coché, puis confirmation (fenêtre KalanNet).
+                form.addEventListener('submit', function (e) {
+                    if (form.dataset.confirme === '1') return;
+                    e.preventDefault();
+                    const n = cases().filter(c => c.checked).length;
+                    if (!n) {
+                        return window.Swal ? Swal.fire({ icon: 'info', text: 'Cochez au moins un apprenant.' }) : alert('Cochez au moins un apprenant.');
+                    }
+                    KalanConfirm(n + ' apprenant(s) vont changer de cohorte. Continuer ?').then(function (ok) {
+                        if (ok) { form.dataset.confirme = '1'; form.submit(); }
+                    });
+                });
             });
         </script>
         <script>

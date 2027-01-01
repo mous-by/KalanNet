@@ -51,7 +51,7 @@
                         <div class="d-flex flex-wrap justify-content-center gap-2">
                             <a href="{{ route('fournitures.recus', ['eleves' => $eleve->id_eleve, 'format' => 'thermique']) }}" target="_blank" class="btn btn-sm btn-outline-success"><i class="bi bi-receipt me-1"></i>Reçu thermique</a>
                             <a href="{{ route('fournitures.recus', ['eleves' => $eleve->id_eleve, 'format' => 'a5']) }}" target="_blank" class="btn btn-sm btn-outline-success"><i class="bi bi-file-earmark-text me-1"></i>Reçu A5</a>
-                            <form method="POST" action="{{ route('fournitures.annuler', $eleve->id_eleve) }}" class="d-inline" onsubmit="return confirm('Annuler cette remise (enregistrée par erreur) ?');">
+                            <form method="POST" action="{{ route('fournitures.annuler', $eleve->id_eleve) }}" class="d-inline" data-confirm="Annuler cette remise (enregistrée par erreur) ?">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="btn btn-link btn-sm text-danger">Annuler cette remise (erreur)</button>
                             </form>
@@ -64,7 +64,7 @@
                         @if(!$garantie && !$peutEncaisser)
                             <div class="alert alert-warning small mb-0">La garantie de {{ number_format($montantGarantie, 0, ',', ' ') }} F doit d'abord être encaissée par une personne autorisée à encaisser.</div>
                         @else
-                            <form method="POST" action="{{ route('fournitures.remettre', $eleve->id_eleve) }}" @unless($garantie) onsubmit="return confirm('Encaisser {{ number_format($montantGarantie, 0, ',', ' ') }} F de garantie dans la caisse et enregistrer la remise ?');" @endunless>
+                            <form method="POST" action="{{ route('fournitures.remettre', $eleve->id_eleve) }}" @unless($garantie) data-confirm="Encaisser {{ number_format($montantGarantie, 0, ',', ' ') }} F de garantie dans la caisse et enregistrer la remise ?" @endunless>
                                 @csrf
                                 <button type="submit" class="btn btn-success btn-lg w-100">
                                     <i class="bi bi-box-seam me-1"></i>{{ $garantie ? 'Enregistrer la remise des fournitures' : 'Encaisser '.number_format($montantGarantie, 0, ',', ' ').' F et remettre les fournitures' }}

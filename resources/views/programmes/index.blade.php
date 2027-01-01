@@ -112,7 +112,7 @@
                                                 @endif
                                                 @if($canDeleteProgramme)
                                                     <li>
-                                                        <form method="POST" action="{{ route('programmes.destroy', $first->id_programme) }}" onsubmit="return confirm('Supprimer ce programme ?');">
+                                                        <form method="POST" action="{{ route('programmes.destroy', $first->id_programme) }}" data-confirm="Supprimer ce programme ?">
                                                             @csrf
                                                             @method('DELETE')
                                                             <button class="dropdown-item py-2 text-danger">

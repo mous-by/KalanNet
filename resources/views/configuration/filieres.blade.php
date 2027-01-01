@@ -71,7 +71,7 @@
                                                         @endif
                                                         @if($canDeleteFiliere)
                                                             <li>
-                                                                <form action="{{ route('configuration.filieres.destroy', $filiere->id_filiere) }}" method="POST" onsubmit="return confirm('{{ __('configuration.fil_confirm_delete') }}');">
+                                                                <form action="{{ route('configuration.filieres.destroy', $filiere->id_filiere) }}" method="POST" data-confirm="{{ __('configuration.fil_confirm_delete') }}">
                                                                     @csrf
                                                                     @method('DELETE')
                                                                     <button type="submit" class="dropdown-item py-2 text-danger">

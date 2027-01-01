@@ -90,7 +90,7 @@
                                                     </button>
                                                     @if($classeOfficielle->classes_count === 0)
                                                         <form action="{{ route('configuration.classes-officielles.destroy', $classeOfficielle->id_classe_officielle) }}" method="POST"
-                                                              onsubmit="return confirm('{{ __('configuration.classe_off_confirm_delete') }}')">
+                                                              data-confirm="{{ __('configuration.classe_off_confirm_delete') }}">
                                                             @csrf
                                                             @method('DELETE')
                                                             <button type="submit" class="btn btn-sm btn-outline-danger" title="{{ __('configuration.supprimer') }}">

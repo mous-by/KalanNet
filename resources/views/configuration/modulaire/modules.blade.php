@@ -79,7 +79,7 @@
                                             @if($peutParametrer)
                                                 <td class="text-center text-nowrap">
                                                     <button type="button" class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#moduleModal-{{ $module->id_module }}" title="{{ __('configuration.modifier') }}"><i class="bi bi-pencil text-warning"></i></button>
-                                                    <form method="POST" action="{{ route('configuration.modulaire.modules.destroy', $module->id_module) }}" class="d-inline" onsubmit="return confirm('Supprimer le module {{ $module->numero }} ?');">
+                                                    <form method="POST" action="{{ route('configuration.modulaire.modules.destroy', $module->id_module) }}" class="d-inline" data-confirm="Supprimer le module {{ $module->numero }} ?">
                                                         @csrf @method('DELETE')
                                                         <button class="btn btn-sm btn-light" title="{{ __('configuration.supprimer') }}"><i class="bi bi-trash text-danger"></i></button>
                                                     </form>

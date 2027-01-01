@@ -67,7 +67,7 @@
                 <div class="card-header theme-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h6 class="mb-0 fw-bold">{{ $classe->nom_classe }} : {{ count($lignes) }} candidat(s) — {{ $examen }} {{ $entete['session'] }}</h6>
                     <div class="d-flex flex-wrap gap-2">
-                        <a href="{{ route('candidats-def.index', $parametres + ['recalculer' => 1]) }}" class="btn btn-sm btn-light" data-confirm-recalcul><i class="bi bi-arrow-repeat me-1"></i>Reprendre les propositions de KalanNet</a>
+                        <a href="{{ route('candidats-def.index', $parametres + ['recalculer' => 1]) }}" class="btn btn-sm btn-light" data-confirm-recalcul data-confirm="Reprendre les propositions de KalanNet ?" data-confirm-text="Les valeurs affichées seront remplacées (rien n'est perdu tant que vous n'enregistrez pas)."><i class="bi bi-arrow-repeat me-1"></i>Reprendre les propositions de KalanNet</a>
                         <a href="{{ route('candidats-def.fichier', $parametres + ['voir' => 1]) }}" target="_blank" class="btn btn-sm btn-light"><i class="bi bi-eye me-1"></i>Voir le PDF</a>
                         <a href="{{ route('candidats-def.fichier', $parametres) }}" class="btn btn-sm btn-light"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</a>
                         <a href="{{ route('candidats-def.fichier', $parametres + ['format' => 'excel']) }}" class="btn btn-sm btn-light"><i class="bi bi-file-earmark-excel me-1"></i>Excel</a>
@@ -200,8 +200,6 @@
             });
             document.getElementById('lignes_json').value = JSON.stringify(lignes);
         });
-        document.querySelector('[data-confirm-recalcul]')?.addEventListener('click', function (e) {
-            if (!confirm('Reprendre les propositions de KalanNet ? Les valeurs affichées seront remplacées (rien n\'est perdu tant que vous n\'enregistrez pas).')) e.preventDefault();
-        });
+        // « Reprendre les propositions » : confirmation par data-confirm (fenêtre KalanNet).
     </script>
 @endpush

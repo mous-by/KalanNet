@@ -26,7 +26,7 @@
         </div>
     @elseif($paiement->statut === 'annule')
         <form method="POST" action="{{ route('abonnements.paiements.supprimer', $paiement) }}" class="mt-1"
-              onsubmit="return confirm(@js('Supprimer définitivement le paiement '.$paiement->reference.' (et son abonnement annulé) ? Plus aucune trace ne restera.'))">
+              data-confirm="{{ 'Supprimer définitivement le paiement '.$paiement->reference.' (et son abonnement annulé) ? Plus aucune trace ne restera.' }}">
             @csrf
             @method('DELETE')
             <button class="btn btn-sm btn-outline-danger w-100" type="submit"><i class="bi bi-trash me-1"></i>Supprimer</button>

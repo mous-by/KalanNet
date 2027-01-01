@@ -78,7 +78,7 @@
                                                         title="{{ __('configuration.modifier') }}">
                                                     <i class="bi bi-pencil"></i>
                                                 </button>
-                                                <form action="{{ route('configuration.types-notes.destroy', $note->id_note) }}" method="POST" onsubmit="return confirm('{{ __('configuration.tn_confirm_delete') }}')">
+                                                <form action="{{ route('configuration.types-notes.destroy', $note->id_note) }}" method="POST" data-confirm="{{ __('configuration.tn_confirm_delete') }}">
                                                     @csrf
                                                     @method('DELETE')
                                                     <button type="submit" class="btn btn-sm btn-outline-danger" title="{{ __('configuration.supprimer') }}">

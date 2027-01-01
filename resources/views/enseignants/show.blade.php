@@ -222,7 +222,7 @@
                                     <li class="list-group-item d-flex justify-content-between align-items-center">
                                         <span><strong>{{ $x->poste }}</strong> — {{ $x->employeur }} <span class="text-muted small">{{ $x->annee_debut }}@if($x->annee_fin) – {{ $x->annee_fin }}@elseif($x->annee_debut) – {{ 'aujourd’hui' }}@endif</span></span>
                                         @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('enseignants_modification'))
-                                            <form method="POST" action="{{ route('enseignants.experiences.destroy', [$enseignant->id_enseignant, $x->id_experience]) }}" onsubmit="return confirm('Retirer cette expérience ?');">@csrf @method('DELETE')
+                                            <form method="POST" action="{{ route('enseignants.experiences.destroy', [$enseignant->id_enseignant, $x->id_experience]) }}" data-confirm="Retirer cette expérience ?">@csrf @method('DELETE')
                                                 <button class="btn btn-sm btn-light" title="Retirer"><i class="bi bi-trash text-danger"></i></button></form>
                                         @endif
                                     </li>

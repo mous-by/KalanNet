@@ -1,7 +1,7 @@
 {{-- SupAdmin : annuler un abonnement (motif), puis le supprimer une fois annulé. --}}
 @if($abonnementRow->statut === 'annule')
     <form method="POST" action="{{ route('dashboard.abonnements.supprimer', $abonnementRow) }}"
-          onsubmit="return confirm(@js('Supprimer définitivement l’abonnement de '.$nomEcole.' et ses paiements ? Plus aucune trace ne restera.'))">
+          data-confirm="{{ 'Supprimer définitivement l’abonnement de '.$nomEcole.' et ses paiements ? Plus aucune trace ne restera.' }}">
         @csrf
         @method('DELETE')
         <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash me-1"></i>Supprimer</button>

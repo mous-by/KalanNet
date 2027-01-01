@@ -43,7 +43,7 @@
                                     </td>
                                     <td class="text-nowrap">
                                         <button form="ancien-{{ $a->id_ancien }}" class="btn btn-sm btn-primary" title="Enregistrer"><i class="bi bi-check2"></i></button>
-                                        <form method="POST" action="{{ route('modulaire.anciens.destroy', $a->id_ancien) }}" class="d-inline" onsubmit="return confirm('Retirer cet apprenant des anciens ?');">
+                                        <form method="POST" action="{{ route('modulaire.anciens.destroy', $a->id_ancien) }}" class="d-inline" data-confirm="Retirer cet apprenant des anciens ?">
                                             @csrf @method('DELETE')
                                             <button class="btn btn-sm btn-light" title="Retirer"><i class="bi bi-trash text-danger"></i></button>
                                         </form>

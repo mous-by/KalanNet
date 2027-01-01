@@ -248,6 +248,8 @@
     <script src="{{ asset('assets/plugins/datatable/js/jquery.dataTables.min.js') }}"></script>
     <script src="{{ asset('assets/plugins/datatable/js/dataTables.bootstrap5.min.js') }}"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    {{-- Confirmations (data-confirm) : fenêtre SweetAlert au lieu de la boîte native. --}}
+    <script src="{{ asset('assets/js/confirmations.js') }}?v={{ filemtime(public_path('assets/js/confirmations.js')) }}"></script>
     
     <!--app JS-->
     <script src="{{ asset('assets/js/app.js') }}?v={{ filemtime(public_path('assets/js/app.js')) }}"></script>

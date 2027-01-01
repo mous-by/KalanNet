@@ -44,7 +44,7 @@
                 <div class="fw-bold">Appliquer toutes les séries reconnues ({{ $stats['proposees'] }} classe(s), {{ $stats['ecoles'] }} établissement(s) concernés)</div>
                 <div class="small text-muted">Chaque classe non vérifiée reçoit la série reconnue d'après son nom. Les établissements peuvent ensuite corriger depuis leurs rapports.</div>
             </div>
-            <form method="POST" action="{{ route('series-lycees.propositions') }}" onsubmit="return confirm('Appliquer la série reconnue à {{ $stats['proposees'] }} classe(s) ?');">
+            <form method="POST" action="{{ route('series-lycees.propositions') }}" data-confirm="Appliquer la série reconnue à {{ $stats['proposees'] }} classe(s) ?">
                 @csrf
                 <button type="submit" class="btn btn-primary" @disabled($stats['proposees'] === 0)><i class="bi bi-magic me-1"></i>Appliquer les séries reconnues</button>
             </form>

@@ -189,7 +189,9 @@
         if (etape === 1 && !$('#sc_classe').value) return erreur('Choisissez la classe.');
         if (etape === 3) {
             if (!trimestre()) return erreur('Choisissez le trimestre.');
-            if (modifie && chargee !== JSON.stringify(choix()) && !confirm('Les notes saisies et non enregistrées seront perdues. Continuer ?')) return;
+            if (modifie && chargee !== JSON.stringify(choix())) {
+                return KalanConfirm('Les notes saisies et non enregistrées seront perdues. Continuer ?', { danger: true }).then((ok) => { if (ok) charger(); });
+            }
             return charger();
         }
         afficher(etape + 1);
@@ -329,7 +331,10 @@
             minAuto = null;
             return;
         }
-        if (modifie && !confirm('Les notes saisies ne sont pas enregistrées. Fermer quand même ?')) return;
+        if (modifie) {
+            KalanConfirm('Les notes saisies ne sont pas enregistrées. Fermer quand même ?', { danger: true }).then((ok) => { if (ok) fenetre.hide(); });
+            return;
+        }
         fenetre.hide();
     }));
     modal.addEventListener('show.bs.modal', () => afficher(1));

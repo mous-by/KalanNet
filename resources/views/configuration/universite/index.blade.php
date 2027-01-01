@@ -101,7 +101,7 @@
                                                         <a href="{{ route('configuration.universite.maquette', $p->id_parcours) }}" class="btn btn-sm btn-light" title="Maquette"><i class="bi bi-list-ol text-primary"></i> Maquette</a>
                                                         @if($peutParametrer)
                                                             <button type="button" class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#parcoursModal-{{ $p->id_parcours }}" title="{{ __('configuration.modifier') }}"><i class="bi bi-pencil text-warning"></i></button>
-                                                            <form method="POST" action="{{ route('configuration.universite.parcours.destroy', $p->id_parcours) }}" class="d-inline" onsubmit="return confirm('Supprimer le parcours {{ $p->code }} et ses {{ $p->ues_count }} UE ?');">
+                                                            <form method="POST" action="{{ route('configuration.universite.parcours.destroy', $p->id_parcours) }}" class="d-inline" data-confirm="Supprimer le parcours {{ $p->code }} et ses {{ $p->ues_count }} UE ?">
                                                                 @csrf @method('DELETE')
                                                                 <button class="btn btn-sm btn-light" title="{{ __('configuration.supprimer') }}"><i class="bi bi-trash text-danger"></i></button>
                                                             </form>

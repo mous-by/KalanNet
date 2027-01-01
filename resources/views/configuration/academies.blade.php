@@ -63,7 +63,7 @@
                                                 <button class="btn btn-light btn-sm p-2" data-bs-toggle="modal" data-bs-target="#academieEditModal{{ $academie->id_academie }}" title="{{ __('configuration.modifier') }}">
                                                     <i class="bi bi-pencil text-warning"></i>
                                                 </button>
-                                                <form action="{{ route('configuration.academies.destroy', $academie->id_academie) }}" method="POST" class="d-inline" onsubmit="return confirm('{{ __('configuration.aca_confirm_delete') }}');">
+                                                <form action="{{ route('configuration.academies.destroy', $academie->id_academie) }}" method="POST" class="d-inline" data-confirm="{{ __('configuration.aca_confirm_delete') }}">
                                                     @csrf
                                                     @method('DELETE')
                                                     <button class="btn btn-light btn-sm p-2" title="{{ __('configuration.supprimer') }}">

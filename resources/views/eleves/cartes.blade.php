@@ -123,7 +123,7 @@
                                     <span class="form-check-label">{{ __('cartes.show_cachet_label') }}</span>
                                 </label>
                                 @if($peutGererCachet)
-                                    <form action="{{ route('eleves.cartes.cachet.supprimer') }}" method="POST" onsubmit="return confirm(@js(__('cartes.cachet_confirmer_suppression')))">
+                                    <form action="{{ route('eleves.cartes.cachet.supprimer') }}" method="POST" data-confirm="{{ __('cartes.cachet_confirmer_suppression') }}">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-link text-danger p-0"><i class="bi bi-trash me-1"></i>{{ __('cartes.cachet_supprimer') }}</button>

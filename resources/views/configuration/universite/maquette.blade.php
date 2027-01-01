@@ -70,7 +70,7 @@
                             @if($peutParametrer)
                                 <div class="text-nowrap">
                                     <button type="button" class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#ueModal-{{ $ue->id_ue }}" title="Modifier l'UE"><i class="bi bi-pencil text-warning"></i></button>
-                                    <form method="POST" action="{{ route('configuration.universite.ue.destroy', $ue->id_ue) }}" class="d-inline" onsubmit="return confirm('Supprimer l\'UE {{ $ue->code }} et ses éléments constitutifs ?');">
+                                    <form method="POST" action="{{ route('configuration.universite.ue.destroy', $ue->id_ue) }}" class="d-inline" data-confirm="Supprimer l'UE {{ $ue->code }} et ses éléments constitutifs ?">
                                         @csrf @method('DELETE')
                                         <button class="btn btn-sm btn-light" title="Supprimer l'UE"><i class="bi bi-trash text-danger"></i></button>
                                     </form>
@@ -94,7 +94,7 @@
                                             @if($peutParametrer)
                                                 <td class="text-end text-nowrap">
                                                     <button type="button" class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#ecueModal-{{ $ecue->id_ecue }}" title="Modifier"><i class="bi bi-pencil text-warning"></i></button>
-                                                    <form method="POST" action="{{ route('configuration.universite.ecue.destroy', $ecue->id_ecue) }}" class="d-inline" onsubmit="return confirm('Supprimer « {{ addslashes($ecue->intitule) }} » ?');">
+                                                    <form method="POST" action="{{ route('configuration.universite.ecue.destroy', $ecue->id_ecue) }}" class="d-inline" data-confirm="Supprimer « {{ $ecue->intitule }} » ?">
                                                         @csrf @method('DELETE')
                                                         <button class="btn btn-sm btn-light" title="Supprimer"><i class="bi bi-trash text-danger"></i></button>
                                                     </form>

@@ -84,7 +84,7 @@
                                                         title="{{ __('configuration.modifier') }}">
                                                     <i class="bi bi-pencil"></i>
                                                 </button>
-                                                <form action="{{ route('configuration.status-controles.destroy', $controle->id_controle) }}" method="POST" onsubmit="return confirm('{{ __('configuration.sc_confirm_delete') }}')">
+                                                <form action="{{ route('configuration.status-controles.destroy', $controle->id_controle) }}" method="POST" data-confirm="{{ __('configuration.sc_confirm_delete') }}">
                                                     @csrf
                                                     @method('DELETE')
                                                     <button type="submit" class="btn btn-sm btn-outline-danger" title="{{ __('configuration.supprimer') }}">

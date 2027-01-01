@@ -210,7 +210,7 @@
                 const cle = bouton.dataset.kalanbot;
                 const zone = document.getElementById('redaction-' + cle);
                 const retour = form.querySelector('[data-kalanbot-retour="' + cle + '"]');
-                if (zone.value.trim() !== '' && !confirm('Cette rubrique contient déjà du texte. Le remplacer par la proposition de Kalanbot ?')) return;
+                if (zone.value.trim() !== '' && !(await KalanConfirm('Cette rubrique contient déjà du texte. Le remplacer par la proposition de Kalanbot ?'))) return;
                 const donnees = new FormData(form);
                 donnees.set('rubrique', cle);
                 donnees.set('tableaux_json', saisieTableaux());

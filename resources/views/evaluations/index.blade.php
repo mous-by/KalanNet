@@ -201,7 +201,7 @@
                                         </form>
                                     @endif
                                     @if(auth()->user()->userHasPermission('evaluation_supprimer'))
-                                        <form action="{{ route('evaluations.destroy', $ligne->id_evaluation) }}" method="POST" class="d-inline" onsubmit="return confirm('Supprimer cette évaluation ?');">
+                                        <form action="{{ route('evaluations.destroy', $ligne->id_evaluation) }}" method="POST" class="d-inline" data-confirm="Supprimer cette évaluation ?">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-sm btn-outline-danger mb-1" title="Supprimer">

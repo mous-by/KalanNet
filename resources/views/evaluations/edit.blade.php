@@ -251,7 +251,8 @@
                 if (!sale && !minuterie && !enCours) return;
                 e.preventDefault();
                 clearTimeout(minuterie);
-                Promise.resolve(envoyer()).then(() => { if (!sale || confirm('Des notes ne sont pas enregistrées. Quitter quand même ?')) window.location.href = a.href; });
+                Promise.resolve(envoyer()).then(() => (sale ? KalanConfirm('Des notes ne sont pas enregistrées. Quitter quand même ?', { danger: true }) : true))
+                    .then((ok) => { if (ok) window.location.href = a.href; });
             }));
             window.addEventListener('beforeunload', (e) => { if (sale || minuterie) { clearTimeout(minuterie); envoyer(); e.preventDefault(); e.returnValue = ''; } });
 

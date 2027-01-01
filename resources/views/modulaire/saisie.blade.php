@@ -183,7 +183,7 @@
             <div class="d-flex flex-wrap gap-2 justify-content-end mt-2">
                 @if($peutArreter)
                     <form method="POST" action="{{ route('modulaire.arreter', [$classe->id_classe, $module->id_module]) }}"
-                          onsubmit="return confirm('Arrêter la session {{ $numero }} ? Les convoqués sans note seront notés absents (0), et les notes ne pourront plus changer sans droit spécial.');">
+                          data-confirm="Arrêter la session {{ $numero }} ? Les convoqués sans note seront notés absents (0), et les notes ne pourront plus changer sans droit spécial.">
                         @csrf
                         <button class="btn btn-outline-success"><i class="bi bi-lock me-1"></i>Arrêter la session {{ $numero }}</button>
                     </form>
@@ -334,7 +334,7 @@
                 if (!auto || (!sale && !minuterie && !enCours)) { window.location.href = url; return; }
                 clearTimeout(minuterie);
                 Promise.resolve(envoyer()).then(function () {
-                    if (sale) { if (confirm('Des notes ne sont pas enregistrées. Changer de module quand même ?')) window.location.href = url; }
+                    if (sale) { KalanConfirm('Des notes ne sont pas enregistrées. Changer de module quand même ?', { danger: true }).then(function (ok) { if (ok) window.location.href = url; }); }
                     else window.location.href = url;
                 });
             }

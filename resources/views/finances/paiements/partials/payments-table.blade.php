@@ -22,7 +22,7 @@
                             <form method="POST" action="{{ route('finances.paiements.cancel', $p->id_paiement) }}" class="d-inline">
                                 @csrf @method('DELETE')
                                 <input type="hidden" name="motif_annulation" value="Annulation demandée depuis le module paiement">
-                                <button class="btn btn-outline-danger btn-sm" onclick="return confirm('Annuler comptablement ce paiement ?')">
+                                <button class="btn btn-outline-danger btn-sm" data-confirm="Annuler comptablement ce paiement ?">
                                     <i class="bi bi-x-circle"></i>
                                 </button>
                             </form>

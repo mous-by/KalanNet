@@ -98,7 +98,7 @@
             </div>
             <a href="{{ route('satisfaction.pdf', $periodeParams) }}" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-pdf me-1"></i>Rapport PDF</a>
             @if($csbConfigure)
-                <form method="POST" action="{{ route('satisfaction.rapport.publier') }}" onsubmit="return confirm('Publier ces chiffres sur computerservicebarry.com ? Ils remplacent le rapport déjà en ligne.');">
+                <form method="POST" action="{{ route('satisfaction.rapport.publier') }}" data-confirm="Publier ces chiffres sur computerservicebarry.com ? Ils remplacent le rapport déjà en ligne.">
                     @csrf
                     @foreach($periodeParams as $k => $v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endforeach
                     <button class="btn btn-primary" @disabled($rapport['total'] < 1)><i class="bi bi-globe2 me-1"></i>Publier sur le site</button>

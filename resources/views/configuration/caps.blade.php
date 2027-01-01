@@ -63,7 +63,7 @@
                                                 <button class="btn btn-light btn-sm p-2" data-bs-toggle="modal" data-bs-target="#capEditModal{{ $cap->id_cap }}" title="{{ __('configuration.modifier') }}">
                                                     <i class="bi bi-pencil text-warning"></i>
                                                 </button>
-                                                <form action="{{ route('configuration.caps.destroy', $cap->id_cap) }}" method="POST" class="d-inline" onsubmit="return confirm('{{ __('configuration.cap_confirm_delete') }}');">
+                                                <form action="{{ route('configuration.caps.destroy', $cap->id_cap) }}" method="POST" class="d-inline" data-confirm="{{ __('configuration.cap_confirm_delete') }}">
                                                     @csrf
                                                     @method('DELETE')
                                                     <button class="btn btn-light btn-sm p-2" title="{{ __('configuration.supprimer') }}">
