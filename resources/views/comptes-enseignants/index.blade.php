@@ -198,8 +198,11 @@
             </div>
             <div class="row g-2 align-items-end mt-1">
                 <div class="col-sm-6 col-lg-4">
-                    <label for="pwd_confirmation_admin" class="form-label small">Votre mot de passe (confirmation)</label>
-                    <input type="password" id="pwd_confirmation_admin" name="pwd_confirmation_admin" class="form-control" required autocomplete="current-password">
+                    <label for="pwd_confirmation_admin" class="form-label small">Mot de passe du compte connecté (<strong>{{ auth()->user()->nomPrenom }}</strong>)</label>
+                    {{-- Pas de remplissage automatique : le navigateur y mettait un mot de passe enregistré, parfois d'un autre compte. --}}
+                    <input type="password" id="pwd_confirmation_admin" name="pwd_confirmation_admin" class="form-control @error('pwd_confirmation_admin') is-invalid @enderror"
+                           required autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" value="">
+                    @error('pwd_confirmation_admin')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-auto">
                     <button type="submit" class="btn btn-primary"><i class="bi bi-file-earmark-pdf me-1"></i>Créer les comptes et télécharger la fiche</button>

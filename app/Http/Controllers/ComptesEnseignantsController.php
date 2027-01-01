@@ -205,7 +205,7 @@ class ComptesEnseignantsController extends Controller
         if (!Hash::check($data['pwd_confirmation_admin'], (string) Auth::user()->pwd)) {
             RateLimiter::hit($cle, 600);
 
-            return back()->withErrors(['pwd_confirmation_admin' => 'Mot de passe incorrect.']);
+            return back()->withErrors(['pwd_confirmation_admin' => 'Mot de passe incorrect : saisissez le mot de passe du compte connecté ('.Auth::user()->nomPrenom.'), celui qui sert à vous connecter à KalanNet.']);
         }
         RateLimiter::clear($cle);
 
