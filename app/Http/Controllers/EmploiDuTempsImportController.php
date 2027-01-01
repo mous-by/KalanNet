@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Emplois du temps faits sous Word : dépôt des fichiers, vérification (classes, matières), enregistrement ; et
+ * Emplois du temps faits sous Word (ou PDF produits par Word) : dépôt des fichiers, vérification (classes, matières), enregistrement ; et
  * copie de l'emploi du temps d'une classe vers d'autres classes.
  */
 class EmploiDuTempsImportController extends Controller
@@ -36,11 +36,11 @@ class EmploiDuTempsImportController extends Controller
         $this->autoriser();
         $request->validate([
             'fichiers' => 'required|array|min:1|max:40',
-            'fichiers.*' => 'file|max:5120|mimes:docx',
+            'fichiers.*' => 'file|max:5120|mimes:docx,pdf',
             'id_annee' => 'required|integer|exists:anneescolaire,id_anneeScolaire',
         ], [
-            'fichiers.required' => 'Choisissez au moins un fichier Word (.docx).',
-            'fichiers.*.mimes' => 'Seuls les fichiers Word .docx sont acceptés (pas les .doc ni les PDF : ouvrez-les dans Word et « Enregistrer sous » .docx).',
+            'fichiers.required' => 'Choisissez au moins un fichier Word (.docx) ou PDF.',
+            'fichiers.*.mimes' => 'Seuls les fichiers Word .docx et PDF sont acceptés (un ancien .doc : ouvrez-le dans Word et « Enregistrer sous » .docx).',
             'fichiers.*.max' => 'Chaque fichier doit faire moins de 5 Mo.',
         ]);
 
@@ -49,9 +49,12 @@ class EmploiDuTempsImportController extends Controller
         foreach ($request->file('fichiers') as $fichier) {
             $nom = mb_substr($fichier->getClientOriginalName(), 0, 150);
             try {
-                $lus = LectureWord::lire($fichier->getRealPath(), $nom);
+                $pdf = strtolower($fichier->getClientOriginalExtension()) === 'pdf';
+                $lus = $pdf ? \App\Support\EmploiDuTemps\LecturePdf::lire($fichier->getRealPath(), $nom) : LectureWord::lire($fichier->getRealPath(), $nom);
                 if ($lus === []) {
-                    $erreurs[] = "{$nom} : aucun tableau d'emploi du temps trouvé (il faut une ligne avec les jours : Lundi, Mardi…).";
+                    $erreurs[] = $pdf
+                        ? "{$nom} : aucun emploi du temps lisible. Un PDF scanné (une image) ne peut pas être lu : demandez le fichier Word d'origine."
+                        : "{$nom} : aucun tableau d'emploi du temps trouvé (il faut une ligne avec les jours : Lundi, Mardi…).";
                 }
                 array_push($tableaux, ...$lus);
             } catch (\Throwable $e) {

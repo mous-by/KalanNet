@@ -40,7 +40,7 @@
     @foreach($tableaux as $i => $t)
         <div class="card shadow-sm mb-3">
             <div class="card-header bg-light">
-                <div class="fw-semibold"><i class="bi bi-file-earmark-word me-1"></i>{{ $t['fichier'] }}</div>
+                <div class="fw-semibold"><i class="bi bi-file-earmark-text me-1"></i>{{ $t['fichier'] }}</div>
                 @if($t['titre'])<div class="small text-muted text-truncate">{{ $t['titre'] }}</div>@endif
             </div>
             <div class="card-body">

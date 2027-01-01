@@ -39,16 +39,28 @@ class ImportEmploiDuTemps
             ->where('c.idEcole', $idEcole)->distinct()->orderBy('m.nom_matiere')->pluck('m.nom_matiere', 'm.id_matiere');
     }
 
-    /** Classes devinées d'après le nom du fichier puis le titre (« 7è », « 8ème année », « 9e »…). */
+    /** Classes devinées d'après le nom du fichier puis le titre (« 7è », « 8ème année », « 1ère et 2ème »…). */
     public function classesDevinees(string $fichier, string $titre, Collection $classes): array
     {
         foreach ([$fichier, $titre] as $texte) {
-            if (preg_match('/(?<!\d)(\d{1,2})\s*(?:e|è|é|ème|eme|ième|ieme|ere|ère|re|er|è?me)\b/iu', $texte, $m)) {
-                $niveau = (int) $m[1];
-                $trouvees = $classes->filter(fn ($c) => preg_match('/^\s*0?'.$niveau.'(?!\d)/u', Str::ascii((string) $c->nom_classe)))->pluck('id_classe')->all();
-                if ($trouvees) {
-                    return $trouvees;
+            $suffixe = '(?:e|è|é|ème|eme|ième|ieme|ere|ère|re|er)';
+            preg_match_all('/(?<![\d-])(\d{1,2})\s*'.$suffixe.'(?![a-z])/iu', $texte, $m);
+            $niveaux = $m[1];
+            // « ème » en exposant perdu (PDF) : « DE LA 4 ANNEE », « 5 et 6 », « 1 et 2 Année ».
+            if (preg_match_all('/(?<![\d-])(\d{1,2})(?!\d)\s*'.$suffixe.'?\s+(?:ann[ée]e|(?:et|&)\s+(\d{1,2})(?!\d))/iu', $texte, $m2, PREG_SET_ORDER)) {
+                foreach ($m2 as $x) {
+                    $niveaux[] = $x[1];
+                    if (!empty($x[2])) {
+                        $niveaux[] = $x[2];
+                    }
                 }
+            }
+            $trouvees = [];
+            foreach (array_unique(array_map('intval', $niveaux)) as $niveau) {
+                $trouvees = array_merge($trouvees, $classes->filter(fn ($c) => preg_match('/^\s*0?'.$niveau.'(?!\d)/u', Str::ascii((string) $c->nom_classe)))->pluck('id_classe')->all());
+            }
+            if ($trouvees) {
+                return array_values(array_unique($trouvees));
             }
         }
 
@@ -202,11 +214,19 @@ class ImportEmploiDuTemps
         return ['classe' => $cible->nom_classe, 'cours' => count($cours), 'ignores' => array_values($ignores), 'saute' => null];
     }
 
-    /** Matières de la classe et leur enseignant : [id_matiere => id_enseignant|null]. */
+    /**
+     * Matières de la classe et leur enseignant : [id_matiere => id_enseignant|null]. Matière sans enseignant : le maître
+     * de la classe s'il n'y en a qu'un (premier cycle, un maître pour toutes les matières).
+     */
     private function enseignantsDeLaClasse(int $idClasse): Collection
     {
+        $maitres = DB::table('classe_maitres')->where('id_classe', $idClasse)->pluck('id_enseignant')
+            ->merge(DB::table('classe')->where('id_classe', $idClasse)->get(['id_maitre_francais'])->pluck('id_maitre_francais'))
+            ->filter()->map(fn ($id) => (int) $id)->unique()->values();
+        $maitre = $maitres->count() === 1 ? $maitres->first() : null;
+
         return DB::table('ligneclasse')->where('id_classe', $idClasse)->orderByRaw('id_enseignants IS NULL')->get(['id_matiere', 'id_enseignants'])
-            ->groupBy('id_matiere')->map(fn ($g) => $g->first()->id_enseignants ? (int) $g->first()->id_enseignants : null)
+            ->groupBy('id_matiere')->map(fn ($g) => $g->first()->id_enseignants ? (int) $g->first()->id_enseignants : $maitre)
             ->mapWithKeys(fn ($v, $k) => [(int) $k => $v]);
     }
 }

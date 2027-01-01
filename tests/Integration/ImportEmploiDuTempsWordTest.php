@@ -126,6 +126,46 @@ class ImportEmploiDuTempsWordTest extends IntegrationTestCase
         $this->assertNotNull(session('resultats_edt')[0]['saute']);
     }
 
+    /** PDF d'emploi du temps (vrai texte, comme un PDF exporté de Word), fait avec dompdf. */
+    private function pdf(): string
+    {
+        $html = '<html><body style="font-family: DejaVu Sans; font-size: 11pt">'
+            .'<p style="text-align:center">EMPLOI DU TEMPS DE LA 97<sup>ème</sup> ANNEE</p>'
+            .'<table border="1" style="width:100%; border-collapse: collapse; text-align:center">'
+            .'<tr><td>HEURES</td><td>LUNDI</td><td>MARDI</td><td>MERCREDI</td></tr>'
+            .'<tr><td>08h00-08h30</td><td>Math</td><td>Anglais</td><td>Math</td></tr>'
+            .'<tr><td>O8h30-0900</td><td>Anglais</td><td>Math</td><td>H/G</td></tr>'
+            .'<tr><td>09h00-09h10</td><td colspan="3">RECREATION</td></tr>'
+            .'<tr><td>09h10-09h40</td><td colspan="3">MATHEMATIQUES</td></tr>'
+            .'</table></body></html>';
+        $chemin = tempnam(sys_get_temp_dir(), 'edt').'.pdf';
+        file_put_contents($chemin, \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)->setPaper('a4', 'landscape')->output());
+
+        return $chemin;
+    }
+
+    public function test_lecture_pdf(): void
+    {
+        $t = \App\Support\EmploiDuTemps\LecturePdf::lire($this->pdf(), 'EDT.pdf');
+        $this->assertCount(1, $t);
+        $this->assertSame([
+            ['debut' => '08:00', 'fin' => '08:30', 'recre' => 0],
+            ['debut' => '08:30', 'fin' => '09:00', 'recre' => 10],
+            ['debut' => '09:10', 'fin' => '09:40', 'recre' => 0],
+        ], $t[0]['creneaux']);
+        $this->assertSame(['Math', 'Anglais', 'MATHEMATIQUES'], array_values($t[0]['cases']['Lundi']));
+        $this->assertSame('H/G', $t[0]['cases']['Mercredi'][1]);
+        $this->assertSame('MATHEMATIQUES', $t[0]['cases']['Mardi'][2]);
+        $this->assertSame([$this->classes['A'], $this->classes['B']],
+            app(\App\Services\EmploiDuTemps\ImportEmploiDuTemps::class)->classesDevinees('EDT.pdf', $t[0]['titre'], app(\App\Services\EmploiDuTemps\ImportEmploiDuTemps::class)->classes($this->ecole)));
+
+        // Par l'écran d'import, comme un fichier Word.
+        $fichier = new UploadedFile($this->pdf(), 'EDT 97e.pdf', 'application/pdf', null, true);
+        $this->post('/pedagogie/timetable/import', ['fichiers' => [$fichier], 'id_annee' => (int) DB::table('anneescolaire')->value('id_anneeScolaire')])
+            ->assertRedirect(route('pedagogie.timetable.import.apercu'));
+        $this->get('/pedagogie/timetable/import/apercu')->assertOk()->assertSee('MATHEMATIQUES');
+    }
+
     public function test_reserve_a_qui_gere_les_emplois_du_temps(): void
     {
         $enseignant = User::withoutGlobalScopes()->where('droit', 'enseignant')->where('statut', 1)->first();

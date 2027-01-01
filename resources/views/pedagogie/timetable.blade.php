@@ -73,7 +73,7 @@
     @if($canEditTimetable)
         {{-- Aller plus vite : emplois du temps déjà faits sous Word, ou copie d'une classe vers d'autres. --}}
         <div class="d-flex flex-wrap gap-2 mb-3 no-print">
-            <a href="{{ route('pedagogie.timetable.import') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-file-earmark-word me-1"></i>Importer depuis Word</a>
+            <a href="{{ route('pedagogie.timetable.import') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-file-earmark-arrow-up me-1"></i>Importer (Word ou PDF)</a>
             @if($selectedClasse && $selectedAnnee && $coursesList->isNotEmpty() && !$selectedClasse->estModulaire())
                 <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#copierEdtModal"><i class="bi bi-copy me-1"></i>Copier vers d'autres classes</button>
             @endif
