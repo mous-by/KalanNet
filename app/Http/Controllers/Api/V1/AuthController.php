@@ -63,7 +63,8 @@ class AuthController extends Controller
             RateLimiter::hit($cleCompte, 900);
 
             return response()->json([
-                'message' => 'Identifiant ou mot de passe incorrect.',
+                'message' => app(\App\Services\Enseignants\ComptesEnseignants::class)->messageConnexion($identifier, (string) $credentials['pwd'])
+                    ?? 'Identifiant ou mot de passe incorrect.',
             ], 401);
         }
 

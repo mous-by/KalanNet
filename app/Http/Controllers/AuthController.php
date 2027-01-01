@@ -98,7 +98,8 @@ class AuthController extends Controller
             RateLimiter::hit($cleIp, 900);
             RateLimiter::hit($cleCompte, 900);
             return back()->withErrors([
-                'identifier' => __('messages.auth.invalid_credentials'),
+                'identifier' => app(\App\Services\Enseignants\ComptesEnseignants::class)->messageConnexion($identifier, (string) $credentials['pwd'])
+                    ?? __('messages.auth.invalid_credentials'),
             ])->onlyInput('identifier');
         }
 
@@ -109,7 +110,8 @@ class AuthController extends Controller
             RateLimiter::hit($cleIp, 900);
             RateLimiter::hit($cleCompte, 900);
             return back()->withErrors([
-                'identifier' => __('messages.auth.invalid_credentials'),
+                'identifier' => app(\App\Services\Enseignants\ComptesEnseignants::class)->messageConnexion($identifier, (string) $credentials['pwd'])
+                    ?? __('messages.auth.invalid_credentials'),
             ])->onlyInput('identifier');
         }
 

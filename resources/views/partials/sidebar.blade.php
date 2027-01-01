@@ -66,6 +66,7 @@
     $canOpenStudentsParents = $user->droit !== 'parent' && ($user->droit === 'SupAdmin' || $user->userHasAnyPermission($studentsParentsMenuPermissions));
     $teacherMenuPermissions = [
         'enseignants_apercu',
+        'comptes_enseignants_valider',
         'enseignants_creation',
         'enseignants_création',
         'emargement_faire',
@@ -262,6 +263,10 @@
                 @endif
                 @if ($user->droit === 'SupAdmin' || $user->userHasAnyPermission(['enseignants_creation', 'enseignants_création']))
                     <li><a href="{{ route('enseignants.create') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.add_teacher') }}</a></li>
+                @endif
+                @if (\App\Services\Enseignants\ComptesEnseignants::peutValider($user) && (session('idEcole') ?: $user->idEcole))
+                    @php $demandesComptes = app(\App\Services\Enseignants\ComptesEnseignants::class)->nombreEnAttente((int) (session('idEcole') ?: $user->idEcole)); @endphp
+                    <li><a href="{{ route('comptes-enseignants.index') }}"><i class="bi bi-circle"></i>Comptes des enseignants @if($demandesComptes)<span class="badge bg-warning text-dark ms-1">{{ $demandesComptes }}</span>@endif</a></li>
                 @endif
                 @if (($user->droit === 'SupAdmin' || $user->userHasPermission('emargement_faire')) && !$sansObjet('emargements'))
                     <li><a href="{{ route('enseignants.emargements') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.emargements') }}</a></li>

@@ -63,6 +63,13 @@ Route::get('/modulaire/verifier/{code}/{cle}', [DocumentsModulairesController::c
     ->where(['code' => '(RN|RC|LS|LA|CF)P?-[0-9]+-[0-9]+', 'cle' => '[0-9a-f]{16}'])->middleware('throttle:30,1')->name('modulaire.verifier');
 Route::get('/abonnements/recu/{numero}/{cle}', [AbonnementController::class, 'verifierRecu'])
     ->where(['numero' => 'AB-[0-9]{4}-[0-9]+', 'cle' => '[0-9a-f]{20}'])->middleware('throttle:30,1')->name('abonnements.recu.verifier');
+// Demande de compte d'un enseignant, par le lien (ou le QR code) de son école : rien n'est ouvert sans validation.
+Route::get('/inscription-enseignant/{code}', [\App\Http\Controllers\ComptesEnseignantsController::class, 'formulaire'])
+    ->where('code', '[a-z0-9]{10}')->middleware('throttle:30,1')->name('inscription-enseignant.formulaire');
+Route::post('/inscription-enseignant/{code}', [\App\Http\Controllers\ComptesEnseignantsController::class, 'demander'])
+    ->where('code', '[a-z0-9]{10}')->middleware('throttle:10,1')->name('inscription-enseignant.demander');
+Route::get('/inscription-enseignant/{code}/envoyee', [\App\Http\Controllers\ComptesEnseignantsController::class, 'envoyee'])
+    ->where('code', '[a-z0-9]{10}')->middleware('throttle:30,1')->name('inscription-enseignant.envoyee');
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -132,6 +139,11 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/enseignants/importer', [EnseignantController::class, 'import'])->name('enseignants.import.store');
     Route::get('/enseignants/importer/modele', [EnseignantController::class, 'importTemplate'])->name('enseignants.import.template');
     Route::get('/enseignants/exporter', [EnseignantController::class, 'export'])->name('enseignants.export');
+    // Comptes des enseignants : demandes à valider, lien d'inscription, création en groupe (Admin ou permission dédiée).
+    Route::get('/enseignants/comptes', [\App\Http\Controllers\ComptesEnseignantsController::class, 'index'])->name('comptes-enseignants.index');
+    Route::post('/enseignants/comptes/lien', [\App\Http\Controllers\ComptesEnseignantsController::class, 'lien'])->name('comptes-enseignants.lien');
+    Route::post('/enseignants/comptes/traiter', [\App\Http\Controllers\ComptesEnseignantsController::class, 'traiter'])->name('comptes-enseignants.traiter');
+    Route::post('/enseignants/comptes/groupe', [\App\Http\Controllers\ComptesEnseignantsController::class, 'creerEnGroupe'])->middleware('throttle:10,1')->name('comptes-enseignants.groupe');
     Route::post('/enseignants', [EnseignantController::class, 'store'])->name('enseignants.store');
     Route::get('/enseignants/emargements', [EmargementController::class, 'index'])->name('enseignants.emargements')->middleware('profil:emargements');
     Route::post('/enseignants/emargements/filter', [EmargementController::class, 'index'])->name('enseignants.emargements.filter')->middleware('profil:emargements');

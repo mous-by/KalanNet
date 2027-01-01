@@ -62,6 +62,7 @@ class Permission extends Model
             'permissions' => [
                 'enseignants_apercu' => 'Voir les enseignants',
                 'enseignants_creation' => 'Créer un enseignant',
+                'comptes_enseignants_valider' => 'Valider les comptes enseignants (inscriptions et création en groupe)',
                 'enseignants_modification' => 'Modifier les enseignants',
                 'enseignants_archiver_ou_reactiver' => 'Archiver ou réactiver',
                 'enseignants_supprimer' => 'Supprimer un enseignant sans activité',
@@ -262,6 +263,8 @@ class Permission extends Model
         // Annuler un paiement de frais scolaires : le SupAdmin l'accorde à
         // l'Admin qui le demande, qui peut ensuite la donner à son gestionnaire.
         'paiements_annuler',
+        // Comptes enseignants : l'Admin valide toujours ; il donne ce droit à qui il veut (gestionnaire…).
+        'comptes_enseignants_valider',
     ];
 
     public const RESERVEES = [
@@ -294,6 +297,7 @@ class Permission extends Model
         'paiements_annuler' => ['Admin', 'Gestionnaire'],
         'rapport_succinct_gerer' => ['Admin', 'Gestionnaire'],
         'proposition_passage_gerer' => ['Admin', 'Gestionnaire'],
+        'comptes_enseignants_valider' => ['Admin', 'Gestionnaire'],
         'cahier_bord_gerer' => ['Admin', 'Gestionnaire'],
         // La suppression définitive des élèves ne peut être déléguée qu'à un Admin.
         'classes_reinitialiser_eleves' => ['Admin'],
