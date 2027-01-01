@@ -58,50 +58,88 @@
                     ->get()
                     ->mapWithKeys(fn ($p) => [$p->id_paiement => trim(($p->eleve?->prenom_eleve ?? '') . ' ' . ($p->eleve?->nom_eleve ?? ''))]);
             @endphp
-            <div class="mt-2 d-flex flex-wrap gap-2" id="recusCrees" data-auto="{{ count($recusCrees) === 1 ? 1 : 0 }}">
-                @foreach($recusCrees as $paymentId)
-                    <button type="button" class="btn btn-sm btn-success imprimer-recu" data-format="a4" data-url="{{ route('finances.paiements.download', ['id' => $paymentId, 'imprimer' => 1]) }}">
-                        <i class="bi bi-printer me-1"></i>{{ __('finances.print_receipt_hash', ['nom' => $elevesRecus[$paymentId] ?? '#' . $paymentId]) }}
+            @php
+                $nbRecus = count($recusCrees);
+                $idsRecus = implode(',', $recusCrees);
+            @endphp
+            {{-- Impression automatique de tous les reçus créés (un seul ou paiement global), au format choisi la dernière fois. --}}
+            <div class="mt-2" id="recusCrees"
+                 data-url-a4="{{ $nbRecus === 1 ? route('finances.paiements.download', ['id' => $recusCrees[0], 'imprimer' => 1]) : route('finances.paiements.recus', ['ids' => $idsRecus]) }}"
+                 data-url-thermique="{{ $nbRecus === 1 ? route('finances.paiements.thermique', ['id' => $recusCrees[0], 'imprimer' => 1]) : route('finances.paiements.recus', ['ids' => $idsRecus, 'format' => 'thermique']) }}">
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-success imprimer-lot" data-format="a4">
+                        <i class="bi bi-printer me-1"></i>{{ trans_choice('finances.print_all_receipts', $nbRecus, ['n' => $nbRecus]) }}
                     </button>
-                    <button type="button" class="btn btn-sm btn-outline-success imprimer-recu" data-format="thermique" data-url="{{ route('finances.paiements.thermique', ['id' => $paymentId, 'imprimer' => 1]) }}">
-                        <i class="bi bi-printer me-1"></i>{{ __('finances.print_thermal_hash', ['nom' => $elevesRecus[$paymentId] ?? '#' . $paymentId]) }}
+                    <button type="button" class="btn btn-sm btn-outline-success imprimer-lot" data-format="thermique">
+                        <i class="bi bi-printer me-1"></i>{{ trans_choice('finances.print_all_thermal', $nbRecus, ['n' => $nbRecus]) }}
                     </button>
-                @endforeach
+                </div>
+                @if($nbRecus > 1)
+                    <details class="mt-2">
+                        <summary class="small">{{ __('finances.receipts_one_by_one') }}</summary>
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                            @foreach($recusCrees as $paymentId)
+                                <button type="button" class="btn btn-sm btn-light border imprimer-recu" data-format="a4" data-url="{{ route('finances.paiements.download', ['id' => $paymentId, 'imprimer' => 1]) }}">
+                                    <i class="bi bi-printer me-1"></i>{{ __('finances.print_receipt_hash', ['nom' => $elevesRecus[$paymentId] ?? '#' . $paymentId]) }}
+                                </button>
+                                <button type="button" class="btn btn-sm btn-light border imprimer-recu" data-format="thermique" data-url="{{ route('finances.paiements.thermique', ['id' => $paymentId, 'imprimer' => 1]) }}">
+                                    <i class="bi bi-printer me-1"></i>{{ __('finances.print_thermal_hash', ['nom' => $elevesRecus[$paymentId] ?? '#' . $paymentId]) }}
+                                </button>
+                            @endforeach
+                        </div>
+                    </details>
+                @endif
+                <div class="small text-muted mt-2 d-none" id="aideImpressionRecu">{{ __('finances.receipt_print_help') }}</div>
+                <div class="small mt-2 d-none" id="aideSansLecteurPdf">{{ __('finances.receipt_no_pdf_viewer') }}</div>
+                <div id="apercuRecu" class="mt-2"></div>
             </div>
         @endif
     </div>
     @if(session('created_payment_ids'))
         <script>
-            // Reçu imprimé directement (sans téléchargement) : le PDF est chargé dans un cadre caché puis imprimé.
+            // Reçus imprimés sans téléchargement : le PDF est affiché dans un aperçu visible, puis la fenêtre
+            // d'impression s'ouvre. Un cadre caché (0 × 0) ne charge pas toujours le lecteur PDF du navigateur :
+            // rien ne s'imprimait. Navigateur sans lecteur PDF (tablettes) : le PDF s'ouvre dans un onglet.
             document.addEventListener('DOMContentLoaded', function () {
                 const zone = document.getElementById('recusCrees');
                 if (!zone) return;
-                const imprimer = function (bouton) {
-                    let cadre = document.getElementById('cadreImpressionRecu');
-                    if (cadre) cadre.remove();
-                    cadre = document.createElement('iframe');
-                    cadre.id = 'cadreImpressionRecu';
-                    cadre.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+                const sansLecteur = navigator.pdfViewerEnabled === false;
+                const memoriser = function (format) { try { localStorage.setItem('kalannet_format_recu', format); } catch (e) {} };
+                const imprimer = function (url, format, parClic) {
+                    memoriser(format);
+                    if (sansLecteur) {
+                        document.getElementById('aideSansLecteurPdf').classList.remove('d-none');
+                        if (parClic) window.open(url, '_blank');
+                        return;
+                    }
+                    const apercu = document.getElementById('apercuRecu');
+                    apercu.innerHTML = '';
+                    const cadre = document.createElement('iframe');
+                    cadre.title = 'Reçu';
+                    cadre.style.cssText = 'width:100%;max-width:' + (format === 'thermique' ? '420px' : '900px') + ';height:480px;border:1px solid #dee2e6;border-radius:6px;background:#fff;';
                     cadre.onload = function () {
                         setTimeout(function () {
                             try { cadre.contentWindow.focus(); cadre.contentWindow.print(); }
-                            catch (e) { window.open(bouton.dataset.url, '_blank'); }
-                        }, 300);
+                            catch (e) { if (parClic) window.open(url, '_blank'); }
+                        }, 700);
                     };
-                    cadre.src = bouton.dataset.url;
-                    document.body.appendChild(cadre);
-                    try { localStorage.setItem('kalannet_format_recu', bouton.dataset.format); } catch (e) {}
+                    cadre.src = url;
+                    apercu.appendChild(cadre);
+                    document.getElementById('aideImpressionRecu').classList.remove('d-none');
                 };
-                zone.querySelectorAll('.imprimer-recu').forEach(function (bouton) {
-                    bouton.addEventListener('click', function () { imprimer(bouton); });
+                zone.querySelectorAll('.imprimer-lot').forEach(function (bouton) {
+                    bouton.addEventListener('click', function () {
+                        const format = bouton.dataset.format;
+                        imprimer(zone.dataset[format === 'thermique' ? 'urlThermique' : 'urlA4'], format, true);
+                    });
                 });
-                // Un seul paiement : impression lancée tout de suite, au format choisi la dernière fois.
-                if (zone.dataset.auto === '1') {
-                    let format = 'a4';
-                    try { format = localStorage.getItem('kalannet_format_recu') || 'a4'; } catch (e) {}
-                    const bouton = zone.querySelector('.imprimer-recu[data-format="' + format + '"]') || zone.querySelector('.imprimer-recu');
-                    imprimer(bouton);
-                }
+                zone.querySelectorAll('.imprimer-recu').forEach(function (bouton) {
+                    bouton.addEventListener('click', function () { imprimer(bouton.dataset.url, bouton.dataset.format, true); });
+                });
+                // Automatique : tous les reçus créés, au format choisi la dernière fois.
+                let format = 'a4';
+                try { format = localStorage.getItem('kalannet_format_recu') === 'thermique' ? 'thermique' : 'a4'; } catch (e) {}
+                imprimer(zone.dataset[format === 'thermique' ? 'urlThermique' : 'urlA4'], format, false);
             });
         </script>
     @endif

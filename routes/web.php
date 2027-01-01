@@ -326,6 +326,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/finances/retraits', [FinanceController::class, 'retraits'])->name('finances.retraits');
     Route::post('/finances/retraits', [FinanceController::class, 'storeRetrait'])->name('finances.retraits.store');
     Route::patch('/finances/retraits/{id}/validate', [FinanceController::class, 'validateRetrait'])->name('finances.retraits.validate');
+    Route::get('/finances/paiements/recus', [FinanceController::class, 'imprimerRecus'])->name('finances.paiements.recus');
     Route::get('/finances/paiements/{id}/thermique', [FinanceController::class, 'downloadRecuThermique'])->name('finances.paiements.thermique');
     Route::get('/finances/paiements/{id}/download', [FinanceController::class, 'downloadRecu'])->name('finances.paiements.download');
     Route::get('/abonnements', [AbonnementController::class, 'index'])->name('abonnements.index');

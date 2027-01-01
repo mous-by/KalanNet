@@ -1752,6 +1752,30 @@ class FinanceController extends Controller
             ->{request()->boolean('imprimer') ? 'stream' : 'download'}('Recu_Thermique_' . $paiement->numero_recu . '.pdf');
     }
 
+    /**
+     * Reçus de plusieurs paiements (paiement global) dans un seul PDF, au format A4 ou thermique,
+     * affiché pour être imprimé d'un coup. ?ids=1,2,3&format=thermique
+     */
+    public function imprimerRecus(Request $request)
+    {
+        $idEcole = session('idEcole');
+        $ids = collect(explode(',', (string) $request->query('ids')))->map(fn ($id) => (int) $id)->filter()->unique()->take(200)->values();
+        abort_if($ids->isEmpty(), 404);
+        $paiements = Paiement::with(['eleve', 'classe', 'echeance'])
+            ->where('idEcole', $idEcole)
+            ->whereIn('id_paiement', $ids)
+            ->get()
+            ->sortBy(fn ($p) => $ids->search($p->id_paiement))
+            ->values();
+        abort_if($paiements->count() !== $ids->count(), 404);
+        $paiements->each(fn ($p) => $this->authorizePaymentReceipt($p));
+        $thermique = $request->query('format') === 'thermique';
+
+        return $this->reportService
+            ->recusPdf($paiements, $thermique)
+            ->stream(($thermique ? 'Recus_Thermiques_' : 'Recus_Paiement_') . now()->format('Ymd_His') . '.pdf');
+    }
+
     public function historiquePaiements(Request $request)
     {
         $this->ensurePermission('historique_paiement_apercu');

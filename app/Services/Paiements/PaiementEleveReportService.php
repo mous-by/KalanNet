@@ -53,17 +53,53 @@ class PaiementEleveReportService
 
     public function receiptPdf(Paiement $paiement)
     {
-        $paiement->load(['eleve.ecole', 'classe', 'echeance.planPaiement', 'encaissement']);
+        return Pdf::loadView(...$this->vueRecu($paiement));
+    }
 
-        return Pdf::loadView('pdf.finances.recu_paiement_scolaire', [
+    /** Vue et données du reçu A4 d'un paiement. */
+    private function vueRecu(Paiement $paiement): array
+    {
+        $paiement->loadMissing(['eleve.ecole', 'classe', 'echeance.planPaiement', 'encaissement']);
+
+        return ['pdf.finances.recu_paiement_scolaire', [
             'paiement' => $paiement,
             'ecole' => $paiement->eleve?->ecole,
-        ]);
+        ]];
+    }
+
+    /**
+     * Plusieurs reçus dans un seul PDF, un par page (paiement global : une seule impression pour tous).
+     * Les pages sont celles des reçus d'un paiement seul, au même format.
+     */
+    public function recusPdf(iterable $paiements, bool $thermique)
+    {
+        $style = '';
+        $pages = [];
+        foreach ($paiements as $paiement) {
+            [$vue, $donnees] = $thermique ? $this->vueRecuThermique($paiement) : $this->vueRecu($paiement);
+            $html = view($vue, $donnees)->render();
+            if ($style === '' && preg_match('#<style>(.*?)</style>#s', $html, $m)) {
+                $style = $m[1];
+            }
+            $pages[] = preg_match('#<body[^>]*>(.*)</body>#s', $html, $m) ? $m[1] : '';
+        }
+        $pdf = Pdf::loadView('pdf.finances.recus_lot', ['style' => $style, 'pages' => $pages]);
+
+        return $thermique ? $pdf->setPaper(self::PAPIER_THERMIQUE, 'portrait') : $pdf;
     }
 
     public function thermalReceiptPdf(Paiement $paiement)
     {
-        $paiement->load(['eleve.ecole', 'classe', 'encaissement']);
+        return Pdf::loadView(...$this->vueRecuThermique($paiement))->setPaper(self::PAPIER_THERMIQUE, 'portrait');
+    }
+
+    /** Rouleau de 80 mm. */
+    private const PAPIER_THERMIQUE = [0, 0, 226.77, 650];
+
+    /** Vue et données du ticket thermique d'un paiement (avec son code QR). */
+    private function vueRecuThermique(Paiement $paiement): array
+    {
+        $paiement->loadMissing(['eleve.ecole', 'classe', 'encaissement']);
         $ecole = $paiement->eleve?->ecole;
         $qrPayload = implode('|', [
             'KALANNET',
@@ -81,11 +117,11 @@ class PaiementEleveReportService
             margin: 5,
         );
 
-        return Pdf::loadView('pdf.finances.recu_paiement_thermique', [
+        return ['pdf.finances.recu_paiement_thermique', [
             'paiement' => $paiement,
             'ecole' => $ecole,
             'qrCode' => 'data:image/png;base64,' . base64_encode($qr->getString()),
-        ])->setPaper([0, 0, 226.77, 650], 'portrait');
+        ]];
     }
 
     public function legacyHistoryQuery(int $ecoleId, array $filters = [])
