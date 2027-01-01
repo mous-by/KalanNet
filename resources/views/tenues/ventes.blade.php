@@ -80,6 +80,66 @@
 </div>
 @endif
 
+@if($peutVendre && $caisse && $articles->isNotEmpty() && $idClasse && $eleves->isNotEmpty())
+@php $parArticle = $articles->groupBy('libelle'); @endphp
+<div class="card theme-card shadow-sm mb-4">
+    <div class="card-header theme-header"><h6 class="mb-0 fw-bold"><i class="bi bi-people me-1"></i>Vente groupée — toute la classe en une fois</h6></div>
+    <div class="card-body">
+        <form method="POST" action="{{ route('tenues.vendre.groupe') }}" id="form-groupe">
+            @csrf
+            <div class="small fw-semibold mb-1">1. Le kit : quantité de chaque article pour chaque élève</div>
+            <div class="d-flex flex-wrap gap-3 mb-3">
+                @foreach($parArticle as $libelle => $tailles)
+                    <div class="input-group input-group-sm" style="width:auto">
+                        <span class="input-group-text">{{ $libelle }}</span>
+                        <input type="number" name="kit[{{ base64_encode($libelle) }}]" value="{{ old('kit.'.base64_encode($libelle), 0) }}" min="0" max="100" step="1" class="form-control kit-qte" style="width:70px" data-libelle="{{ base64_encode($libelle) }}">
+                    </div>
+                @endforeach
+            </div>
+            <div class="small fw-semibold mb-1">2. Les élèves, leur taille et ce qu'ils paient maintenant</div>
+            <div class="table-responsive" style="max-height:480px">
+                <table class="table table-sm align-middle">
+                    <thead class="sticky-top bg-white"><tr>
+                        <th><input type="checkbox" class="form-check-input" id="groupe-tout" aria-label="Tout cocher"></th>
+                        <th>Élève</th>
+                        @foreach($parArticle as $libelle => $tailles)<th class="col-kit" data-libelle="{{ base64_encode($libelle) }}">{{ $libelle }}</th>@endforeach
+                        <th>Payé maintenant</th>
+                    </tr></thead>
+                    <tbody>
+                    @foreach($eleves as $e)
+                        <tr>
+                            <td><input type="checkbox" name="eleves[{{ $e->id_eleve }}][choisi]" value="1" class="form-check-input case-groupe" @checked(old('eleves.'.$e->id_eleve.'.choisi'))></td>
+                            <td>{{ $e->nom_eleve }} {{ $e->prenom_eleve }} @if($dejaAchete->has($e->id_eleve))<span class="badge bg-info text-dark">déjà acheté</span>@endif</td>
+                            @foreach($parArticle as $libelle => $tailles)
+                                <td class="col-kit" data-libelle="{{ base64_encode($libelle) }}">
+                                    <select name="eleves[{{ $e->id_eleve }}][taille][{{ base64_encode($libelle) }}]" class="form-select form-select-sm">
+                                        @foreach($tailles as $t)
+                                            <option value="{{ $t->id }}" @selected(old('eleves.'.$e->id_eleve.'.taille.'.base64_encode($libelle)) == $t->id)>{{ $t->taille ?: 'taille unique' }} ({{ $t->stock }})</option>
+                                        @endforeach
+                                    </select>
+                                </td>
+                            @endforeach
+                            <td><input type="number" name="eleves[{{ $e->id_eleve }}][montant]" value="{{ old('eleves.'.$e->id_eleve.'.montant', 0) }}" min="0" step="1" class="form-control form-control-sm montant-groupe" style="width:110px"></td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <div class="small text-muted mb-2">Entre parenthèses : le stock de chaque taille. Si le stock ne suffit pas pour un élève, rien n'est enregistré et le message dit lequel.</div>
+            <div class="d-flex flex-wrap align-items-center gap-3">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="tout_payer" value="1" id="tout-payer">
+                    <label class="form-check-label" for="tout-payer">Chaque élève coché paie son kit en totalité</label>
+                </div>
+                <button class="btn btn-success ms-auto" data-confirm="Enregistrer la vente pour les élèves cochés ?" data-confirm-text="Une vente et un reçu par élève.">
+                    <i class="bi bi-check2-all me-1"></i>Enregistrer la vente groupée
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+@endif
+
 <div class="card theme-card shadow-sm">
     <div class="card-header theme-header"><h6 class="mb-0 fw-bold"><i class="bi bi-receipt me-1"></i>Ventes</h6></div>
     <div class="card-body">
@@ -127,6 +187,26 @@
         }
         document.querySelectorAll('.qte').forEach(function (q) { q.addEventListener('input', calculer); });
         calculer();
+    })();
+    (function () {
+        const tout = document.getElementById('groupe-tout');
+        if (!tout) return;
+        tout.addEventListener('change', function () {
+            document.querySelectorAll('.case-groupe').forEach(function (c) { c.checked = tout.checked; });
+        });
+        // Colonnes des articles hors du kit (quantité 0) : masquées, pour ne choisir que les tailles utiles.
+        function colonnes() {
+            document.querySelectorAll('.kit-qte').forEach(function (q) {
+                const visible = (parseInt(q.value, 10) || 0) > 0;
+                document.querySelectorAll('.col-kit[data-libelle="' + q.dataset.libelle + '"]').forEach(function (c) { c.classList.toggle('d-none', !visible); });
+            });
+        }
+        document.querySelectorAll('.kit-qte').forEach(function (q) { q.addEventListener('input', colonnes); });
+        colonnes();
+        const toutPayer = document.getElementById('tout-payer');
+        toutPayer.addEventListener('change', function () {
+            document.querySelectorAll('.montant-groupe').forEach(function (m) { m.disabled = toutPayer.checked; });
+        });
     })();
 </script>
 @endpush

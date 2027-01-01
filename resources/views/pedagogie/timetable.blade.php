@@ -69,6 +69,50 @@
         </div>
     </div>
 
+    @include('pedagogie._resultats-edt')
+    @if($canEditTimetable)
+        {{-- Aller plus vite : emplois du temps déjà faits sous Word, ou copie d'une classe vers d'autres. --}}
+        <div class="d-flex flex-wrap gap-2 mb-3 no-print">
+            <a href="{{ route('pedagogie.timetable.import') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-file-earmark-word me-1"></i>Importer depuis Word</a>
+            @if($selectedClasse && $selectedAnnee && $coursesList->isNotEmpty() && !$selectedClasse->estModulaire())
+                <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#copierEdtModal"><i class="bi bi-copy me-1"></i>Copier vers d'autres classes</button>
+            @endif
+        </div>
+        @if($selectedClasse && $selectedAnnee && $coursesList->isNotEmpty() && !$selectedClasse->estModulaire())
+            <div class="modal fade" id="copierEdtModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-scrollable">
+                    <form method="POST" action="{{ route('pedagogie.timetable.copier') }}" class="modal-content">
+                        @csrf
+                        <input type="hidden" name="id_classe" value="{{ $selectedClasse->id_classe }}">
+                        <input type="hidden" name="id_annee" value="{{ is_object($selectedAnnee) ? $selectedAnnee->id_anneeScolaire : $selectedAnnee }}">
+                        <div class="modal-header">
+                            <h5 class="modal-title">Copier l'emploi du temps de {{ $selectedClasse->nom_classe }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="small text-muted">Horaires et cours sont copiés ; chaque classe prend son propre enseignant pour chaque matière. Une matière que la classe n'a pas est laissée de côté.</p>
+                            @foreach($classes->where('id_classe', '!=', $selectedClasse->id_classe)->reject(fn ($c) => $c->estModulaire()) as $c)
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="cibles[]" value="{{ $c->id_classe }}" id="copie-{{ $c->id_classe }}">
+                                    <label class="form-check-label" for="copie-{{ $c->id_classe }}">{{ $c->nom_classe }}</label>
+                                </div>
+                            @endforeach
+                            <hr>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="remplacer" value="1" id="copie-remplacer">
+                                <label class="form-check-label" for="copie-remplacer">Remplacer l'emploi du temps des classes qui en ont déjà un</label>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Annuler</button>
+                            <button class="btn btn-primary" data-confirm="Copier l'emploi du temps vers les classes cochées ?"><i class="bi bi-copy me-1"></i>Copier</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
+    @endif
+
     {{-- Emploi du temps individuel : tous les cours d'un enseignant, toutes classes, et son nombre d'heures. --}}
     @php $anneeIndividuel = session('timetable_id_annee') ?: \App\Support\AnneeAffichee::id(); @endphp
     @if($edtIndividuel && $anneeIndividuel && ($isTeacher ? auth()->user()->id_enseignant : $enseignants->isNotEmpty()))

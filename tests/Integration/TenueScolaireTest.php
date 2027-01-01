@@ -150,6 +150,43 @@ class TenueScolaireTest extends IntegrationTestCase
         $this->assertSame(2, (int) DB::table('tenues_articles')->where('id', $jupe)->value('stock'));
     }
 
+    public function test_vente_groupee(): void
+    {
+        $eleves = DB::table('eleve')->where('id_ecole', $this->ecole)->where('id_classe', $this->eleve->id_classe)->where('id_annee', $this->eleve->id_annee)
+            ->where('etat_dossier', 0)->limit(2)->pluck('id_eleve')->all();
+        if (count($eleves) < 2) {
+            $this->markTestSkipped('Il faut deux élèves dans la même classe.');
+        }
+        $this->post('/tenues/caisse', ['libelle' => 'Caisse Tenue ZTEST']);
+        $chemiseM = $this->article('ZTEST Chemise', 'M', 3000, 3);
+        $chemiseL = $this->article('ZTEST Chemise', 'L', 3000, 2);
+        $pantalon = $this->article('ZTEST Pantalon', 'M', 4000, 2);
+        $k = fn ($l) => base64_encode($l);
+        $envoi = fn (array $tailles, array $extra = []) => $this->post('/tenues/ventes/groupe', $extra + [
+            'kit' => [$k('ZTEST Chemise') => 2, $k('ZTEST Pantalon') => 1],
+            'eleves' => [
+                $eleves[0] => ['choisi' => 1, 'taille' => [$k('ZTEST Chemise') => $tailles[0], $k('ZTEST Pantalon') => $pantalon], 'montant' => 2000],
+                $eleves[1] => ['choisi' => 1, 'taille' => [$k('ZTEST Chemise') => $tailles[1], $k('ZTEST Pantalon') => $pantalon], 'montant' => 0],
+            ],
+        ]);
+
+        // Deux élèves en taille L (4 chemises L, 2 en stock) : rien n'est enregistré.
+        $envoi([$chemiseL, $chemiseL])->assertSessionHasErrors('eleves');
+        $this->assertSame(0, DB::table('tenues_ventes')->where('id_ecole', $this->ecole)->count());
+        $this->assertSame(2, (int) DB::table('tenues_articles')->where('id', $chemiseL)->value('stock'));
+
+        // M et L : deux ventes, un paiement (le second élève paiera plus tard).
+        $envoi([$chemiseM, $chemiseL])->assertSessionHasNoErrors()->assertSessionHas('recus_a_imprimer');
+        $ventes = DB::table('tenues_ventes')->where('id_ecole', $this->ecole)->orderBy('id')->get();
+        $this->assertCount(2, $ventes);
+        $this->assertEquals([10000, 10000], $ventes->pluck('montant_total')->map(fn ($m) => (float) $m)->all());
+        $this->assertSame([1, 0, 0], [(int) DB::table('tenues_articles')->where('id', $chemiseM)->value('stock'),
+            (int) DB::table('tenues_articles')->where('id', $chemiseL)->value('stock'), (int) DB::table('tenues_articles')->where('id', $pantalon)->value('stock')]);
+        $paiements = session('recus_a_imprimer');
+        $this->assertCount(1, $paiements);
+        $this->get('/tenues/recus?ids='.implode(',', $paiements))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    }
+
     public function test_acces_sans_permission(): void
     {
         $g = User::withoutGlobalScopes()->create(['nomPrenom' => 'Gestionnaire Sans Tenue', 'email' => 'gestionnaire.sanstenue'.rand(1000, 9999).'@charge.kalannet.test',

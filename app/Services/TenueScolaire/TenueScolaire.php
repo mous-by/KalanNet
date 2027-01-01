@@ -176,6 +176,34 @@ class TenueScolaire
         });
     }
 
+    /**
+     * Vente groupée (une classe) : une vente par élève, tout ou rien. Si un élève bloque (stock épuisé, montant trop
+     * grand), rien n'est enregistré et le message dit lequel.
+     *
+     * @param array<int, array{eleve: Eleve, quantites: array<int, int>, montant: float}> $lignes
+     * @return array<int, array{vente: int, paiement: ?int}>
+     */
+    public function vendreEnGroupe(int $idEcole, array $lignes, User $user): array
+    {
+        if ($lignes === []) {
+            throw ValidationException::withMessages(['eleves' => 'Cochez au moins un élève.']);
+        }
+
+        return DB::transaction(function () use ($idEcole, $lignes, $user) {
+            $resultats = [];
+            foreach ($lignes as $l) {
+                try {
+                    $resultats[] = $this->vendre($idEcole, $l['eleve'], $l['quantites'], $l['montant'], $user);
+                } catch (ValidationException $e) {
+                    $nom = trim($l['eleve']->nom_eleve.' '.$l['eleve']->prenom_eleve);
+                    throw ValidationException::withMessages(['eleves' => $nom.' : '.collect($e->errors())->flatten()->first().' Rien n\'a été enregistré.']);
+                }
+            }
+
+            return $resultats;
+        });
+    }
+
     public function nomArticle(object $article): string
     {
         return $article->libelle.($article->taille ? ' ('.$article->taille.')' : '');

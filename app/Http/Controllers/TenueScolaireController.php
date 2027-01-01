@@ -115,6 +115,8 @@ class TenueScolaireController extends Controller
             'idClasse' => $idClasse,
             'filtre' => $filtre,
             'eleves' => $eleves,
+            'dejaAchete' => $eleves->isEmpty() ? collect() : DB::table('tenues_ventes')->where('id_ecole', $idEcole)->where('id_annee', $idAnnee)
+                ->where('statut', 'active')->whereIn('id_eleve', $eleves->pluck('id_eleve'))->pluck('id_eleve')->flip(),
             'articles' => $this->tenues->articles($idEcole, true),
             'caisse' => $this->tenues->caisse($idEcole),
             'peutVendre' => $this->peut('tenues_vendre'),
@@ -135,6 +137,91 @@ class TenueScolaireController extends Controller
 
         return redirect()->route('tenues.vente', $r['vente'])->with('success', 'Vente enregistrée.'.($r['paiement'] ? ' Le reçu s\'ouvre pour impression.' : ''))
             ->with('recu_a_imprimer', $r['paiement']);
+    }
+
+    /** Vente groupée : le même kit (quantité par article) à plusieurs élèves d'une classe, chacun avec ses tailles. */
+    public function vendreGroupe(Request $request)
+    {
+        $ecole = $this->ecole('tenues_vendre');
+        $idEcole = (int) $ecole->idEcole;
+        $data = $request->validate([
+            'kit' => 'required|array',
+            'kit.*' => 'nullable|integer|min:0|max:100',
+            'eleves' => 'required|array|max:300',
+            'eleves.*.choisi' => 'nullable|boolean',
+            'eleves.*.taille' => 'nullable|array',
+            'eleves.*.taille.*' => 'nullable|integer',
+            'eleves.*.montant' => 'nullable|numeric|min:0',
+            'tout_payer' => 'nullable|boolean',
+        ], ['eleves.required' => 'Cochez au moins un élève.']);
+
+        $articles = $this->tenues->articles($idEcole, true)->keyBy('id');
+        $kit = [];
+        foreach ($data['kit'] as $cle => $qte) {
+            $libelle = base64_decode((string) $cle, true);
+            if ($libelle !== false && (int) $qte > 0) {
+                $kit[$libelle] = (int) $qte;
+            }
+        }
+        if ($kit === []) {
+            return back()->withInput()->withErrors(['kit' => 'Indiquez la quantité d\'au moins un article du kit.']);
+        }
+
+        $lignes = [];
+        foreach ($data['eleves'] as $idEleve => $choix) {
+            if (empty($choix['choisi'])) {
+                continue;
+            }
+            $eleve = Eleve::query()->where('id_ecole', $idEcole)->find((int) $idEleve) ?? abort(404);
+            $quantites = [];
+            $total = 0.0;
+            foreach ($kit as $libelle => $qte) {
+                $idArticle = (int) ($choix['taille'][base64_encode($libelle)] ?? 0);
+                $article = $articles->get($idArticle);
+                if (!$article || $article->libelle !== $libelle) {
+                    return back()->withInput()->withErrors(['eleves' => trim($eleve->nom_eleve.' '.$eleve->prenom_eleve)." : choisissez la taille pour « {$libelle} »."]);
+                }
+                $quantites[$idArticle] = ($quantites[$idArticle] ?? 0) + $qte;
+                $total += $qte * (float) $article->prix;
+            }
+            $montant = $request->boolean('tout_payer') ? $total : (float) ($choix['montant'] ?? 0);
+            $lignes[] = ['eleve' => $eleve, 'quantites' => $quantites, 'montant' => $montant];
+        }
+
+        $resultats = $this->tenues->vendreEnGroupe($idEcole, $lignes, Auth::user());
+        $paiements = array_values(array_filter(array_column($resultats, 'paiement')));
+
+        return back()->with('success', count($resultats).' vente(s) enregistrée(s).'.($paiements ? ' Les reçus s\'ouvrent pour impression.' : ''))
+            ->with('recus_a_imprimer', $paiements);
+    }
+
+    /** Plusieurs reçus dans un seul PDF (vente groupée). */
+    public function recus(Request $request)
+    {
+        $ecole = $this->ecole('tenues_apercu');
+        $ids = collect(explode(',', (string) $request->query('ids')))->map(fn ($i) => (int) $i)->filter()->unique()->take(300);
+        $recus = [];
+        foreach (DB::table('tenues_paiements')->where('id_ecole', $ecole->idEcole)->whereIn('id', $ids)->orderBy('id')->get() as $paiement) {
+            $recus[] = $this->donneesRecu($paiement, $this->venteDeLEcole($ecole, (int) $paiement->id_vente));
+        }
+        abort_if($recus === [], 404);
+
+        return Pdf::loadView('pdf.tenues.recus', ['ecole' => $ecole, 'recus' => $recus])->setPaper('a5')->stream('recus-tenue.pdf');
+    }
+
+    private function donneesRecu(object $paiement, object $vente): array
+    {
+        $payeAvant = (float) DB::table('tenues_paiements')->where('id_vente', $vente->id)->where('statut', 'paye')->where('id', '<', $paiement->id)->sum('montant');
+        $payeApres = $payeAvant + ($paiement->statut === 'paye' ? (float) $paiement->montant : 0);
+
+        return [
+            'paiement' => $paiement,
+            'vente' => $vente,
+            'lignes' => DB::table('tenues_ventes_lignes')->where('id_vente', $vente->id)->get(),
+            'payeApres' => $payeApres,
+            'reste' => max(0, round($vente->montant_total - $payeApres, 2)),
+            'caissier' => DB::table('utilisateurs')->where('idUtilisateur', $paiement->id_utilisateur)->value('nomPrenom'),
+        ];
     }
 
     public function vente(int $id)
@@ -189,16 +276,7 @@ class TenueScolaireController extends Controller
         $ecole = $this->ecole('tenues_apercu');
         $paiement = $this->paiementDeLEcole($ecole, $id);
         $vente = $this->venteDeLEcole($ecole, (int) $paiement->id_vente);
-        $payeAvant = (float) DB::table('tenues_paiements')->where('id_vente', $vente->id)->where('statut', 'paye')->where('id', '<', $id)->sum('montant');
-        $pdf = Pdf::loadView('pdf.tenues.recu', [
-            'ecole' => $ecole,
-            'paiement' => $paiement,
-            'vente' => $vente,
-            'lignes' => DB::table('tenues_ventes_lignes')->where('id_vente', $vente->id)->get(),
-            'payeApres' => $payeApres = $payeAvant + ($paiement->statut === 'paye' ? (float) $paiement->montant : 0),
-            'reste' => max(0, round($vente->montant_total - $payeApres, 2)),
-            'caissier' => DB::table('utilisateurs')->where('idUtilisateur', $paiement->id_utilisateur)->value('nomPrenom'),
-        ])->setPaper('a5');
+        $pdf = Pdf::loadView('pdf.tenues.recu', ['ecole' => $ecole] + $this->donneesRecu($paiement, $vente))->setPaper('a5');
 
         return $pdf->stream('recu-tenue-'.self::numeroRecu($paiement).'.pdf');
     }

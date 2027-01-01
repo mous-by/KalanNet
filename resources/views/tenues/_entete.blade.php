@@ -16,14 +16,18 @@
 @if($errors->any())
     <div class="alert alert-danger border-0 shadow-sm">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>
 @endif
-@if(session('recu_a_imprimer'))
-    {{-- Reçu du paiement qui vient d'être enregistré : ouvert et imprimé tout de suite. --}}
+@php
+    $urlRecu = session('recu_a_imprimer') ? route('tenues.recu', session('recu_a_imprimer'))
+        : (session('recus_a_imprimer') ? route('tenues.recus', ['ids' => implode(',', session('recus_a_imprimer'))]) : null);
+@endphp
+@if($urlRecu)
+    {{-- Reçu(s) du ou des paiements qui viennent d'être enregistrés : ouverts et imprimés tout de suite. --}}
     <div class="card shadow-sm mb-3">
         <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2">
-            <i class="bi bi-printer"></i> Reçu du paiement
-            <a href="{{ route('tenues.recu', session('recu_a_imprimer')) }}" target="_blank" class="btn btn-sm btn-outline-secondary">Ouvrir le reçu</a>
+            <i class="bi bi-printer"></i> {{ session('recus_a_imprimer') ? count(session('recus_a_imprimer')).' reçu(s)' : 'Reçu du paiement' }}
+            <a href="{{ $urlRecu }}" target="_blank" class="btn btn-sm btn-outline-secondary">Ouvrir</a>
         </div>
-        <iframe id="recu-tenue" src="{{ route('tenues.recu', session('recu_a_imprimer')) }}" style="width:100%;height:420px;border:0"></iframe>
+        <iframe id="recu-tenue" src="{{ $urlRecu }}" style="width:100%;height:420px;border:0"></iframe>
     </div>
     @push('scripts')
     <script>
