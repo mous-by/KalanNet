@@ -691,15 +691,22 @@ if (formulesExistantes) {
         const row = $(this).closest('tr.tranche-editor-row').length ? trancheRowOf(this) : $(this).closest('tr.form-row');
         row.data('touched', true);
     });
+    // Changement de formule : valeurs actuelles seulement si rien n'a été saisi à la main,
+    // sinon le calcul automatique (mensuelle ×3, ×9…) est gardé.
     $(document).on('change', '.planification-motif', function() {
-        const row = $(this).closest('tr');
-        row.data('touched', false);
-        preRemplir(row);
+        preRemplir($(this).closest('tr'));
     });
     $(document).on('change', '.classe-checkbox, #id_annee', toutPreRemplir);
     $(document).on('click', '#toggle-classes', toutPreRemplir);
+    // Nouvelle ligne : si la ligne précédente a été modifiée, on garde le montant calculé à partir d'elle.
     $(document).on('click', '#add-more', function() {
-        preRemplir($('#tableListe_FormulePaiement > tr.form-row').last());
+        const lignes = $('#tableListe_FormulePaiement > tr.form-row');
+        const nouvelle = lignes.last();
+        if (lignes.eq(-2).data('touched')) {
+            nouvelle.data('touched', true);
+            return;
+        }
+        preRemplir(nouvelle);
     });
     toutPreRemplir();
 }
