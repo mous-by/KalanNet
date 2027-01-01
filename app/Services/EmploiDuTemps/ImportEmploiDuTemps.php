@@ -215,6 +215,54 @@ class ImportEmploiDuTemps
     }
 
     /**
+     * Matières de l'emploi du temps d'une classe, avec l'enseignant proposé : celui de ses cours s'ils ont tous le même,
+     * sinon celui de la classe. [['id_matiere', 'nom', 'cours', 'id_enseignant', 'plusieurs']].
+     */
+    public function matieresDeLEmploi(Classe $classe, int $idAnnee): array
+    {
+        $cours = EmploiDuTemps::where('id_classe', $classe->id_classe)->where('id_annee_scolaire', $idAnnee)->whereNotNull('id_matiere')->get();
+        $deLaClasse = $this->enseignantsDeLaClasse((int) $classe->id_classe);
+        $noms = DB::table('matiere')->whereIn('id_matiere', $cours->pluck('id_matiere')->unique())->pluck('nom_matiere', 'id_matiere');
+
+        return $cours->groupBy('id_matiere')->map(function ($lot, $id) use ($deLaClasse, $noms) {
+            $actuels = $lot->pluck('id_enseignant')->filter()->unique()->values();
+
+            return ['id_matiere' => (int) $id, 'nom' => (string) ($noms[$id] ?? '?'), 'cours' => $lot->count(),
+                'id_enseignant' => $actuels->count() === 1 ? (int) $actuels->first() : ($actuels->isEmpty() ? $deLaClasse->get((int) $id) : null),
+                'plusieurs' => $actuels->count() > 1];
+        })->sortBy('nom', SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
+    }
+
+    /**
+     * Un enseignant par matière pour tous les cours de la classe (cases laissées vides : inchangées).
+     * $dansLaClasse : le même enseignant est aussi mis dans les matières de la classe.
+     *
+     * @param  array<int, int>  $choix  [id_matiere => id_enseignant]
+     */
+    public function affecterEnseignants(Classe $classe, int $idAnnee, array $choix, bool $dansLaClasse): int
+    {
+        $choix = array_filter($choix);
+        $valides = DB::table('enseignants')->where('id_ecole', $classe->idEcole)->where('is_deleted', 0)
+            ->whereIn('id_enseignant', array_values($choix))->pluck('id_enseignant')->map(fn ($id) => (int) $id)->all();
+        $modifies = 0;
+        DB::transaction(function () use ($classe, $idAnnee, $choix, $valides, $dansLaClasse, &$modifies) {
+            foreach ($choix as $idMatiere => $idEnseignant) {
+                if (!in_array((int) $idEnseignant, $valides, true)) {
+                    continue;
+                }
+                $modifies += EmploiDuTemps::where('id_classe', $classe->id_classe)->where('id_annee_scolaire', $idAnnee)
+                    ->where('id_matiere', (int) $idMatiere)->update(['id_enseignant' => (int) $idEnseignant]);
+                if ($dansLaClasse) {
+                    DB::table('ligneclasse')->where('id_classe', $classe->id_classe)->where('id_matiere', (int) $idMatiere)
+                        ->update(['id_enseignants' => (int) $idEnseignant]);
+                }
+            }
+        });
+
+        return $modifies;
+    }
+
+    /**
      * Matières de la classe et leur enseignant : [id_matiere => id_enseignant|null]. Matière sans enseignant : le maître
      * de la classe s'il n'y en a qu'un (premier cycle, un maître pour toutes les matières).
      */

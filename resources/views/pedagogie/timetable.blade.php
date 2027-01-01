@@ -77,7 +77,60 @@
             @if($selectedClasse && $selectedAnnee && $coursesList->isNotEmpty() && !$selectedClasse->estModulaire())
                 <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#copierEdtModal"><i class="bi bi-copy me-1"></i>Copier vers d'autres classes</button>
             @endif
+            @if(!empty($matieresEdt))
+                @php $sansEnseignant = $coursesList->whereNull('id_enseignant')->count(); @endphp
+                <button type="button" class="btn btn-sm {{ $sansEnseignant ? 'btn-warning' : 'btn-outline-primary' }}" data-bs-toggle="modal" data-bs-target="#enseignantsEdtModal">
+                    <i class="bi bi-person-video3 me-1"></i>Enseignants par matière
+                    @if($sansEnseignant)<span class="badge bg-dark ms-1">{{ $sansEnseignant }} cours sans enseignant</span>@endif
+                </button>
+            @endif
         </div>
+        @if(!empty($matieresEdt))
+            <div class="modal fade" id="enseignantsEdtModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                    <form method="POST" action="{{ route('pedagogie.timetable.enseignants') }}" class="modal-content">
+                        @csrf
+                        <input type="hidden" name="id_classe" value="{{ $selectedClasse->id_classe }}">
+                        <input type="hidden" name="id_annee" value="{{ is_object($selectedAnnee) ? $selectedAnnee->id_anneeScolaire : $selectedAnnee }}">
+                        <div class="modal-header">
+                            <h5 class="modal-title">Enseignants de {{ $selectedClasse->nom_classe }}, par matière</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="small text-muted">L'enseignant choisi est mis sur tous les cours de la matière dans cet emploi du temps. Une matière laissée sur « — inchangé — » garde ses enseignants actuels.</p>
+                            <table class="table table-sm align-middle mb-2">
+                                <thead><tr><th>Matière</th><th class="text-center">Cours</th><th style="width: 55%">Enseignant</th></tr></thead>
+                                <tbody>
+                                    @foreach($matieresEdt as $m)
+                                        <tr>
+                                            <td class="fw-semibold">{{ $m['nom'] }}</td>
+                                            <td class="text-center">{{ $m['cours'] }}</td>
+                                            <td>
+                                                <select name="enseignants[{{ $m['id_matiere'] }}]" class="form-select form-select-sm">
+                                                    <option value="">— inchangé —</option>
+                                                    @foreach($enseignants as $e)
+                                                        <option value="{{ $e->id_enseignant }}" @selected((int) $m['id_enseignant'] === (int) $e->id_enseignant)>{{ $e->nom_prenom_enseignant }}</option>
+                                                    @endforeach
+                                                </select>
+                                                @if($m['plusieurs'])<div class="small text-muted">Plusieurs enseignants actuellement.</div>@endif
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="dans_la_classe" value="1" id="ens-dans-classe">
+                                <label class="form-check-label" for="ens-dans-classe">Mettre aussi ces enseignants dans les matières de la classe (pour les prochaines copies et imports)</label>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Annuler</button>
+                            <button class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Enregistrer</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
         @if($selectedClasse && $selectedAnnee && $coursesList->isNotEmpty() && !$selectedClasse->estModulaire())
             <div class="modal fade" id="copierEdtModal" tabindex="-1" aria-hidden="true">
                 <div class="modal-dialog modal-dialog-scrollable">

@@ -160,7 +160,12 @@ class TimetableController extends Controller
 
         $edtIndividuel = \App\Support\EmploiDuTempsIndividuel::concerne($idEcole ? (int) $idEcole : null);
 
-        return view('pedagogie.timetable', compact('edtIndividuel', 'filieresEdt', 'classes', 'annees', 'timetable', 'coursesList', 'matieres', 'matieresForGrid', 'enseignants', 'selectedClasse', 'selectedAnnee', 'ecole', 'recesses', 'storedHourRows', 'lignesGrille', 'placement', 'lignesClasse', 'teacherSuggestionMap', 'canEditTimetable', 'isTeacher'));
+        // Affectation des enseignants par matière, en une fois (emplois du temps importés sans enseignants).
+        $matieresEdt = $canEditTimetable && !$isTeacher && $selectedClasse && $selectedAnnee && !$selectedClasse->estModulaire() && $coursesList->isNotEmpty()
+            ? app(\App\Services\EmploiDuTemps\ImportEmploiDuTemps::class)->matieresDeLEmploi($selectedClasse, (int) (is_object($selectedAnnee) ? $selectedAnnee->id_anneeScolaire : $selectedAnnee))
+            : [];
+
+        return view('pedagogie.timetable', compact('matieresEdt', 'edtIndividuel', 'filieresEdt', 'classes', 'annees', 'timetable', 'coursesList', 'matieres', 'matieresForGrid', 'enseignants', 'selectedClasse', 'selectedAnnee', 'ecole', 'recesses', 'storedHourRows', 'lignesGrille', 'placement', 'lignesClasse', 'teacherSuggestionMap', 'canEditTimetable', 'isTeacher'));
     }
 
     public function store(Request $request)

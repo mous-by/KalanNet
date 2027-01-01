@@ -457,6 +457,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/pedagogie/timetable/import/apercu', [\App\Http\Controllers\EmploiDuTempsImportController::class, 'apercu'])->name('pedagogie.timetable.import.apercu')->middleware('profil:emplois_du_temps');
     Route::post('/pedagogie/timetable/import/enregistrer', [\App\Http\Controllers\EmploiDuTempsImportController::class, 'enregistrer'])->name('pedagogie.timetable.import.enregistrer')->middleware('profil:emplois_du_temps');
     Route::post('/pedagogie/timetable/copier', [\App\Http\Controllers\EmploiDuTempsImportController::class, 'copier'])->name('pedagogie.timetable.copier')->middleware('profil:emplois_du_temps');
+    Route::post('/pedagogie/timetable/enseignants', [\App\Http\Controllers\EmploiDuTempsImportController::class, 'enseignants'])->name('pedagogie.timetable.enseignants')->middleware('profil:emplois_du_temps');
     Route::get('/pedagogie/timetable/filiere', [TimetableController::class, 'filiere'])->name('pedagogie.timetable.filiere')->middleware('profil:emplois_du_temps');
     Route::get('/pedagogie/timetable/individuels', [TimetableController::class, 'individuels'])->name('pedagogie.timetable.individuels')->middleware('profil:emplois_du_temps');
     Route::get('/pedagogie/timetable/enseignant/{id}', [TimetableController::class, 'individuel'])->whereNumber('id')->name('pedagogie.timetable.individuel')->middleware('profil:emplois_du_temps');

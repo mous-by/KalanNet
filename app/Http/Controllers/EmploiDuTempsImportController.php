@@ -158,6 +158,28 @@ class EmploiDuTempsImportController extends Controller
         return back()->with('resultats_edt', $resultats);
     }
 
+    /** Un enseignant par matière pour tout l'emploi du temps d'une classe (EDT importé sans enseignants, par exemple). */
+    public function enseignants(Request $request)
+    {
+        $this->autoriser();
+        $data = $request->validate([
+            'id_classe' => 'required|integer',
+            'id_annee' => 'required|integer|exists:anneescolaire,id_anneeScolaire',
+            'enseignants' => 'required|array',
+            'enseignants.*' => 'nullable|integer',
+            'dans_la_classe' => 'nullable|boolean',
+        ]);
+        $classe = $this->import->classes($this->ecole())->firstWhere('id_classe', (int) $data['id_classe']) ?? abort(404);
+        abort_if($classe->estModulaire(), 404);
+        $choix = [];
+        foreach ($data['enseignants'] as $idMatiere => $idEnseignant) {
+            $choix[(int) $idMatiere] = (int) $idEnseignant;
+        }
+        $n = $this->import->affecterEnseignants($classe, (int) $data['id_annee'], $choix, $request->boolean('dans_la_classe'));
+
+        return back()->with('success', $n ? "Enseignants affectés : {$n} cours mis à jour." : "Aucun cours n'a changé.");
+    }
+
     private function autoriser(): void
     {
         $user = Auth::user();

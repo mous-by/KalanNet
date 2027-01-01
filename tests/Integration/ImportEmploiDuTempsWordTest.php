@@ -124,6 +124,21 @@ class ImportEmploiDuTempsWordTest extends IntegrationTestCase
 
         $r = $this->post('/pedagogie/timetable/copier', ['id_classe' => $this->classes['A'], 'id_annee' => $annee, 'cibles' => [$this->classes['B']]]);
         $this->assertNotNull(session('resultats_edt')[0]['saute']);
+        // Enseignants par matière, en une fois : tous les cours de la matière ; un enseignant d'une autre école est refusé.
+        $autre = (int) DB::table('enseignants')->insertGetId(['nom_prenom_enseignant' => 'ZTEST Prof C', 'telephone_enseignant' => '',
+            'matricule' => 'ZT-EDT-C', 'id_ecole' => $this->ecole, 'is_deleted' => 0]);
+        $ailleurs = (int) DB::table('enseignants')->insertGetId(['nom_prenom_enseignant' => 'ZTEST Prof X', 'telephone_enseignant' => '',
+            'matricule' => 'ZT-EDT-X', 'id_ecole' => $this->ecole + 100000, 'is_deleted' => 0]);
+        $this->withSession(['timetable_id_classe' => $this->classes['A'], 'timetable_id_annee' => $annee])
+            ->get('/pedagogie/timetable')->assertOk()->assertSee('Enseignants par matière')->assertSee('name="enseignants['.$this->matieres['Mathématiques'].']"', false);
+        $this->post('/pedagogie/timetable/enseignants', ['id_classe' => $this->classes['A'], 'id_annee' => $annee, 'dans_la_classe' => 1,
+            'enseignants' => [$this->matieres['Mathématiques'] => $autre, $this->matieres['Anglais'] => $ailleurs, $this->matieres['Hist-Geo'] => '']])
+            ->assertSessionHas('success');
+        $cours = EmploiDuTemps::where('id_classe', $this->classes['A'])->where('id_annee_scolaire', $annee)->get();
+        $this->assertSame([$autre], $cours->where('id_matiere', $this->matieres['Mathématiques'])->pluck('id_enseignant')->unique()->values()->all());
+        $this->assertSame([$this->enseignants['A']], $cours->where('id_matiere', '!=', $this->matieres['Mathématiques'])->pluck('id_enseignant')->unique()->values()->all());
+        $this->assertSame($autre, (int) DB::table('ligneclasse')->where('id_classe', $this->classes['A'])->where('id_matiere', $this->matieres['Mathématiques'])->value('id_enseignants'));
+        $this->assertSame($this->enseignants['B'], (int) DB::table('ligneclasse')->where('id_classe', $this->classes['B'])->where('id_matiere', $this->matieres['Mathématiques'])->value('id_enseignants'));
     }
 
     /** PDF d'emploi du temps (vrai texte, comme un PDF exporté de Word), fait avec dompdf. */
