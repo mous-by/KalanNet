@@ -304,6 +304,7 @@ class ClasseController extends Controller
             'estSante' => $this->estSante($classe->ecole),
             'lignes' => $classe->ligneClasses,
             'mode' => 'edit',
+            'classesSoeurs' => $this->classesSoeurs($classe),
         ] + $this->optionsDomaines($classe->ecole, $this->estSante($classe->ecole)));
     }
 
@@ -341,7 +342,21 @@ class ClasseController extends Controller
             $this->syncLignesClasse($classe, $data, $dejaPresentes, $domainesPrecedents, $groupesPrecedents);
         });
 
-        return redirect()->route('classes.edit', $classe->id_classe)->with('success', 'Classe modifiée avec succès.');
+        // Mêmes matières pour les autres classes du même type cochées par l'utilisateur (après son accord).
+        $appliquees = [];
+        if ($request->boolean('propager')) {
+            $choisies = array_map('intval', (array) $request->input('classes_soeurs', []));
+            $soeurs = $this->classesSoeurs($classe->fresh())->whereIn('id_classe', $choisies);
+            DB::transaction(function () use ($soeurs, $classe, &$appliquees) {
+                foreach ($soeurs as $soeur) {
+                    $this->copierMatieres($classe, $soeur);
+                    $appliquees[] = $soeur->nom_classe;
+                }
+            });
+        }
+
+        return redirect()->route('classes.edit', $classe->id_classe)->with('success', 'Classe modifiée avec succès.'
+            .($appliquees ? ' Mêmes matières et coefficients appliqués à : '.implode(', ', $appliquees).'.' : ''));
     }
 
     public function destroy($id)
@@ -656,6 +671,66 @@ class ClasseController extends Controller
      * @param  int[]  $dejaPresentes  matières que la classe avait avant la modification :
      *                                 toujours conservées, même hors du catalogue actuel.
      */
+    /**
+     * Autres classes du même type que $classe : même école, même ordre, même niveau (10e, 11e…), même série
+     * (ou même filière pour une école de santé). Ni cohorte modulaire, ni licence, ni jardin (sans matières).
+     */
+    protected function classesSoeurs(Classe $classe): \Illuminate\Support\Collection
+    {
+        if ($classe->estModulaire() || $classe->estLmd() || Ordres::sansNotes($classe->ordreEnseignement)) {
+            return collect();
+        }
+        $niveau = $this->niveauClasse($classe);
+        if ($niveau === null) {
+            return collect();
+        }
+
+        return Classe::query()
+            ->where('idEcole', $classe->idEcole)
+            ->where('id_classe', '!=', $classe->id_classe)
+            ->where(fn ($q) => $q->where('ordreEnseignement', $classe->ordreEnseignement)->when($classe->ordreEnseignement === null, fn ($n) => $n->orWhereNull('ordreEnseignement')))
+            ->where(fn ($q) => $classe->serie ? $q->where('serie', $classe->serie) : $q->whereNull('serie')->orWhere('serie', ''))
+            ->where(fn ($q) => $classe->id_filiere ? $q->where('id_filiere', $classe->id_filiere) : $q->whereNull('id_filiere'))
+            ->orderBy('nom_classe')
+            ->get()
+            ->filter(fn (Classe $c) => !$c->estModulaire() && !$c->estLmd() && $this->niveauClasse($c) === $niveau)
+            ->values();
+    }
+
+    /** Niveau d'une classe (« 10ème A » : 10), d'après son nom ou celui de sa classe officielle. */
+    private function niveauClasse(Classe $classe): ?int
+    {
+        $niveau = \App\Support\ClasseSuivante::niveau($classe->nom_classe);
+        if ($niveau === null && $classe->id_classe_officielle) {
+            $niveau = \App\Support\ClasseSuivante::niveau(DB::table('classes_officielles')->where('id_classe_officielle', $classe->id_classe_officielle)->value('nom_classe_officielle'));
+        }
+
+        return $niveau;
+    }
+
+    /**
+     * Copie sur $cible les matières de $source (liste, coefficients, domaines, groupes). Chaque classe garde
+     * ses enseignants : une matière déjà présente garde le sien ; une nouvelle n'en a pas (ou le maître de sa
+     * partie, pour une classe à deux maîtres).
+     */
+    protected function copierMatieres(Classe $source, Classe $cible): void
+    {
+        $lignes = LigneClasse::where('id_classe', $source->id_classe)->orderBy('id_ligneclasse')->get();
+        $enseignantsCible = LigneClasse::where('id_classe', $cible->id_classe)->pluck('id_enseignants', 'id_matiere')->all();
+        $dejaPresentes = array_keys($enseignantsCible);
+        $data = [
+            'id_matiere' => $lignes->pluck('id_matiere')->all(),
+            'coefficient' => $lignes->pluck('coefficient')->all(),
+            'id_domaine' => $lignes->pluck('id_domaine')->all(),
+            'groupe' => $lignes->pluck('groupe')->all(),
+            'id_enseignants' => $lignes->map(fn ($l) => $enseignantsCible[$l->id_matiere] ?? null)->all(),
+        ];
+        // Les matières de la source ont déjà été contrôlées : elles sont toutes acceptées pour la cible.
+        $dejaPresentes = array_values(array_unique(array_merge($dejaPresentes, $data['id_matiere'])));
+        LigneClasse::where('id_classe', $cible->id_classe)->delete();
+        $this->syncLignesClasse($cible, $data, $dejaPresentes);
+    }
+
     protected function syncLignesClasse(Classe $classe, array $data, array $dejaPresentes = [], array $domainesPrecedents = [], array $groupesPrecedents = []): void
     {
         $expectedOrdre = $this->ordreMatiereMap()[$classe->ordreEnseignement] ?? null;

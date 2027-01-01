@@ -323,6 +323,58 @@
             <a href="{{ route('classes.index') }}" class="btn btn-light border px-4">{{ __('classes.back') }}</a>
             <button type="submit" class="btn btn-primary btn-lg px-5 fw-semibold"><i class="bi bi-check2-circle me-1"></i>{{ $isEdit ? __('classes.action_edit') : __('classes.save') }}</button>
         </div>
+
+        {{-- Autres classes du même type : à l'enregistrement, on propose de leur appliquer les mêmes matières. --}}
+        @php $soeurs = $classesSoeurs ?? collect(); @endphp
+        @if($isEdit && $soeurs->isNotEmpty())
+            <input type="hidden" name="propager" id="propager" value="0">
+            <div class="modal fade" id="propagerModal" tabindex="-1" aria-labelledby="propagerTitre" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title fw-bold" id="propagerTitre"><i class="bi bi-files me-2"></i>{{ __('classes.propager_titre') }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="small mb-2">{{ __('classes.propager_aide') }}</p>
+                            @foreach($soeurs as $soeur)
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="classes_soeurs[]" value="{{ $soeur->id_classe }}" id="soeur_{{ $soeur->id_classe }}" checked>
+                                    <label class="form-check-label" for="soeur_{{ $soeur->id_classe }}">{{ $soeur->nom_classe }}</label>
+                                </div>
+                            @endforeach
+                            <p class="small text-muted mt-2 mb-0">{{ __('classes.propager_enseignants') }}</p>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light border" data-propager="0">{{ __('classes.propager_non') }}</button>
+                            <button type="button" class="btn btn-primary" data-propager="1"><i class="bi bi-check2-all me-1"></i>{{ __('classes.propager_oui') }}</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <script>
+                document.addEventListener('DOMContentLoaded', function () {
+                    const form = document.getElementById('classe-form');
+                    const modal = document.getElementById('propagerModal');
+                    const champ = document.getElementById('propager');
+                    if (!form || !modal || !window.bootstrap) return;
+                    let decide = false;
+                    form.addEventListener('submit', function (e) {
+                        if (decide) return;
+                        e.preventDefault();
+                        bootstrap.Modal.getOrCreateInstance(modal).show();
+                    });
+                    modal.querySelectorAll('[data-propager]').forEach(function (bouton) {
+                        bouton.addEventListener('click', function () {
+                            champ.value = bouton.dataset.propager;
+                            decide = true;
+                            bootstrap.Modal.getOrCreateInstance(modal).hide();
+                            form.requestSubmit ? form.requestSubmit() : form.submit();
+                        });
+                    });
+                });
+            </script>
+        @endif
     </form>
 
     <!-- Modal Ajouter des matières -->
