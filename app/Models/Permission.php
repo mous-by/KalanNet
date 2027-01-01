@@ -191,6 +191,17 @@ class Permission extends Model
                 'retraits_supprimer' => 'Supprimer un retrait',
             ],
         ],
+        'tenue_scolaire' => [
+            'label' => 'Tenue scolaire (établissements privés)',
+            'permissions' => [
+                'tenues_apercu' => 'Voir la tenue scolaire (articles, ventes, caisse Tenue)',
+                'tenues_articles' => 'Gérer les articles de tenue et le stock',
+                'tenues_vendre' => 'Vendre les tenues et encaisser les paiements',
+                'tenues_annuler' => 'Annuler une vente ou un paiement de tenue',
+                'tenues_caisse' => 'Créer la caisse Tenue et verser dans la grande caisse',
+                'tenues_versements_confirmer' => 'Confirmer la réception des versements Tenue (grande caisse)',
+            ],
+        ],
         'configuration' => [
             'label' => 'Configuration',
             'permissions' => [
@@ -298,6 +309,12 @@ class Permission extends Model
         'rapport_succinct_gerer' => ['Admin', 'Gestionnaire'],
         'proposition_passage_gerer' => ['Admin', 'Gestionnaire'],
         'comptes_enseignants_valider' => ['Admin', 'Gestionnaire'],
+        'tenues_apercu' => ['Admin', 'Gestionnaire'],
+        'tenues_articles' => ['Admin', 'Gestionnaire'],
+        'tenues_vendre' => ['Admin', 'Gestionnaire'],
+        'tenues_annuler' => ['Admin', 'Gestionnaire'],
+        'tenues_caisse' => ['Admin', 'Gestionnaire'],
+        'tenues_versements_confirmer' => ['Admin', 'Gestionnaire'],
         'cahier_bord_gerer' => ['Admin', 'Gestionnaire'],
         // La suppression définitive des élèves ne peut être déléguée qu'à un Admin.
         'classes_reinitialiser_eleves' => ['Admin'],

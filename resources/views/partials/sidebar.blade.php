@@ -463,6 +463,27 @@
         </li>
         @endif
 
+        @php
+            $tenuesPermissions = ['tenues_apercu', 'tenues_articles', 'tenues_vendre', 'tenues_annuler', 'tenues_caisse', 'tenues_versements_confirmer'];
+            $canOpenTenues = !$sansObjet('tenues') && $user->userHasAnyPermission($tenuesPermissions)
+                && \App\Support\ProfilEcole::estPrive(\App\Models\Ecole::withoutGlobalScopes()->find(session('idEcole') ?: $user->idEcole));
+            $versementsTenue = $canOpenTenues && $user->userHasPermission('tenues_versements_confirmer')
+                ? app(\App\Services\TenueScolaire\TenueScolaire::class)->versementsEnAttente((int) (session('idEcole') ?: $user->idEcole)) : 0;
+        @endphp
+        @if ($canOpenTenues)
+        <li>
+            <a href="javascript:;" class="has-arrow">
+                <div class="parent-icon"><i class="bi bi-bag-fill"></i></div>
+                <div class="menu-title">Tenue scolaire @if($versementsTenue)<span class="badge bg-warning text-dark ms-1">{{ $versementsTenue }}</span>@endif</div>
+            </a>
+            <ul>
+                <li><a href="{{ route('tenues.ventes') }}"><i class="bi bi-circle"></i>Ventes aux élèves</a></li>
+                <li><a href="{{ route('tenues.articles') }}"><i class="bi bi-circle"></i>Articles et stock</a></li>
+                <li><a href="{{ route('tenues.caisse') }}"><i class="bi bi-circle"></i>Caisse Tenue et versements @if($versementsTenue)<span class="badge bg-warning text-dark ms-1">{{ $versementsTenue }}</span>@endif</a></li>
+            </ul>
+        </li>
+        @endif
+
         @if($canOpenSubscriptions)
             <li>
                 <a href="{{ route('abonnements.index') }}">

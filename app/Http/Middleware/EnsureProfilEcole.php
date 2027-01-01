@@ -19,7 +19,8 @@ class EnsureProfilEcole
             return $next($request);
         }
 
-        $message = (ProfilEcole::LIBELLES[$fonction] ?? 'Cette fonction').' : non disponible, '.ProfilEcole::motif($request->user()).'.';
+        $motif = $fonction === ProfilEcole::TENUES ? 'elle est réservée aux établissements privés' : ProfilEcole::motif($request->user());
+        $message = (ProfilEcole::LIBELLES[$fonction] ?? 'Cette fonction').' : non disponible, '.$motif.'.';
         if ($request->expectsJson() || $request->is('api/*')) {
             return response()->json(['message' => $message, 'code' => 'fonction_sans_objet'], 403);
         }

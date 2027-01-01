@@ -116,6 +116,24 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/fournitures/montant-garantie', [\App\Http\Controllers\FournituresController::class, 'reglerMontant'])->name('fournitures.montant')->middleware('profil:fournitures');
     Route::post('/fournitures/{eleve}/remise', [\App\Http\Controllers\FournituresController::class, 'remettre'])->whereNumber('eleve')->name('fournitures.remettre')->middleware('profil:fournitures');
     Route::delete('/fournitures/{eleve}/remise', [\App\Http\Controllers\FournituresController::class, 'annuler'])->whereNumber('eleve')->name('fournitures.annuler')->middleware('profil:fournitures');
+    // Tenue scolaire (établissements privés) : articles et stock, ventes, caisse Tenue, versements vers la grande caisse.
+    Route::middleware('profil:tenues')->prefix('tenues')->name('tenues.')->group(function () {
+        Route::get('/articles', [\App\Http\Controllers\TenueScolaireController::class, 'articles'])->name('articles');
+        Route::post('/articles', [\App\Http\Controllers\TenueScolaireController::class, 'enregistrerArticle'])->name('articles.store');
+        Route::put('/articles/{id}', [\App\Http\Controllers\TenueScolaireController::class, 'enregistrerArticle'])->whereNumber('id')->name('articles.update');
+        Route::post('/stock', [\App\Http\Controllers\TenueScolaireController::class, 'stock'])->name('stock');
+        Route::get('/ventes', [\App\Http\Controllers\TenueScolaireController::class, 'ventes'])->name('ventes');
+        Route::post('/ventes', [\App\Http\Controllers\TenueScolaireController::class, 'vendre'])->name('vendre');
+        Route::get('/ventes/{id}', [\App\Http\Controllers\TenueScolaireController::class, 'vente'])->whereNumber('id')->name('vente');
+        Route::post('/ventes/{id}/paiements', [\App\Http\Controllers\TenueScolaireController::class, 'payer'])->whereNumber('id')->name('payer');
+        Route::post('/ventes/{id}/annuler', [\App\Http\Controllers\TenueScolaireController::class, 'annulerVente'])->whereNumber('id')->name('vente.annuler');
+        Route::post('/paiements/{id}/annuler', [\App\Http\Controllers\TenueScolaireController::class, 'annulerPaiement'])->whereNumber('id')->name('paiement.annuler');
+        Route::get('/paiements/{id}/recu', [\App\Http\Controllers\TenueScolaireController::class, 'recu'])->whereNumber('id')->name('recu');
+        Route::get('/caisse', [\App\Http\Controllers\TenueScolaireController::class, 'caisse'])->name('caisse');
+        Route::post('/caisse', [\App\Http\Controllers\TenueScolaireController::class, 'creerCaisse'])->name('caisse.store');
+        Route::post('/versements', [\App\Http\Controllers\TenueScolaireController::class, 'verser'])->name('verser');
+        Route::post('/versements/{id}', [\App\Http\Controllers\TenueScolaireController::class, 'traiterVersement'])->whereNumber('id')->name('versement.traiter');
+    });
     Route::get('/eleves/{id}/bon-fournitures', [EleveController::class, 'bonFournitures'])->whereNumber('id')->name('eleves.bon-fournitures')->middleware('profil:fournitures');
     Route::post('/eleves/cartes-scolaires/cachet', [EleveController::class, 'enregistrerCachet'])->name('eleves.cartes.cachet');
     Route::delete('/eleves/cartes-scolaires/cachet', [EleveController::class, 'supprimerCachet'])->name('eleves.cartes.cachet.supprimer');

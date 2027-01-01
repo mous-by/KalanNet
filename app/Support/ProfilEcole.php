@@ -38,6 +38,7 @@ class ProfilEcole
     public const EMARGEMENTS = 'emargements';
     public const EMPLOIS_DU_TEMPS = 'emplois_du_temps';
     public const SUBVENTIONS = 'subventions';
+    public const TENUES = 'tenues';
 
     public const LIBELLES = [
         self::EVALUATIONS => 'Notes & Évaluations',
@@ -51,6 +52,7 @@ class ProfilEcole
         self::CLASSES_OFFICIELLES => 'Classes officielles',
         self::STATUTS_CONTROLES => 'Statuts des contrôles',
         self::PRESENCES => 'Cahier de présence',
+        self::TENUES => 'Tenue scolaire (établissements privés)',
     ];
 
     private const MODULAIRE = [
@@ -84,6 +86,7 @@ class ProfilEcole
         self::PRESENCES => ['presence_'],
         self::EMARGEMENTS => ['emargement_'],
         self::EMPLOIS_DU_TEMPS => ['planning_', 'enseignants_emploi'],
+        self::TENUES => ['tenues_'],
     ];
 
     /**
@@ -98,6 +101,10 @@ class ProfilEcole
         }
         if (str_starts_with($nom, 'universite_')) {
             return !$ecole->enseignement_superieur;
+        }
+        // Tenue scolaire : établissements privés seulement.
+        if (str_starts_with($nom, 'tenues_')) {
+            return !self::estPrive($ecole);
         }
         if (!$ecole->estSuperieur()) {
             return false;
@@ -148,6 +155,9 @@ class ProfilEcole
             if (!ExamenNational::estMali($ecole)) {
                 $exclusions = array_merge($exclusions, self::HORS_MALI);
             }
+            if (!self::estPrive($ecole)) {
+                $exclusions[] = self::TENUES;
+            }
         }
         $exclusions = array_values(array_unique($exclusions));
         request()->attributes->set($cle, $exclusions);
@@ -158,6 +168,11 @@ class ProfilEcole
     public static function exclut(string $fonction, ?User $user = null): bool
     {
         return in_array($fonction, self::exclusions($user), true);
+    }
+
+    public static function estPrive(?Ecole $ecole): bool
+    {
+        return strtolower(trim((string) $ecole?->statut)) === 'prive';
     }
 
     public static function estSante(?Ecole $ecole): bool
