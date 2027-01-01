@@ -130,6 +130,32 @@ class ComptesEnseignantsController extends Controller
         ]);
     }
 
+    /** Affiche A4 à imprimer et à poser en salle des professeurs : grand QR code, lien écrit, étapes. */
+    public function affiche()
+    {
+        $ecole = $this->ecole();
+        $ouvertJusquAu = $this->comptes->ouvertJusquAu($ecole);
+        if (!$ouvertJusquAu) {
+            return redirect()->route('comptes-enseignants.index')->with('error', "Ouvrez d'abord le lien : l'affiche montre le QR code du lien ouvert.");
+        }
+        $lien = route('inscription-enseignant.formulaire', $this->comptes->code($ecole));
+        $logo = !empty($ecole->logoEcole) && is_file($f = public_path(ltrim($ecole->logoEcole, '/'))) ? $f : null;
+
+        $pdf = Pdf::loadView('pdf.comptes-enseignants-affiche', [
+            'ecole' => $ecole,
+            'lien' => $lien,
+            'logo' => $logo,
+            'ouvertJusquAu' => $ouvertJusquAu,
+            'qr' => 'data:image/png;base64,'.base64_encode((new Builder())->build(writer: new PngWriter(), data: $lien, size: 700, margin: 10)->getString()),
+        ])->setPaper('a4');
+
+        return response($pdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="affiche-comptes-enseignants.pdf"',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, private',
+        ]);
+    }
+
     public function lien(Request $request)
     {
         $ecole = $this->ecole();

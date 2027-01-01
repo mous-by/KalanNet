@@ -39,6 +39,7 @@
                         <button type="button" class="btn btn-outline-secondary" id="copier-lien"><i class="bi bi-clipboard"></i> Copier</button>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
+                        <a href="{{ route('comptes-enseignants.affiche') }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary"><i class="bi bi-printer me-1"></i>Imprimer l'affiche (QR code)</a>
                         <form method="POST" action="{{ route('comptes-enseignants.lien') }}" class="d-flex gap-2">
                             @csrf
                             <input type="hidden" name="action" value="ouvrir">

@@ -92,6 +92,19 @@ class ComptesEnseignantsTest extends IntegrationTestCase
         $this->get('/inscription-enseignant/'.$ancien)->assertNotFound();
     }
 
+    public function test_affiche_a_imprimer(): void
+    {
+        $this->actingAs($this->admin)->withSession(['idEcole' => $this->ecole]);
+        $this->get('/enseignants/comptes')->assertOk()->assertSee(route('comptes-enseignants.affiche'), false);
+        $r = $this->get('/enseignants/comptes/affiche')->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', $r->getContent());
+        $this->assertStringContainsString('no-store', (string) $r->headers->get('Cache-Control'));
+
+        // Lien fermé : pas d'affiche.
+        app(ComptesEnseignants::class)->fermer(Ecole::withoutGlobalScopes()->find($this->ecole));
+        $this->get('/enseignants/comptes/affiche')->assertRedirect(route('comptes-enseignants.index'));
+    }
+
     public function test_robots_et_envois_en_rafale(): void
     {
         $tel = $this->numero();
@@ -177,6 +190,7 @@ class ComptesEnseignantsTest extends IntegrationTestCase
         $this->actingAs($g)->withSession(['idEcole' => $this->ecole]);
         $this->get('/enseignants/comptes')->assertForbidden();
         $this->post('/enseignants/comptes/lien', ['action' => 'ouvrir'])->assertForbidden();
+        $this->get('/enseignants/comptes/affiche')->assertForbidden();
 
         DB::table('user_permission')->insert(['user_id' => $g->idUtilisateur,
             'permission_id' => DB::table('permissions')->where('name', ComptesEnseignants::PERMISSION)->value('id')]);

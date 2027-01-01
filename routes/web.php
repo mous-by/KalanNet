@@ -161,6 +161,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/enseignants/exporter', [EnseignantController::class, 'export'])->name('enseignants.export');
     // Comptes des enseignants : demandes à valider, lien d'inscription, création en groupe (Admin ou permission dédiée).
     Route::get('/enseignants/comptes', [\App\Http\Controllers\ComptesEnseignantsController::class, 'index'])->name('comptes-enseignants.index');
+    Route::get('/enseignants/comptes/affiche', [\App\Http\Controllers\ComptesEnseignantsController::class, 'affiche'])->name('comptes-enseignants.affiche');
     Route::post('/enseignants/comptes/lien', [\App\Http\Controllers\ComptesEnseignantsController::class, 'lien'])->name('comptes-enseignants.lien');
     Route::post('/enseignants/comptes/traiter', [\App\Http\Controllers\ComptesEnseignantsController::class, 'traiter'])->name('comptes-enseignants.traiter');
     Route::post('/enseignants/comptes/groupe', [\App\Http\Controllers\ComptesEnseignantsController::class, 'creerEnGroupe'])->middleware('throttle:10,1')->name('comptes-enseignants.groupe');
