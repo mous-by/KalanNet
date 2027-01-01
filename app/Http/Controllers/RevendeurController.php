@@ -48,6 +48,8 @@ class RevendeurController extends Controller
         // validé, tant que ce n'est pas marqué reversé.
         $reversements = AbonnementPaiement::with(['offre', 'ecole'])
             ->whereNotNull('reverse_statut')
+            // Abonnement annulé par le SupAdmin : le reversement qui restait dû n'existe plus.
+            ->where('reverse_statut', '!=', 'annule')
             ->whereHas('ecole', fn ($q) => $q->whereNotNull('id_revendeur'))
             ->orderByDesc('paye_at')
             ->get()
@@ -57,6 +59,7 @@ class RevendeurController extends Controller
         $commissions = \App\Support\SchemaExiste::colonne('abonnement_paiements', 'commission_statut')
             ? AbonnementPaiement::with(['offre', 'ecole'])
                 ->whereNotNull('commission_statut')
+                ->where('commission_statut', '!=', 'annule')
                 ->whereHas('ecole', fn ($q) => $q->whereNotNull('id_revendeur'))
                 ->orderByRaw("CASE WHEN commission_statut = 'a_verser' THEN 0 ELSE 1 END")
                 ->orderByDesc('paye_at')
@@ -255,14 +258,18 @@ class RevendeurController extends Controller
             ->orderBy('nomEcole')
             ->get();
 
+        // Abonnements et paiements annulés par le SupAdmin : ils ne comptent plus, le revendeur ne les voit pas.
         $abonnementsByEcole = Abonnement::with('offre')
             ->whereIn('ecole_id', $ecoles->pluck('idEcole'))
+            ->where('statut', '!=', 'annule')
+            ->orderByRaw("CASE WHEN statut = 'actif' THEN 0 ELSE 1 END")
             ->orderByDesc('id')
             ->get()
             ->groupBy('ecole_id');
 
         $paiementsByEcole = AbonnementPaiement::with('offre')
             ->whereIn('ecole_id', $ecoles->pluck('idEcole'))
+            ->where('statut', '!=', 'annule')
             ->orderByDesc('id')
             ->get()
             ->groupBy('ecole_id');
@@ -291,6 +298,7 @@ class RevendeurController extends Controller
             ? AbonnementPaiement::with(['offre', 'ecole'])
                 ->whereIn('ecole_id', $ecoles->pluck('idEcole'))
                 ->whereNotNull('commission_statut')
+                ->where('commission_statut', '!=', 'annule')
                 ->orderByRaw("CASE WHEN commission_statut = 'a_verser' THEN 0 ELSE 1 END")
                 ->orderByDesc('paye_at')
                 ->limit(30)

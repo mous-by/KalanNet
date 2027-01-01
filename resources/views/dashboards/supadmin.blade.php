@@ -315,7 +315,7 @@
                                 <td>{{ $abonnementRow?->offre?->nom ?? 'Non défini' }}</td>
                                 <td>
                                     @if($abonnementRow)
-                                        <span class="badge bg-{{ $abonnementRow->statut === 'actif' ? 'success' : 'warning' }}">{{ ucfirst($abonnementRow->statut) }}</span>
+                                        <span class="badge bg-{{ $abonnementRow->statut === 'actif' ? 'success' : ($abonnementRow->statut === 'annule' ? 'secondary' : 'warning') }}">{{ $abonnementRow->statut === 'annule' ? 'Annulé' : ucfirst($abonnementRow->statut) }}</span>
                                     @else
                                         <span class="badge bg-secondary">Aucun</span>
                                     @endif
@@ -324,6 +324,7 @@
                                     @if(is_null($abonnementRow->fin_at) && $abonnementRow->statut === 'actif')
                                     <td colspan="4" class="text-center">
                                         <span class="badge bg-info text-dark"><i class="bi bi-infinity me-1"></i>Licence à vie — accès illimité</span>
+                                        <div class="d-inline-flex gap-1 ms-2">@include('dashboards.partials.abonnement-annulation', ['abonnementRow' => $abonnementRow, 'nomEcole' => $row['ecole']->nomEcole])</div>
                                     </td>
                                     @else
                                     @php
@@ -348,8 +349,9 @@
                                         <form id="{{ $subscriptionFormId }}" method="POST" action="{{ route('dashboard.abonnements.dates', $abonnementRow) }}">
                                             @csrf
                                             @method('PUT')
-                                            <button class="btn btn-sm btn-primary" type="submit">Sauver</button>
+                                            <button class="btn btn-sm btn-primary" type="submit" @if($abonnementRow->statut === 'annule') title="Réactive l'abonnement avec ces dates" @endif>{{ $abonnementRow->statut === 'annule' ? 'Réactiver' : 'Sauver' }}</button>
                                         </form>
+                                        <div class="d-inline-flex gap-1 mt-1">@include('dashboards.partials.abonnement-annulation', ['abonnementRow' => $abonnementRow, 'nomEcole' => $row['ecole']->nomEcole])</div>
                                     </td>
                                     @endif
                                 @else

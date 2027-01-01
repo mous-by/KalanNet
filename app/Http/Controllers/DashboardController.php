@@ -215,6 +215,35 @@ class DashboardController extends Controller
         return back()->with('success', 'Dates de l’abonnement mises à jour.');
     }
 
+    /** SupAdmin : annule un abonnement et ses paiements (motif obligatoire). */
+    public function annulerAbonnement(Request $request, Abonnement $abonnement, \App\Services\Abonnements\AnnulationAbonnement $annulation)
+    {
+        abort_unless(Auth::user()?->droit === 'SupAdmin', 403);
+        $data = $request->validate(['motif' => 'required|string|min:3|max:255']);
+        try {
+            $n = $annulation->annuler($abonnement, trim($data['motif']), (int) Auth::id());
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+        $nom = Ecole::withoutGlobalScopes()->whereKey($abonnement->ecole_id)->value('nomEcole');
+
+        return back()->with('success', "Abonnement de {$nom} annulé".($n ? " ainsi que {$n} paiement(s)" : '').'. Vous pouvez maintenant le supprimer.');
+    }
+
+    /** SupAdmin : supprime un abonnement annulé, avec ses paiements et leurs preuves. */
+    public function supprimerAbonnement(Abonnement $abonnement, \App\Services\Abonnements\AnnulationAbonnement $annulation)
+    {
+        abort_unless(Auth::user()?->droit === 'SupAdmin', 403);
+        $nom = Ecole::withoutGlobalScopes()->whereKey($abonnement->ecole_id)->value('nomEcole');
+        try {
+            $n = $annulation->supprimer($abonnement);
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "Abonnement de {$nom} supprimé".($n ? " avec {$n} paiement(s)" : '').'.');
+    }
+
     protected function teacherDashboardData($user, ?int $schoolId): array
     {
         $teacherId = $user->id_enseignant;

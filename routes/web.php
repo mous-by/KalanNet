@@ -90,6 +90,8 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/push/abonnement', [\App\Http\Controllers\PushController::class, 'abonnerWeb'])->middleware('throttle:20,1')->name('push.abonner');
     Route::delete('/push/abonnement', [\App\Http\Controllers\PushController::class, 'desabonnerWeb'])->middleware('throttle:20,1')->name('push.desabonner');
     Route::post('/bienvenue/vue', [\App\Http\Controllers\BienvenueController::class, 'vue'])->name('bienvenue.vue');
+    Route::post('/dashboard/abonnements/{abonnement}/annuler', [DashboardController::class, 'annulerAbonnement'])->name('dashboard.abonnements.annuler');
+    Route::delete('/dashboard/abonnements/{abonnement}', [DashboardController::class, 'supprimerAbonnement'])->name('dashboard.abonnements.supprimer');
     Route::put('/dashboard/abonnements/{abonnement}/dates', [DashboardController::class, 'updateSubscriptionDates'])->name('dashboard.abonnements.dates');
 
     // Élèves

@@ -102,12 +102,22 @@ class FraisCorrection
     public static function etat(int $idEcole, int $annee, int $mois, ?int $idEnseignant = null): array
     {
         $debut = sprintf('%04d-%02d-01', $annee, $mois);
-        $fin = date('Y-m-t', strtotime($debut));
+
+        return self::etatPeriode($idEcole, $debut, date('Y-m-t', strtotime($debut)), $idEnseignant);
+    }
+
+    /**
+     * État sur une période quelconque (un mois, une année scolaire, du … au …). Les paiements restent rangés par
+     * mois (référence COR-AAAA-MM-enseignant) : le payé d'une période est la somme de ceux de ses mois, et chaque
+     * enseignant a le détail de ses mois (dû, payé, reste).
+     */
+    public static function etatPeriode(int $idEcole, string $debut, string $fin, ?int $idEnseignant = null): array
+    {
         $sessions = SessionModule::withoutGlobalScopes()->where('id_ecole', $idEcole)->whereNotNull('arretee_le')
             ->whereRaw('COALESCE(date_session, DATE(arretee_le)) BETWEEN ? AND ?', [$debut, $fin])
             ->where(fn ($q) => $q->whereNotNull('date_session')->orWhereNotNull('mode_correction'))
             ->when($idEnseignant, fn ($q) => $q->where('id_enseignant', $idEnseignant))
-            ->orderBy('id_enseignant')->orderBy('id_classe')->orderBy('id_module')->orderBy('numero')
+            ->orderBy('id_enseignant')->orderByRaw('COALESCE(date_session, DATE(arretee_le))')->orderBy('id_classe')->orderBy('id_module')->orderBy('numero')
             ->get();
 
         $modules = ModuleFormation::withoutGlobalScopes()->whereIn('id_module', $sessions->pluck('id_module')->unique())->get()->keyBy('id_module');
@@ -118,22 +128,29 @@ class FraisCorrection
             'module' => $modules->get($s->id_module),
             'date' => $s->date_session ?? $s->arretee_le,
         ];
+        $moisDe = fn (SessionModule $s) => ($s->date_session ?? $s->arretee_le)?->format('Y-m');
 
         $enseignants = Enseignant::withoutGlobalScopes()->whereIn('id_enseignant', $sessions->pluck('id_enseignant')->filter()->unique())
             ->get(['id_enseignant', 'nom_prenom_enseignant', 'type_contrat_enseignant'])->keyBy('id_enseignant');
 
         $parEnseignant = $sessions->whereNotNull('id_enseignant')->groupBy('id_enseignant')
-            ->map(function (Collection $liste, $id) use ($enseignants, $ligne, $annee, $mois) {
-                $du = (int) $liste->sum('frais_correction');
-                $paye = (int) (Salaire::with('lignes')->where('reference', self::reference((int) $id, $annee, $mois))->first()?->lignes->sum('montant_verse') ?? 0);
+            ->map(function (Collection $liste, $id) use ($enseignants, $ligne, $moisDe) {
+                $parMois = $liste->groupBy($moisDe)->map(function (Collection $duMois, $cle) use ($id) {
+                    [$a, $m] = array_map('intval', explode('-', (string) $cle));
+                    $du = (int) $duMois->sum('frais_correction');
+                    $paye = (int) (Salaire::with('lignes')->where('reference', self::reference((int) $id, $a, $m))->first()?->lignes->sum('montant_verse') ?? 0);
+
+                    return ['annee' => $a, 'mois' => $m, 'du' => $du, 'paye' => $paye, 'reste' => max($du - $paye, 0)];
+                })->sortKeys()->values();
 
                 return [
                     'enseignant' => $enseignants->get($id),
                     'lignes' => $liste->map($ligne)->values(),
                     'copies' => (int) $liste->sum('copies'),
-                    'du' => $du,
-                    'paye' => $paye,
-                    'reste' => max($du - $paye, 0),
+                    'mois' => $parMois,
+                    'du' => (int) $parMois->sum('du'),
+                    'paye' => (int) $parMois->sum('paye'),
+                    'reste' => (int) $parMois->sum('reste'),
                 ];
             })
             ->filter(fn ($e) => $e['enseignant'])

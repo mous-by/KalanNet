@@ -81,10 +81,10 @@ class FraisCorrectionController extends Controller
     public function index(Request $request)
     {
         $ecole = $this->autoriser($this->peutVoirFrais());
-        [$annee, $mois] = $this->periode($request);
+        $periode = $this->periode($request, (int) $ecole->idEcole);
         $idEnseignant = $this->enseignantLimite();
-        $etat = FraisCorrection::etat($ecole->idEcole, $annee, $mois, $idEnseignant);
-        // Choix d'un enseignant parmi ceux qui ont corrigé ce mois-ci (inutile pour l'enseignant, qui ne voit que lui).
+        $etat = FraisCorrection::etatPeriode($ecole->idEcole, $periode['debut'], $periode['fin'], $idEnseignant);
+        // Choix d'un enseignant parmi ceux qui ont corrigé sur la période (inutile pour l'enseignant, qui ne voit que lui).
         $choix = $idEnseignant ? collect() : $etat['enseignants']->map(fn ($e) => $e['enseignant'])->values();
         $choisi = $idEnseignant ? null : ($request->integer('enseignant') ?: null);
         if ($choisi) {
@@ -98,9 +98,12 @@ class FraisCorrectionController extends Controller
             'choixEnseignants' => $choix,
             'enseignantChoisi' => $choisi,
             'reglage' => FraisCorrection::reglage($ecole),
-            'annee' => $annee,
-            'mois' => $mois,
+            'periode' => $periode,
+            'annee' => $periode['annee'],
+            'mois' => $periode['mois'],
             'libellesMois' => self::MOIS,
+            'anneesScolaires' => AnneeScolaire::query()->where(fn ($q) => $q->where('id_ecole', $ecole->idEcole)->orWhereNull('id_ecole'))
+                ->whereNotNull('date_debut')->whereNotNull('date_fin')->orderByDesc('date_debut')->get(['id_anneeScolaire', 'annee', 'date_debut', 'date_fin']),
             'peutPayer' => Acces::peutGererFrais(),
             'modes' => FraisCorrection::MODES,
         ]);
@@ -109,16 +112,18 @@ class FraisCorrectionController extends Controller
     public function pdf(Request $request)
     {
         $ecole = $this->autoriser($this->peutVoirFrais());
-        [$annee, $mois] = $this->periode($request);
+        $periode = $this->periode($request, (int) $ecole->idEcole);
         $idEnseignant = $this->enseignantLimite() ?? ($request->integer('enseignant') ?: null);
 
         return Pdf::loadView('pdf.modulaire.frais', [
-            'etat' => FraisCorrection::etat($ecole->idEcole, $annee, $mois, $idEnseignant),
+            'etat' => FraisCorrection::etatPeriode($ecole->idEcole, $periode['debut'], $periode['fin'], $idEnseignant),
             'ecole' => $ecole,
-            'periode' => self::MOIS[$mois].' '.$annee,
+            'periode' => $periode['libelle'],
             'seul' => $idEnseignant !== null,
             'logo' => \App\Support\LogoEcole::dataUri($ecole),
-        ])->setPaper('a4')->stream(sprintf('frais-correction-%04d-%02d%s.pdf', $annee, $mois, $idEnseignant ? '-'.$idEnseignant : ''));
+        ])->setPaper('a4')->stream('frais-correction-'.($periode['type'] === 'mois'
+            ? sprintf('%04d-%02d', $periode['annee'], $periode['mois'])
+            : $periode['debut'].'-au-'.$periode['fin']).($idEnseignant ? '-'.$idEnseignant : '').'.pdf');
     }
 
     public function payer(Request $request)
@@ -126,28 +131,18 @@ class FraisCorrectionController extends Controller
         $ecole = $this->autoriser(Acces::peutGererFrais());
         $data = $request->validate([
             'id_enseignant' => ['required', 'integer', Rule::exists('enseignants', 'id_enseignant')->where('id_ecole', $ecole->idEcole)],
-            'annee' => 'required|integer|min:2000|max:2100',
-            'mois' => 'required|integer|min:1|max:12',
             'montant' => 'required|integer|min:1',
             'date_paiement' => 'required|date',
         ]);
-        $etat = FraisCorrection::etat($ecole->idEcole, (int) $data['annee'], (int) $data['mois'], (int) $data['id_enseignant']);
+        // Période affichée (mois, année scolaire ou du … au …) : le paiement solde ses mois, du plus ancien au plus récent.
+        $periode = $this->periode($request, (int) $ecole->idEcole);
+        $etat = FraisCorrection::etatPeriode($ecole->idEcole, $periode['debut'], $periode['fin'], (int) $data['id_enseignant']);
         $ligne = $etat['enseignants']->first();
         if (!$ligne || $data['montant'] > $ligne['reste']) {
             throw ValidationException::withMessages(['montant' => 'Le montant dépasse le reste à payer ('.number_format($ligne['reste'] ?? 0, 0, ',', ' ').' F CFA).']);
         }
 
-        DB::transaction(function () use ($data, $ligne, $ecole) {
-            $reference = FraisCorrection::reference((int) $data['id_enseignant'], (int) $data['annee'], (int) $data['mois']);
-            $salaire = Salaire::where('reference', $reference)->lockForUpdate()->first()
-                ?? Salaire::create([
-                    'type_paiement' => 'correction', 'reference' => $reference, 'montant_a_payer' => $ligne['du'],
-                    'id_enseignant' => $data['id_enseignant'], 'id_inscription' => null, 'created_at' => now(),
-                    'mois' => sprintf('%02d', $data['mois']), 'annee' => (string) $data['annee'],
-                ]);
-            $salaire->update(['montant_a_payer' => $ligne['du']]);
-            LigneSalaire::create(['id_salaire' => $salaire->id_salaire, 'montant_verse' => (int) $data['montant'], 'date_paiement' => $data['date_paiement']]);
-
+        DB::transaction(function () use ($data, $ligne, $ecole, $periode) {
             $caisse = Caisse::where('id_ecole', $ecole->idEcole)->where('status', 1)->lockForUpdate()->first();
             if (!$caisse) {
                 throw ValidationException::withMessages(['montant' => 'Aucune caisse active pour enregistrer le décaissement.']);
@@ -155,11 +150,35 @@ class FraisCorrectionController extends Controller
             if ((float) $caisse->montant_net < $data['montant']) {
                 throw ValidationException::withMessages(['montant' => 'Solde insuffisant dans la caisse.']);
             }
+
+            $restant = (int) $data['montant'];
+            $moisPayes = [];
+            foreach ($ligne['mois'] as $m) {
+                if ($restant <= 0) {
+                    break;
+                }
+                $part = min($restant, (int) $m['reste']);
+                if ($part <= 0) {
+                    continue;
+                }
+                $reference = FraisCorrection::reference((int) $data['id_enseignant'], $m['annee'], $m['mois']);
+                $salaire = Salaire::where('reference', $reference)->lockForUpdate()->first()
+                    ?? Salaire::create([
+                        'type_paiement' => 'correction', 'reference' => $reference, 'montant_a_payer' => $m['du'],
+                        'id_enseignant' => $data['id_enseignant'], 'id_inscription' => null, 'created_at' => now(),
+                        'mois' => sprintf('%02d', $m['mois']), 'annee' => (string) $m['annee'],
+                    ]);
+                $salaire->update(['montant_a_payer' => $m['du']]);
+                LigneSalaire::create(['id_salaire' => $salaire->id_salaire, 'montant_verse' => $part, 'date_paiement' => $data['date_paiement']]);
+                $restant -= $part;
+                $moisPayes[] = self::MOIS[$m['mois']].' '.$m['annee'];
+            }
+
             $annee = AnneeScolaire::enCours($ecole->idEcole);
             Decaissement::create([
                 'montant_decaissement' => (int) $data['montant'],
                 'date_decaissement' => $data['date_paiement'],
-                'motif_decaissement' => 'Frais de correction '.self::MOIS[(int) $data['mois']].' '.$data['annee'].' : '.$ligne['enseignant']->nom_prenom_enseignant,
+                'motif_decaissement' => mb_substr('Frais de correction '.implode(', ', $moisPayes).' : '.$ligne['enseignant']->nom_prenom_enseignant, 0, 250),
                 'id_annee_scolaire' => $annee?->id_anneeScolaire,
                 'id_caisse' => $caisse->id_caisse,
                 'idUtilisateur' => Auth::id(),
@@ -168,7 +187,7 @@ class FraisCorrectionController extends Controller
             $caisse->decrement('montant_net', (int) $data['montant']);
         });
 
-        return redirect()->route('modulaire.frais', ['annee' => $data['annee'], 'mois' => $data['mois']])
+        return redirect()->route('modulaire.frais', $periode['params'])
             ->with('success', 'Paiement de '.number_format($data['montant'], 0, ',', ' ').' F CFA enregistré pour '.$ligne['enseignant']->nom_prenom_enseignant.'.');
     }
 
@@ -261,12 +280,59 @@ class FraisCorrectionController extends Controller
         return !Acces::peutGererFrais() && $user->id_enseignant ? (int) $user->id_enseignant : null;
     }
 
-    protected function periode(Request $request): array
+    /**
+     * Période de l'état : un mois (par défaut, le mois en cours), une année scolaire, ou du … au ….
+     * Lue dans la requête (GET de l'état, ou champs cachés du paiement).
+     *
+     * @return array{type: string, debut: string, fin: string, libelle: string, params: array, annee: int, mois: int, id_annee: ?int, du: ?string, au: ?string}
+     */
+    protected function periode(Request $request, int $idEcole): array
     {
-        $annee = (int) $request->query('annee', now()->year);
-        $mois = (int) $request->query('mois', now()->month);
+        $annee = max(2000, min(2100, (int) $request->input('annee', now()->year)));
+        $mois = max(1, min(12, (int) $request->input('mois', now()->month)));
+        $base = ['annee' => $annee, 'mois' => $mois, 'id_annee' => null, 'du' => null, 'au' => null];
+        $type = $request->input('periode');
 
-        return [max(2000, min(2100, $annee)), max(1, min(12, $mois))];
+        if ($type === 'annee') {
+            $scolaire = AnneeScolaire::query()->where(fn ($q) => $q->where('id_ecole', $idEcole)->orWhereNull('id_ecole'))
+                ->whereNotNull('date_debut')->whereNotNull('date_fin')
+                ->when($request->integer('id_annee'), fn ($q, $id) => $q->whereKey($id), fn ($q) => $q->where('date_debut', '<=', now())->orderByDesc('date_debut'))
+                ->first() ?? AnneeScolaire::enCours($idEcole);
+            if ($scolaire?->date_debut && $scolaire?->date_fin) {
+                $debut = \Illuminate\Support\Carbon::parse($scolaire->date_debut)->toDateString();
+                $fin = \Illuminate\Support\Carbon::parse($scolaire->date_fin)->toDateString();
+
+                return ['type' => 'annee', 'debut' => $debut, 'fin' => $fin, 'libelle' => 'Année scolaire '.$scolaire->annee,
+                    'params' => ['periode' => 'annee', 'id_annee' => $scolaire->id_anneeScolaire], 'id_annee' => (int) $scolaire->id_anneeScolaire] + $base;
+            }
+        }
+
+        if ($type === 'libre') {
+            $du = $this->dateValide($request->input('du'));
+            $au = $this->dateValide($request->input('au'));
+            if ($du && $au) {
+                [$du, $au] = $du <= $au ? [$du, $au] : [$au, $du];
+                $f = fn ($d) => \Illuminate\Support\Carbon::parse($d)->format('d/m/Y');
+
+                return ['type' => 'libre', 'debut' => $du, 'fin' => $au, 'libelle' => 'Du '.$f($du).' au '.$f($au),
+                    'params' => ['periode' => 'libre', 'du' => $du, 'au' => $au], 'du' => $du, 'au' => $au] + $base;
+            }
+        }
+
+        $debut = sprintf('%04d-%02d-01', $annee, $mois);
+
+        return ['type' => 'mois', 'debut' => $debut, 'fin' => date('Y-m-t', strtotime($debut)), 'libelle' => self::MOIS[$mois].' '.$annee,
+            'params' => ['annee' => $annee, 'mois' => $mois]] + $base;
+    }
+
+    private function dateValide(mixed $valeur): ?string
+    {
+        $valeur = is_string($valeur) ? trim($valeur) : '';
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $valeur) || !checkdate((int) substr($valeur, 5, 2), (int) substr($valeur, 8, 2), (int) substr($valeur, 0, 4))) {
+            return null;
+        }
+
+        return $valeur;
     }
 
     protected function cohorte(int $id): Classe

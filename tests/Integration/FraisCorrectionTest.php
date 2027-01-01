@@ -186,6 +186,48 @@ class FraisCorrectionTest extends IntegrationTestCase
         $this->get('/modulaire/frais-correction')->assertForbidden();
     }
 
+    /** État sur une période (année scolaire, du … au …) : somme des mois, détail par mois, paiement du plus ancien. */
+    public function test_etat_sur_une_periode_et_paiement_sur_plusieurs_mois(): void
+    {
+        $this->affecter($this->enseignant->id_enseignant);
+        $this->saisir($this->m1, 1, ['Awa' => 70, 'Bakary' => 40])->assertRedirect();
+        $this->post($this->url($this->m1, 'arreter'))->assertRedirect();
+        $this->saisir($this->m2, 1, ['Awa' => 70], [], ['id_enseignant' => $this->enseignant->id_enseignant])->assertRedirect();
+        $this->post($this->url($this->m2, 'arreter'))->assertRedirect();
+        $avant = now()->subMonthNoOverflow()->startOfMonth()->addDays(9);
+        $this->sessionDuModule()->update(['date_session' => $avant->toDateString()]);
+        SessionModule::withoutGlobalScopes()->where('id_classe', $this->classe->id_classe)->where('id_module', $this->m2->id_module)
+            ->update(['date_session' => now()->toDateString()]);
+        $id = (int) $this->enseignant->id_enseignant;
+
+        $du = $avant->copy()->startOfMonth()->toDateString();
+        $au = now()->endOfMonth()->toDateString();
+        $ligne = FraisCorrection::etatPeriode($this->ecole, $du, $au, $id)['enseignants']->first();
+        $this->assertSame(950 + 475, $ligne['du']);
+        $this->assertCount(2, $ligne['mois']);
+        $this->assertSame([950, 475], $ligne['mois']->pluck('du')->all());
+        // Le mois seul ne voit que sa session.
+        $this->assertSame(475, FraisCorrection::etat($this->ecole, (int) now()->year, (int) now()->month, $id)['enseignants']->first()['du']);
+
+        $this->get("/modulaire/frais-correction?periode=libre&du={$du}&au={$au}")->assertOk()
+            ->assertSee('Par mois')->assertSee('Total de la période : 1 425', false);
+        $this->get('/modulaire/frais-correction?periode=annee')->assertOk()->assertSee('Année scolaire');
+        $this->get("/modulaire/frais-correction/pdf?periode=libre&du={$du}&au={$au}")->assertOk()->assertHeader('content-type', 'application/pdf');
+
+        $idCaisse = DB::table('caisse')->where('id_ecole', $this->ecole)->where('status', 1)->value('id_caisse')
+            ?? DB::table('caisse')->insertGetId(['libelle' => 'Caisse test', 'reference' => 'ZTEST-CAISSE', 'montant_initial' => 0, 'montant_net' => 0, 'id_ecole' => $this->ecole, 'status' => 1, 'created_at' => now()]);
+        DB::table('caisse')->where('id_caisse', $idCaisse)->update(['montant_net' => 5000]);
+        // 1 100 sur la période : 950 soldent le mois le plus ancien, 150 vont au mois en cours.
+        $this->post('/modulaire/frais-correction/paiements', ['id_enseignant' => $id, 'periode' => 'libre', 'du' => $du, 'au' => $au,
+            'montant' => 1100, 'date_paiement' => now()->toDateString()])->assertSessionHasNoErrors()->assertRedirect();
+        $paye = fn ($date) => (int) DB::table('ligne_salaire')->join('salaire', 'salaire.id_salaire', '=', 'ligne_salaire.id_salaire')
+            ->where('salaire.reference', FraisCorrection::reference($id, (int) $date->year, (int) $date->month))->sum('montant_verse');
+        $this->assertSame(950, $paye($avant));
+        $this->assertSame(150, $paye(now()));
+        $this->assertSame(325, FraisCorrection::etatPeriode($this->ecole, $du, $au, $id)['enseignants']->first()['reste']);
+        $this->assertSame(3900, (int) DB::table('caisse')->where('id_caisse', $idCaisse)->value('montant_net'));
+    }
+
     public function test_sans_correcteur_ignore_l_historique_repris_sans_date(): void
     {
         [$annee, $mois] = [(int) now()->year, (int) now()->month];
