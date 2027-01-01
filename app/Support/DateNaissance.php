@@ -12,7 +12,8 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
  *
  * Saisies acceptées : 22/04/2009, 22-04-2009, 22.04.2009, 2009-04-22,
  * 22/avr/2009, 22 avril 2009, 22-Apr-2009, vers 2009, né(e) vers 2009,
- * v. 2009, 2009 (année seule), ou une date Excel.
+ * v. 2009, 2009 (année seule), ou une date Excel. Année sur 2 chiffres
+ * (24/3/16, 22-Apr-09) : le siècle qui ne tombe pas dans le futur (2016, 1998).
  */
 class DateNaissance
 {
@@ -73,9 +74,10 @@ class DateNaissance
             return self::annee((int) $m[1], $champ);
         }
 
-        // JJ/MM/AAAA (séparateurs / - . ou espace).
-        if (preg_match('#^(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{4})$#', $simple, $m)) {
-            return self::date((int) $m[3], (int) $m[2], (int) $m[1], $champ);
+        // JJ/MM/AAAA ou JJ/MM/AA (séparateurs / - . ou espace).
+        // Séparateur doublé par erreur de frappe (22//5/2016) : accepté.
+        if (preg_match('#^(\d{1,2})[/.\- ]{1,2}(\d{1,2})[/.\- ]{1,2}(\d{4}|\d{2})$#', $simple, $m)) {
+            return self::date(self::siecle($m[3]), (int) $m[2], (int) $m[1], $champ);
         }
 
         // AAAA-MM-JJ ou AAAA/MM/JJ.
@@ -84,8 +86,8 @@ class DateNaissance
         }
 
         // Mois en lettres : 22/avr/2009, 22 avril 2009, 22-Apr-2009, 1er mai 2009.
-        if (preg_match('#^(\d{1,2})(?:er)?[/.\- ]([a-z]+)\.?[/.\- ](\d{4})$#', $simple, $m) && isset(self::MOIS[$m[2]])) {
-            return self::date((int) $m[3], self::MOIS[$m[2]], (int) $m[1], $champ);
+        if (preg_match('#^(\d{1,2})(?:er)?[/.\- ]([a-z]+)\.?[/.\- ](\d{4}|\d{2})$#', $simple, $m) && isset(self::MOIS[$m[2]])) {
+            return self::date(self::siecle($m[3]), self::MOIS[$m[2]], (int) $m[1], $champ);
         }
 
         throw self::erreur($champ);
@@ -146,6 +148,16 @@ class DateNaissance
         }
 
         return (string) self::afficher($valeur);
+    }
+
+    /** Année écrite sur 4 chiffres, ou sur 2 : 16 → 2016, 98 → 1998 (jamais dans le futur). */
+    private static function siecle(string $annee): int
+    {
+        if (strlen($annee) === 4) {
+            return (int) $annee;
+        }
+
+        return 2000 + (int) $annee <= (int) date('Y') ? 2000 + (int) $annee : 1900 + (int) $annee;
     }
 
     private static function annee(int $annee, string $champ): string

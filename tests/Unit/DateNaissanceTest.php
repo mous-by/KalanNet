@@ -27,6 +27,10 @@ class DateNaissanceTest extends TestCase
             'v. 2009' => 'vers 2009',
             '2009' => 'vers 2009',
             '39925' => '2009-04-22', // date Excel
+            '24/3/16' => '2016-03-24', // année sur 2 chiffres
+            '05/11/98' => '1998-11-05',
+            '22-Apr-09' => '2009-04-22',
+            '22//5/2016' => '2016-05-22', // séparateur doublé
         ] as $saisie => $attendu) {
             $this->assertSame($attendu, DateNaissance::normaliser($saisie), $saisie);
         }
@@ -36,7 +40,7 @@ class DateNaissanceTest extends TestCase
 
     public function test_invalid_dates_are_rejected(): void
     {
-        foreach (['31/02/2009', 'vers 1850', '22/13/2009', 'demain', '01/01/' . (date('Y') + 1)] as $saisie) {
+        foreach (['31/02/2009', 'vers 1850', '22/13/2009', 'demain', '01/01/' . (date('Y') + 1), '31/02/16', '24/3/1'] as $saisie) {
             try {
                 DateNaissance::normaliser($saisie);
                 $this->fail("« {$saisie} » aurait dû être refusée.");
