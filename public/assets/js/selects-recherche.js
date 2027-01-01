@@ -122,7 +122,30 @@
             .observe(select, { childList: true, subtree: true });
     }
 
+    // Ligne copiée par la page (jQuery .clone(), cloneNode) : la liste copiée porte encore les marques
+    // de Select2 et sa boîte d'affichage, reliées à la liste d'origine. Elle resterait figée sur la
+    // valeur copiée et ne s'ouvrirait plus. On retire ces marques : la copie est ensuite enrichie à son tour.
+    function reparerCopies(racine) {
+        var selects = racine.tagName === 'SELECT' ? [racine]
+            : (racine.querySelectorAll ? Array.prototype.slice.call(racine.querySelectorAll('select.select2-hidden-accessible')) : []);
+        selects.forEach(function (select) {
+            var id = select.getAttribute('data-select2-id');
+            if (!select.classList.contains('select2-hidden-accessible') || !id
+                || document.querySelectorAll('select[data-select2-id="' + id.replace(/["\\]/g, '\\$&') + '"]').length < 2) {
+                return;
+            }
+            var boite = select.nextElementSibling;
+            if (boite && boite.classList.contains('select2-container')) {
+                boite.parentNode.removeChild(boite);
+            }
+            select.classList.remove('select2-hidden-accessible');
+            ['data-select2-id', 'aria-hidden', 'tabindex'].forEach(function (a) { select.removeAttribute(a); });
+            Array.prototype.forEach.call(select.querySelectorAll('[data-select2-id]'), function (o) { o.removeAttribute('data-select2-id'); });
+        });
+    }
+
     function enrichirDans(racine) {
+        reparerCopies(racine);
         if (racine.tagName === 'SELECT') {
             enrichir(racine);
             return;
