@@ -336,6 +336,8 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/abonnements/paiements/manual-submit', [AbonnementController::class, 'manualSubmit'])->name('abonnements.paiements.manual');
     Route::post('/abonnements/paiements/{paiement}/approve', [AbonnementController::class, 'approvePaiement'])->name('abonnements.paiements.approve');
     Route::post('/abonnements/paiements/{paiement}/reject', [AbonnementController::class, 'rejectPaiement'])->name('abonnements.paiements.reject');
+    Route::post('/abonnements/paiements/{paiement}/annuler', [AbonnementController::class, 'annulerPaiement'])->whereNumber('paiement')->name('abonnements.paiements.annuler');
+    Route::delete('/abonnements/paiements/{paiement}', [AbonnementController::class, 'supprimerPaiement'])->whereNumber('paiement')->name('abonnements.paiements.supprimer');
     Route::post('/abonnements/offres', [AbonnementController::class, 'storeOffre'])->name('abonnements.offres.store');
     Route::put('/abonnements/offres/{offre}', [AbonnementController::class, 'updateOffre'])->name('abonnements.offres.update');
     Route::patch('/abonnements/offres/{offre}/statut', [AbonnementController::class, 'toggleOffre'])->name('abonnements.offres.toggle');

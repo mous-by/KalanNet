@@ -328,6 +328,34 @@ class AbonnementController extends Controller
         }
     }
 
+    /** SupAdmin : annule un paiement payé, et l'abonnement qu'il a créé (motif obligatoire). */
+    public function annulerPaiement(Request $request, AbonnementPaiement $paiement, \App\Services\Abonnements\AnnulationAbonnement $annulation)
+    {
+        abort_unless(Auth::user()?->droit === 'SupAdmin', 403);
+        $data = $request->validate(['motif' => 'required|string|min:3|max:255']);
+        try {
+            $n = $annulation->annulerPaiement($paiement, trim($data['motif']), (int) Auth::id());
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "Paiement {$paiement->reference} annulé".($paiement->abonnement_id ? ", avec son abonnement" : '')
+            .($n > 1 ? " ({$n} paiements)" : '').'. Vous pouvez maintenant le supprimer.');
+    }
+
+    /** SupAdmin : supprime un paiement annulé (avec son abonnement annulé et leurs preuves). */
+    public function supprimerPaiement(AbonnementPaiement $paiement, \App\Services\Abonnements\AnnulationAbonnement $annulation)
+    {
+        abort_unless(Auth::user()?->droit === 'SupAdmin', 403);
+        try {
+            $annulation->supprimerPaiement($paiement);
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "Paiement {$paiement->reference} supprimé.");
+    }
+
     public function webhook(Request $request, string $provider, AbonnementPaymentService $payments)
     {
         if (!array_key_exists($provider, AbonnementPaymentService::PROVIDERS)) {

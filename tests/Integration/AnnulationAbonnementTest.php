@@ -107,4 +107,39 @@ class AnnulationAbonnementTest extends IntegrationTestCase
         $this->delete("/dashboard/abonnements/{$this->abonnement}")->assertSessionHas('success');
         $this->assertFalse(DB::table('abonnement_paiements')->where('id', $this->paiement)->exists());
     }
+
+    /** Page Abonnements : annuler le paiement annule aussi son abonnement ; puis le supprimer efface les deux. */
+    public function test_depuis_la_page_abonnements(): void
+    {
+        $this->actingAs($this->compte('SupAdmin'));
+        $this->get('/abonnements?status=paye')->assertOk()->assertSee(route('abonnements.paiements.annuler', $this->paiement), false);
+
+        $this->delete("/abonnements/paiements/{$this->paiement}")->assertSessionHas('error');
+        $this->post("/abonnements/paiements/{$this->paiement}/annuler", ['motif' => 'Validé par erreur'])->assertSessionHas('success');
+        $this->assertSame('annule', DB::table('abonnement_paiements')->where('id', $this->paiement)->value('statut'));
+        $this->assertSame('annule', DB::table('abonnements')->where('id', $this->abonnement)->value('statut'));
+        $this->get('/abonnements?status=annule')->assertOk()->assertSee(route('abonnements.paiements.supprimer', $this->paiement), false);
+
+        $this->delete("/abonnements/paiements/{$this->paiement}")->assertSessionHas('success');
+        $this->assertFalse(DB::table('abonnement_paiements')->where('id', $this->paiement)->exists());
+        $this->assertFalse(DB::table('abonnements')->where('id', $this->abonnement)->exists());
+    }
+
+    /** Tranche d'adhésion payée seule (sans abonnement) : annulée et supprimée seule. */
+    public function test_paiement_sans_abonnement(): void
+    {
+        $seul = (int) DB::table('abonnement_paiements')->insertGetId(['ecole_id' => $this->ecole, 'offre_id' => null, 'fournisseur' => 'manuel',
+            'reference' => 'ZTEST-ADH-'.uniqid(), 'montant' => 5000, 'frais_adhesion' => 5000, 'statut' => 'paye', 'paye_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        $this->actingAs($this->compte('SupAdmin'));
+        $this->post("/abonnements/paiements/{$seul}/annuler", ['motif' => 'Erreur'])->assertSessionHas('success');
+        $this->assertSame('annule', DB::table('abonnement_paiements')->where('id', $seul)->value('statut'));
+        $this->assertSame('actif', DB::table('abonnements')->where('id', $this->abonnement)->value('statut'));
+        $this->delete("/abonnements/paiements/{$seul}")->assertSessionHas('success');
+        $this->assertFalse(DB::table('abonnement_paiements')->where('id', $seul)->exists());
+        $this->assertTrue(DB::table('abonnement_paiements')->where('id', $this->paiement)->exists());
+
+        $this->actingAs($this->adminComplet($this->ecole))->withSession(['idEcole' => $this->ecole]);
+        $this->post("/abonnements/paiements/{$this->paiement}/annuler", ['motif' => 'Essai'])->assertForbidden();
+        $this->delete("/abonnements/paiements/{$this->paiement}")->assertForbidden();
+    }
 }

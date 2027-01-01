@@ -2,7 +2,7 @@
 
 @section('content')
 @php
-    $statusClass = fn ($status) => $status === 'paye' ? 'success' : ($status === 'echec' ? 'danger' : 'warning');
+    $statusClass = fn ($status) => $status === 'paye' ? 'success' : ($status === 'echec' ? 'danger' : ($status === 'annule' ? 'secondary' : 'warning'));
 @endphp
 
 <div class="page-breadcrumb d-none d-sm-flex align-items-center mb-3">
@@ -237,6 +237,7 @@
                 <option value="en_attente" @selected(request('status') === 'en_attente')>En attente</option>
                 <option value="paye" @selected(request('status') === 'paye')>Payé</option>
                 <option value="echec" @selected(request('status') === 'echec')>Échoué</option>
+                <option value="annule" @selected(request('status') === 'annule')>Annulé</option>
             </select>
         </form>
     </div>
@@ -294,6 +295,7 @@
                                     <button class="btn btn-sm btn-outline-primary w-100" type="submit" title="Renvoyer le reçu à l’Admin et au Gestionnaire de l’école (notification et e-mail)"><i class="bi bi-send me-1"></i>Renvoyer le reçu</button>
                                 </form>
                             @endif
+                            @include('abonnements._annulation', ['paiement' => $paiement])
                         @endif
                     </td>
                 </tr>

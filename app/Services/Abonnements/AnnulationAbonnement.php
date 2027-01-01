@@ -32,21 +32,7 @@ class AnnulationAbonnement
             $note = 'Annulé le '.now()->format('d/m/Y').' : '.$motif;
 
             foreach ($paiements as $paiement) {
-                $changements = [
-                    'statut' => 'annule',
-                    'review_note' => mb_substr(trim(($paiement->review_note ? $paiement->review_note.' · ' : '').$note), 0, 1000),
-                    'reviewed_by' => $idUtilisateur,
-                    'reviewed_at' => now(),
-                ];
-                // Ce qui restait à verser ou à reverser pour ce paiement n'est plus dû ; ce qui a déjà été versé reste tracé.
-                if ($paiement->reverse_statut === 'en_attente') {
-                    $changements['reverse_statut'] = 'annule';
-                }
-                if (SchemaExiste::colonne('abonnement_paiements', 'commission_statut') && $paiement->commission_statut === 'a_verser') {
-                    $changements['commission_statut'] = 'annule';
-                }
-                $paiement->update($changements);
-                $this->adhesionDeNouveauDue($paiement);
+                $this->annulerLigne($paiement, $note, $idUtilisateur);
             }
             $abonnement->update(['statut' => 'annule']);
 
@@ -70,16 +56,86 @@ class AnnulationAbonnement
             return $paiements->count();
         });
 
-        // Preuves de dépôt (photos) : seulement celles du dossier des reçus d'abonnement.
-        foreach ($preuves as $url) {
+        $this->effacerPreuves($preuves);
+
+        return $nombre;
+    }
+
+    /**
+     * Depuis la liste des paiements : un paiement qui a créé un abonnement l'annule avec lui ; une tranche
+     * d'adhésion payée seule (sans abonnement) est annulée seule.
+     */
+    public function annulerPaiement(AbonnementPaiement $paiement, string $motif, int $idUtilisateur): int
+    {
+        if ($paiement->statut !== 'paye') {
+            throw new RuntimeException('Seul un paiement payé peut être annulé.');
+        }
+        $abonnement = $this->abonnementDe($paiement);
+        if ($abonnement && $abonnement->statut !== 'annule') {
+            return $this->annuler($abonnement, $motif, $idUtilisateur);
+        }
+
+        DB::transaction(function () use ($paiement, $motif, $idUtilisateur) {
+            $ligne = AbonnementPaiement::whereKey($paiement->id)->lockForUpdate()->firstOrFail();
+            $this->annulerLigne($ligne, 'Annulé le '.now()->format('d/m/Y').' : '.$motif, $idUtilisateur);
+        });
+
+        return 1;
+    }
+
+    /** Supprime un paiement annulé ; avec son abonnement s'il est annulé lui aussi. */
+    public function supprimerPaiement(AbonnementPaiement $paiement): int
+    {
+        if ($paiement->statut !== 'annule') {
+            throw new RuntimeException("Annulez d'abord le paiement : seul un paiement annulé peut être supprimé.");
+        }
+        $abonnement = $this->abonnementDe($paiement);
+        if ($abonnement && $abonnement->statut === 'annule') {
+            return $this->supprimer($abonnement);
+        }
+        $preuve = $paiement->preuve_url;
+        AbonnementPaiement::whereKey($paiement->id)->delete();
+        $this->effacerPreuves([$preuve]);
+
+        return 1;
+    }
+
+    private function abonnementDe(AbonnementPaiement $paiement): ?Abonnement
+    {
+        return $paiement->abonnement_id
+            ? Abonnement::find($paiement->abonnement_id)
+            : Abonnement::where('dernier_paiement_id', $paiement->id)->first();
+    }
+
+    private function annulerLigne(AbonnementPaiement $paiement, string $note, int $idUtilisateur): void
+    {
+        $changements = [
+            'statut' => 'annule',
+            'review_note' => mb_substr(trim(($paiement->review_note ? $paiement->review_note.' · ' : '').$note), 0, 1000),
+            'reviewed_by' => $idUtilisateur,
+            'reviewed_at' => now(),
+        ];
+        // Ce qui restait à verser ou à reverser pour ce paiement n'est plus dû ; ce qui a déjà été versé reste tracé.
+        if ($paiement->reverse_statut === 'en_attente') {
+            $changements['reverse_statut'] = 'annule';
+        }
+        if (SchemaExiste::colonne('abonnement_paiements', 'commission_statut') && $paiement->commission_statut === 'a_verser') {
+            $changements['commission_statut'] = 'annule';
+        }
+        $paiement->update($changements);
+        $this->adhesionDeNouveauDue($paiement);
+    }
+
+    /** Preuves de dépôt (photos) : seulement celles du dossier des reçus d'abonnement. */
+    private function effacerPreuves(array $urls): void
+    {
+        $dossier = realpath(public_path('uploads/subscription_receipts'));
+        foreach (array_filter($urls) as $url) {
             $chemin = realpath(public_path(ltrim((string) $url, '/')));
-            $dossier = realpath(public_path('uploads/subscription_receipts'));
             if ($chemin && $dossier && str_starts_with($chemin, $dossier.DIRECTORY_SEPARATOR) && is_file($chemin)) {
                 @unlink($chemin);
             }
         }
-
-        return $nombre;
     }
 
     /** Paiements de l'abonnement : ceux qui lui sont rattachés, et celui qui l'a créé. */
