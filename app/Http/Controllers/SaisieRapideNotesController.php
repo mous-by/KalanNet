@@ -193,6 +193,9 @@ class SaisieRapideNotesController extends EvaluationController
         }
 
         DB::transaction(function () use ($c, $data, $lignes, $user, $aValider, $periode, $libelleType, $aEnregistrer, &$resume, &$evaluationsTouchees) {
+            // Deux saisies simultanées sur la même classe (l'enseignant et l'école, deux onglets) passent l'une après
+            // l'autre : la seconde retrouve l'évaluation créée par la première au lieu d'en créer une en double.
+            DB::table('classe')->where('id_classe', $c['classe']->id_classe)->lockForUpdate()->value('id_classe');
             foreach ($aEnregistrer as $idMatiere => $notesEleves) {
                 $ligne = $lignes->get($idMatiere);
                 $eleves = $this->studentsForEvaluation($c['classe']->id_classe, $c['annee']->id_anneeScolaire, $idMatiere)->pluck('id_eleve')->map(fn ($id) => (int) $id)->all();

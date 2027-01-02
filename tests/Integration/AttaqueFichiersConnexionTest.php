@@ -38,8 +38,8 @@ class AttaqueFichiersConnexionTest extends IntegrationTestCase
         }
         $tenter('zaudit.cible@example.test')->assertStatus(429);
 
-        // Un même mot de passe essayé sur de nombreux comptes depuis une IP : bloqué après 30 échecs.
-        for ($i = 0; $i < 25; $i++) {
+        // Un même mot de passe essayé sur de nombreux comptes depuis une IP : bloqué après ECHECS_PAR_IP échecs.
+        for ($i = 0; $i < \App\Http\Controllers\Api\V1\AuthController::ECHECS_PAR_IP - 5; $i++) {
             $tenter("zaudit{$i}@example.test")->assertStatus(401);
         }
         $tenter('zaudit.autre@example.test')->assertStatus(429);
@@ -49,7 +49,7 @@ class AttaqueFichiersConnexionTest extends IntegrationTestCase
 
         // Web : même règle.
         $ipWeb = '192.0.2.'.random_int(1, 254);
-        for ($i = 0; $i < 30; $i++) {
+        for ($i = 0; $i < \App\Http\Controllers\AuthController::ECHECS_PAR_IP; $i++) {
             RateLimiter::hit('login-ip:'.$ipWeb, 900);
         }
         $this->withServerVariables(['REMOTE_ADDR' => $ipWeb])->post('/login', ['identifier' => 'zaudit@example.test', 'pwd' => 'x'])
@@ -61,12 +61,12 @@ class AttaqueFichiersConnexionTest extends IntegrationTestCase
         // Connexion directe : l'en-tête est écrit par l'attaquant, qui le change à chaque essai.
         $direct = fn (int $i) => $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])->withHeader('X-Forwarded-For', '10.9.0.'.$i)
             ->postJson('/api/v1/auth/login', ['identifier' => "zaudit.xff{$i}@example.test", 'pwd' => 'mauvais'])->status();
-        $this->assertContains(429, array_map($direct, range(1, 40)), 'Direct : un faux X-Forwarded-For contourne la limite par IP.');
+        $this->assertContains(429, array_map($direct, range(1, \App\Http\Controllers\Api\V1\AuthController::ECHECS_PAR_IP + 10)), 'Direct : un faux X-Forwarded-For contourne la limite par IP.');
 
         // Derrière un proxy interne : seule la dernière adresse (ajoutée par le proxy) compte.
         $proxy = fn (int $i) => $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.2'])->withHeader('X-Forwarded-For', '10.9.1.'.$i.', 198.51.100.50')
             ->postJson('/api/v1/auth/login', ['identifier' => "zaudit.proxy{$i}@example.test", 'pwd' => 'mauvais'])->status();
-        $this->assertContains(429, array_map($proxy, range(1, 40)), 'Proxy : un faux X-Forwarded-For contourne la limite par IP.');
+        $this->assertContains(429, array_map($proxy, range(1, \App\Http\Controllers\Api\V1\AuthController::ECHECS_PAR_IP + 10)), 'Proxy : un faux X-Forwarded-For contourne la limite par IP.');
     }
 
     public function test_un_compte_est_protege_meme_depuis_de_nombreuses_adresses(): void

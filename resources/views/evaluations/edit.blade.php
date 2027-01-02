@@ -146,7 +146,7 @@
                                     </td>
                                     <td class="fw-bold">{{ $line->eleve->prenom_eleve ?? '' }} {{ $line->eleve->nom_eleve ?? '' }}</td>
                                     <td>
-                                        <input type="number" name="note[]" class="form-control evaluation-note-input" min="0" max="{{ $maxNote }}" step="0.01" value="{{ old('note.'.$index, $line->note ?? 0) }}" required data-max-note="{{ $maxNote }}" @readonly(!$peutModifierNotes)>
+                                        <input type="number" name="note[]" class="form-control evaluation-note-input" min="0" max="{{ $maxNote }}" step="0.01" value="{{ old('note.'.$index, $line->note ?? 0) }}" required data-max-note="{{ $maxNote }}" data-enregistree="{{ $line->note !== null ? (float) $line->note : '' }}" data-ligne="{{ $line->id_ligneEvaluation }}" @readonly(!$peutModifierNotes)>
                                         <div class="invalid-feedback">La note doit être comprise entre 0 et {{ number_format($maxNote, 0, ',', ' ') }}.</div>
                                     </td>
                                 </tr>
@@ -236,14 +236,23 @@
                 // Case vide : pas d'envoi (une case vidée effacerait la note). Mettre 0 si l'élève a 0.
                 const vides = liste.filter((i) => i.value.trim() === '').length;
                 if (vides) { afficher('bi-info-circle', `${vides} case(s) vide(s) : saisissez une note (0 si besoin) pour que l'enregistrement reprenne.`, 'text-warning fw-semibold'); return Promise.resolve(); }
+                // Seules les notes changées depuis le dernier enregistrement partent (et celles encore vides en base) :
+                // une page restée ouverte ailleurs (autre onglet, téléphone) n'écrase pas ce qui a été saisi depuis.
+                const changees = liste.filter((i) => i.dataset.enregistree === '' || Number(i.dataset.enregistree) !== Number(i.value));
+                if (!changees.length) { sale = false; afficher('bi-cloud-check-fill', 'Tout est enregistré.', 'text-success'); return Promise.resolve(); }
+                const envoi = new FormData();
+                envoi.append('_token', form.querySelector('input[name="_token"]').value);
+                envoi.append('_method', 'PUT');
+                const envoyees = changees.map((i) => [i, i.value.trim()]);
+                envoyees.forEach(([i, v]) => { envoi.append('id_ligneEvaluation[]', i.dataset.ligne); envoi.append('note[]', v); });
                 afficher('bi-arrow-repeat', 'Enregistrement…');
                 sale = false;
                 enCours = fetch(form.action, {
-                    method: 'POST', body: new FormData(form), credentials: 'same-origin', keepalive: true,
+                    method: 'POST', body: envoi, credentials: 'same-origin', keepalive: true,
                     headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                 })
                     .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error((r.status === 419 || r.status === 401 ? 'votre session a expiré : rechargez la page (F5) et reconnectez-vous ; les notes non enregistrées restent à ressaisir.' : null) || (d.message && !d.errors ? d.message : Object.values(d.errors || {})[0]?.[0] || 'Enregistrement impossible.')); return d; })
-                    .then((d) => { saveButton?.classList.add('d-none'); return d; })
+                    .then((d) => { envoyees.forEach(([i, v]) => { i.dataset.enregistree = String(Number(v)); }); saveButton?.classList.add('d-none'); return d; })
                     .then((d) => afficher('bi-cloud-check-fill', `Enregistré à ${d.heure}.` + (d.message.includes('attente') ? ' En attente de validation avant bulletin.' : ''), 'text-success'))
                     .catch((e) => { sale = true; saveButton?.classList.remove('d-none'); afficher('bi-exclamation-triangle-fill', `Non enregistré : ${e.message}`, 'text-danger fw-semibold'); })
                     .finally(() => { enCours = null; if (aRefaire) { aRefaire = false; envoyer(); } });

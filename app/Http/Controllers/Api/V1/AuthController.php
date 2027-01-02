@@ -278,8 +278,12 @@ class AuthController extends Controller
         ]);
     }
 
-    /** Échecs tolérés par adresse IP en 15 minutes, tous identifiants confondus (contre l'essai d'un mot de passe sur de nombreux comptes). */
-    private const ECHECS_PAR_IP = 30;
+    /**
+     * Échecs tolérés par adresse IP en 15 minutes, tous identifiants confondus (contre l'essai d'un mot de passe sur de
+     * nombreux comptes). Assez haut pour une salle de formation ou une école derrière un seul accès Internet (des dizaines
+     * d'enseignants qui se trompent parfois) ; un compte reste protégé par ses propres limites (5 par IP, 10 en tout).
+     */
+    public const ECHECS_PAR_IP = 150;
 
     /** Échecs tolérés sur un même compte en 15 minutes, quelle que soit l'adresse IP. */
     private const ECHECS_PAR_COMPTE = 10;
