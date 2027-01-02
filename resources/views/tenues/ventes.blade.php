@@ -36,18 +36,31 @@
             @else
             <form method="POST" action="{{ route('tenues.encaisser') }}" id="form-encaisser">
                 @csrf
+                {{-- Filtre : nom ou matricule, et situation de la tenue. --}}
+                <div class="row g-2 mb-2">
+                    <div class="col-sm-7 col-md-5"><input type="search" id="filtre-eleve" class="form-control form-control-sm" placeholder="Rechercher un élève (nom, prénom ou matricule)"></div>
+                    <div class="col-sm-5 col-md-4">
+                        <select id="filtre-etat" class="form-select form-select-sm" data-sans-recherche>
+                            <option value="">Tous les élèves</option>
+                            <option value="non_prise">Tenue pas encore prise</option>
+                            <option value="reste">Reste à payer</option>
+                            <option value="payee">Payée</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3 small text-muted align-self-center" id="filtre-compte"></div>
+                </div>
                 <div class="table-responsive">
                     <table class="table table-sm align-middle">
                         <thead><tr>
                             @if($peutVendre)<th style="width:32px"><input type="checkbox" class="form-check-input" id="tout" aria-label="Tout cocher"></th>@endif
                             <th>Élève</th><th class="text-end">Prix</th><th class="text-end">Payé</th><th class="text-end">Reste</th>
-                            @if($peutVendre)<th style="width:150px">Montant reçu</th>@endif
+                            @if($peutVendre)<th style="width:150px">Montant reçu</th><th class="text-end" title="Ce qui restera à payer après ce paiement">Reliquat</th>@endif
                             <th></th>
                         </tr></thead>
                         <tbody>
                         @foreach($eleves as $e)
                             @php $solde = $e->vente && $e->reste <= 0; @endphp
-                            <tr class="{{ $solde ? 'table-success' : '' }}">
+                            <tr class="{{ $solde ? 'table-success' : '' }} ligne-eleve" data-nom="{{ \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($e->prenom_eleve.' '.$e->nom_eleve.' '.$e->nom_eleve.' '.$e->prenom_eleve.' '.$e->matricule)) }}" data-etat="{{ !$e->vente ? 'non_prise' : ($solde ? 'payee' : 'reste') }}">
                                 @if($peutVendre)
                                     <td>@unless($solde || $e->prix === null)<input type="checkbox" name="eleves[{{ $e->id_eleve }}][choisi]" value="1" class="form-check-input case">@endunless</td>
                                 @endif
@@ -63,6 +76,7 @@
                                     <td>@unless($solde || $e->prix === null)
                                         <input type="number" name="eleves[{{ $e->id_eleve }}][montant]" value="{{ (float) $e->reste }}" min="0" max="{{ (float) $e->reste }}" step="1" class="form-control form-control-sm montant" data-reste="{{ (float) $e->reste }}">
                                     @endunless</td>
+                                    <td class="text-end text-nowrap reliquat">@unless($solde || $e->prix === null)—@endunless</td>
                                 @endif
                                 <td class="text-end">@if($e->vente)<a href="{{ route('tenues.vente', $e->vente) }}" class="btn btn-sm btn-outline-primary" title="Détail, reçus, annulation"><i class="bi bi-eye"></i></a>@endif</td>
                             </tr>
@@ -161,12 +175,40 @@
             });
             if (total) total.textContent = t.toLocaleString('fr-FR');
         }
+        // Reliquat de chaque élève : reste à payer moins le montant reçu.
+        function reliquat(m) {
+            const cell = m.closest('tr').querySelector('.reliquat');
+            if (!cell) return;
+            const v = Math.max(0, (parseFloat(m.dataset.reste) || 0) - (parseFloat(m.value) || 0));
+            cell.textContent = v > 0 ? v.toLocaleString('fr-FR') : '0';
+            cell.className = 'text-end text-nowrap reliquat ' + (v > 0 ? 'text-danger' : 'text-success');
+        }
         const tout = document.getElementById('tout');
-        if (tout) tout.addEventListener('change', function () { form.querySelectorAll('.case').forEach(function (c) { c.checked = tout.checked; }); calculer(); });
+        // « Tout cocher » ne coche que les élèves affichés par le filtre.
+        if (tout) tout.addEventListener('change', function () { form.querySelectorAll('.ligne-eleve:not(.d-none) .case').forEach(function (c) { c.checked = tout.checked; }); calculer(); });
+        const filtre = document.getElementById('filtre-eleve'), etat = document.getElementById('filtre-etat'), compte = document.getElementById('filtre-compte');
+        const sansAccent = function (t) { return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); };
+        function filtrer() {
+            const q = sansAccent(filtre.value), e = etat.value;
+            let vus = 0, total = 0;
+            form.querySelectorAll('.ligne-eleve').forEach(function (tr) {
+                total++;
+                const ok = (!q || q.split(/\s+/).every(function (m) { return tr.dataset.nom.includes(m); })) && (!e || tr.dataset.etat === e);
+                tr.classList.toggle('d-none', !ok);
+                // Un élève masqué n'est pas encaissé par erreur.
+                const c = tr.querySelector('.case');
+                if (!ok && c) c.checked = false;
+                if (ok) vus++;
+            });
+            compte.textContent = (q || e) ? vus + ' élève(s) sur ' + total : '';
+            calculer();
+        }
+        if (filtre) { filtre.addEventListener('input', filtrer); etat.addEventListener('change', filtrer); }
         form.querySelectorAll('.case').forEach(function (c) { c.addEventListener('change', calculer); });
         // Taper un montant coche l'élève.
         form.querySelectorAll('.montant').forEach(function (m) {
-            m.addEventListener('input', function () { const c = m.closest('tr').querySelector('.case'); if (c) c.checked = true; calculer(); });
+            m.addEventListener('input', function () { const c = m.closest('tr').querySelector('.case'); if (c) c.checked = true; reliquat(m); calculer(); });
+            reliquat(m);
         });
         form.addEventListener('submit', function (e) {
             if (!form.querySelector('.case:checked')) { e.preventDefault(); alert('Cochez au moins un élève.'); }

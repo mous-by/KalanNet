@@ -12,6 +12,25 @@ class Classe extends Model
     protected $primaryKey = 'id_classe';
     public $timestamps = false;
 
+    /** Listes de classes : ordre alphabétique par défaut (voir TriParDefautBuilder). */
+    public function newEloquentBuilder($query)
+    {
+        return new \App\Support\Eloquent\TriParDefautBuilder($query);
+    }
+
+    /**
+     * Ordre alphabétique, les nombres dans l'ordre naturel : « 2ème année »
+     * avant « 10ème année », puis les noms sans numéro (CP, Petite section…).
+     */
+    public function trierParDefaut($requete): void
+    {
+        if ($requete->getQuery()->getConnection()->getDriverName() === 'mysql') {
+            $requete->orderByRaw('CAST(classe.nom_classe AS UNSIGNED) = 0, CAST(classe.nom_classe AS UNSIGNED), classe.nom_classe, classe.id_classe');
+        } else {
+            $requete->orderBy('classe.nom_classe')->orderBy('classe.id_classe');
+        }
+    }
+
     /** Maîtres d'une classe du Jardin (pas de matières, donc pas de ligneclasse). */
     public function maitres()
     {

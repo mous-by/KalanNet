@@ -309,7 +309,9 @@
                             <th>{{ __('finances.th_telephone') }}</th>
                             <th>{{ __('finances.th_montant_total') }}</th>
                             <th>{{ __('finances.th_montant_reste') }}</th>
+                            <th>{{ __('finances.th_mois_payes') }}</th>
                             <th>{{ __('finances.th_montant_a_payer') }}</th>
+                            <th title="{{ __('finances.reliquat_aide') }}">{{ __('finances.th_reliquat') }}</th>
                         </tr>
                     </thead>
                     <tbody id="resultat_periode_tableau">
@@ -323,6 +325,8 @@
                                 <td colspan="3"><span class="badge bg-info text-dark">{{ __('finances.pris_en_charge_etat') }}</span></td>
                                 <td>@devise($row->montant_total)</td>
                                 <td>@devise($row->reste_a_payer)</td>
+                                <td>—</td>
+                                <td>—</td>
                                 <td>—</td>
                             </tr>
                             @else
@@ -376,17 +380,27 @@
                                     <input type="text" name="autre_personne_telephone[]" class="form-control form-control-sm mt-2 other-phone d-none autre-tel" placeholder="{{ __('finances.payer_phone_placeholder') }}">
                                 </td>
                                 <td>@devise($row->montant_total)</td>
-                                <td class="reste-cell" data-original-reste="{{ $row->reste_a_payer }}">
-                                    <span class="current-reste">@devise($row->reste_a_payer)</span>
+                                <td class="reste-cell" data-original-reste="{{ $row->reste_a_payer }}">@devise($row->reste_a_payer)</td>
+                                <td style="min-width:170px;">
+                                    {{-- Mois payés : choisis par le caissier, imprimés sur le reçu. --}}
+                                    <select name="mois_payes[{{ $row->eleve->id_eleve }}][]" class="form-select form-select-sm mois-payes" multiple data-placeholder="{{ __('finances.mois_payes_choisir') }}" aria-label="{{ __('finances.th_mois_payes') }}">
+                                        @foreach($moisOptions ?? [] as $cleMois => $nomMois)
+                                            <option value="{{ $cleMois }}">{{ $nomMois }}</option>
+                                        @endforeach
+                                    </select>
                                 </td>
                                 <td>
                                     <input type="number" name="montant_recu[]" class="form-control montant_recu" min="1" step="any" inputmode="numeric" max="{{ $row->reste_a_payer }}" value="{{ $row->a_payer_maintenant }}" style="min-width:110px;">
+                                </td>
+                                {{-- Reliquat : ce qui restera à payer après ce paiement. --}}
+                                <td class="reliquat-cell text-nowrap">
+                                    <span class="current-reste">@devise(max(0, $row->reste_a_payer - $row->a_payer_maintenant))</span>
                                 </td>
                             </tr>
                             @endif
                         @empty
                             <tr>
-                                <td colspan="9" class="text-center text-muted py-4">{{ $isPublicSchool ? __('finances.empty_coop_students') : __('finances.empty_type_students') }}</td>
+                                <td colspan="11" class="text-center text-muted py-4">{{ $isPublicSchool ? __('finances.empty_coop_students') : __('finances.empty_type_students') }}</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -415,7 +429,7 @@
                 <div class="modal-body">
                     <p class="mb-2">{{ __('finances.confirm_intro') }}</p>
                     <table class="table table-sm table-bordered align-middle mb-2">
-                        <thead><tr><th>{{ __('finances.th_eleve') }}</th><th>{{ __('finances.th_payeur_court') }}</th><th class="text-end">{{ __('finances.th_montant_court') }}</th></tr></thead>
+                        <thead><tr><th>{{ __('finances.th_eleve') }}</th><th>{{ __('finances.th_payeur_court') }}</th><th>{{ __('finances.th_mois_payes') }}</th><th class="text-end">{{ __('finances.th_montant_court') }}</th></tr></thead>
                         <tbody id="recapPaiementLignes"></tbody>
                     </table>
                     <div class="d-flex justify-content-between fs-5 fw-bold border-top pt-2">
@@ -445,6 +459,7 @@
         'amountInvalid' => __('finances.amount_invalid'),
         'amountTooHigh' => __('finances.amount_too_high'),
         'payerMissing' => __('finances.payer_missing'),
+        'moisMissing' => __('finances.mois_payes_manquant'),
         'saving' => __('finances.saving'),
     ];
 @endphp
@@ -539,14 +554,15 @@ document.addEventListener('DOMContentLoaded', function () {
         const recalculate = function() {
             const row = input.closest('tr');
             const resteCell = row.querySelector('.reste-cell');
-            if (!resteCell) return;
+            const reliquatCell = row.querySelector('.reliquat-cell');
+            if (!resteCell || !reliquatCell) return;
             
             const originalReste = parseFloat(resteCell.dataset.originalReste) || 0;
             const typedAmount = parseFloat(input.value) || 0;
             const newReste = Math.max(0, originalReste - typedAmount);
             
             const formatted = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: i18n.deviseDecimales, maximumFractionDigits: i18n.deviseDecimales }).format(newReste) + ' ' + i18n.deviseSymbole;
-            const span = resteCell.querySelector('.current-reste');
+            const span = reliquatCell.querySelector('.current-reste');
             if (span) {
                 span.innerText = formatted;
                 if (newReste === 0) {
@@ -558,6 +574,7 @@ document.addEventListener('DOMContentLoaded', function () {
         };
 
         input.addEventListener('input', recalculate);
+        recalculate();
         // Taper un montant coche l'élève ; l'effacer le décoche.
         input.addEventListener('input', function () {
             const check = input.closest('tr').querySelector('.row-check');
@@ -617,9 +634,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (montant <= 0) erreurs.push(i18n.amountInvalid.replace(':nom', nom));
                 else if (montant > reste + 0.001) erreurs.push(i18n.amountTooHigh.replace(':nom', nom).replace(':reste', formatMontant(reste)));
                 if (!payeur) erreurs.push(i18n.payerMissing.replace(':nom', nom));
-                ligne.classList.toggle('table-danger', montant <= 0 || montant > reste + 0.001 || !payeur);
+                // Le mois payé doit figurer sur le reçu : le caissier le choisit.
+                const selectMois = ligne.querySelector('.mois-payes');
+                const mois = selectMois ? Array.from(selectMois.selectedOptions).map(function (o) { return o.text; }) : [];
+                const sansMois = !!(selectMois && selectMois.options.length && !mois.length);
+                if (sansMois) erreurs.push(i18n.moisMissing.replace(':nom', nom));
+                ligne.classList.toggle('table-danger', montant <= 0 || montant > reste + 0.001 || !payeur || sansMois);
                 total += montant;
-                lignes.push({ nom, payeur, montant });
+                lignes.push({ nom, payeur, montant, mois: mois.join(', ') });
             });
             if (!lignes.length) erreurs.push(i18n.noneSelected);
             if (erreurs.length) {
@@ -637,10 +659,10 @@ document.addEventListener('DOMContentLoaded', function () {
             corps.innerHTML = '';
             lignes.forEach(function (l) {
                 const tr = document.createElement('tr');
-                [l.nom, l.payeur, formatMontant(l.montant)].forEach(function (texte, i) {
+                [l.nom, l.payeur, l.mois || '—', formatMontant(l.montant)].forEach(function (texte, i) {
                     const td = document.createElement('td');
                     td.textContent = texte;
-                    if (i === 2) td.className = 'text-end fw-semibold';
+                    if (i === 3) td.className = 'text-end fw-semibold';
                     tr.appendChild(td);
                 });
                 corps.appendChild(tr);

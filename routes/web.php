@@ -513,6 +513,9 @@ Route::middleware(['auth'])->group(function () {
     Route::put('/configuration/ecoles/{id}', [ConfigurationController::class, 'updateEcole'])->name('configuration.ecoles.update');
     Route::get('/configuration/ecoles/{id}/suppression', [ConfigurationController::class, 'confirmerSuppressionEcole'])->name('configuration.ecoles.suppression');
     Route::delete('/configuration/ecoles/{id}', [ConfigurationController::class, 'destroyEcole'])->name('configuration.ecoles.destroy');
+    // Réinitialisation des élèves (après une formation) : SupAdmin seulement.
+    Route::get('/configuration/ecoles/{id}/reinitialisation', [ConfigurationController::class, 'confirmerReinitialisationEleves'])->whereNumber('id')->name('configuration.ecoles.reinitialisation');
+    Route::post('/configuration/ecoles/{id}/reinitialiser-eleves', [ConfigurationController::class, 'reinitialiserEleves'])->whereNumber('id')->name('configuration.ecoles.reinitialiser');
 
     // Config pays (examens nationaux) — Admin limité à son propre pays, SupAdmin à tous
     Route::get('/configuration/pays', [ConfigurationController::class, 'paysConfig'])->name('configuration.pays');

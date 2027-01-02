@@ -20,7 +20,7 @@
             <tr class="total"><td colspan="3">Total de la vente</td><td class="r">{{ \App\Support\Devise::format((float) $vente->montant_total, $ecole) }}</td></tr>
             <tr class="total"><td colspan="3">Montant de ce paiement</td><td class="r">{{ \App\Support\Devise::format((float) $paiement->montant, $ecole) }}</td></tr>
             <tr><td colspan="3">Total payé à ce jour</td><td class="r">{{ \App\Support\Devise::format($payeApres, $ecole) }}</td></tr>
-            <tr class="total"><td colspan="3">Reste à payer</td><td class="r">{{ \App\Support\Devise::format($reste, $ecole) }}</td></tr>
+            <tr class="total"><td colspan="3">Reliquat (reste à payer)</td><td class="r">{{ \App\Support\Devise::format($reste, $ecole) }}</td></tr>
         </tfoot>
     </table>
 

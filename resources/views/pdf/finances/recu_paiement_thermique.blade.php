@@ -32,6 +32,9 @@
         <tr><td>{{ __('finances.th_eleve') }}</td><td class="right">{{ $paiement->eleve?->prenom_eleve }} {{ $paiement->eleve?->nom_eleve }}</td></tr>
         <tr><td>{{ __('finances.label_classe') }}</td><td class="right">{{ $paiement->classe?->nom_classe }}</td></tr>
         <tr><td>{{ __('finances.th_motif') }}</td><td class="right">{{ $paiement->motif }}</td></tr>
+        @if($moisPayes = \App\Support\MoisPayes::libelle($paiement->mois_payes))
+        <tr><td>{{ __('finances.th_mois_payes') }}</td><td class="right"><strong>{{ $moisPayes }}</strong></td></tr>
+        @endif
         <tr><td>{{ __('finances.th_payeur') }}</td><td class="right">{{ $paiement->nom_payeur }}</td></tr>
         <tr><td>{{ __('finances.th_telephone') }}</td><td class="right">{{ $paiement->telephone }}</td></tr>
     </table>
@@ -41,6 +44,12 @@
             <td>{{ __('finances.total_paye') }}</td>
             <td class="right amount">{{ \App\Support\Devise::format((float) ($paiement->montant_paye ?? $paiement->montant), $paiement->ecole ?? null) }}</td>
         </tr>
+        @if(isset($reliquat) && $reliquat !== null)
+        <tr>
+            <td>{{ __('finances.th_reliquat') }}</td>
+            <td class="right amount">{{ $reliquat > 0 ? \App\Support\Devise::format((float) $reliquat, $paiement->ecole ?? null) : __('finances.reliquat_solde') }}</td>
+        </tr>
+        @endif
     </table>
     <div class="line"></div>
     <div class="center">

@@ -136,6 +136,10 @@ class TenueScolaireController extends Controller
         }
         abort_if($recus === [], 404);
 
+        if ($request->query('format') === 'thermique') {
+            return Pdf::loadView('pdf.tenues.recus_thermique', ['ecole' => $ecole, 'recus' => $recus])->setPaper(self::PAPIER_THERMIQUE)->stream('recus-tenue-ticket.pdf');
+        }
+
         return Pdf::loadView('pdf.tenues.recus', ['ecole' => $ecole, 'recus' => $recus])->setPaper('a5')->stream('recus-tenue.pdf');
     }
 
@@ -201,11 +205,18 @@ class TenueScolaireController extends Controller
         return back()->with('success', 'Tenue annulée pour cet élève.');
     }
 
-    public function recu(int $id)
+    /** Rouleau de 80 mm (même format que le ticket des frais scolaires). */
+    private const PAPIER_THERMIQUE = [0, 0, 226.77, 650];
+
+    public function recu(Request $request, int $id)
     {
         $ecole = $this->ecole('tenues_apercu');
         $paiement = $this->paiementDeLEcole($ecole, $id);
         $vente = $this->venteDeLEcole($ecole, (int) $paiement->id_vente);
+        if ($request->query('format') === 'thermique') {
+            return Pdf::loadView('pdf.tenues.recus_thermique', ['ecole' => $ecole, 'recus' => [$this->donneesRecu($paiement, $vente)]])
+                ->setPaper(self::PAPIER_THERMIQUE)->stream('recu-tenue-ticket-'.self::numeroRecu($paiement).'.pdf');
+        }
         $pdf = Pdf::loadView('pdf.tenues.recu', ['ecole' => $ecole] + $this->donneesRecu($paiement, $vente))->setPaper('a5');
 
         return $pdf->stream('recu-tenue-'.self::numeroRecu($paiement).'.pdf');

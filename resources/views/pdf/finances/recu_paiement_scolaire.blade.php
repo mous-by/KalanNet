@@ -34,7 +34,13 @@
         <tr><th>{{ __('finances.th_eleve') }}</th><td>{{ $paiement->eleve?->prenom_eleve }} {{ $paiement->eleve?->nom_eleve }}</td></tr>
         <tr><th>{{ __('finances.label_classe') }}</th><td>{{ $paiement->classe?->nom_classe }}</td></tr>
         <tr><th>{{ __('finances.th_echeance') }}</th><td>{{ $paiement->echeance?->libelle ?? $paiement->motif }}</td></tr>
+        @if($moisPayes = \App\Support\MoisPayes::libelle($paiement->mois_payes))
+        <tr><th>{{ __('finances.th_mois_payes') }}</th><td><strong>{{ $moisPayes }}</strong></td></tr>
+        @endif
         <tr><th>{{ __('finances.th_montant_paye') }}</th><td><strong>{{ \App\Support\Devise::format($paiement->montant_paye ?? $paiement->montant, $paiement->ecole ?? null) }}</strong></td></tr>
+        @if(isset($reliquat) && $reliquat !== null)
+        <tr><th>{{ __('finances.th_reliquat') }}</th><td><strong>{{ $reliquat > 0 ? \App\Support\Devise::format($reliquat, $paiement->ecole ?? null) : __('finances.reliquat_solde') }}</strong></td></tr>
+        @endif
         <tr><th>{{ __('finances.th_payeur') }}</th><td>{{ $paiement->nom_payeur }} {{ $paiement->telephone ? ' - '.$paiement->telephone : '' }}</td></tr>
         <tr><th>{{ __('finances.th_mode_reglement') }}</th><td>{{ \App\Support\ModeReglement::libelle($paiement->mode_reglement) }}</td></tr>
     </table>

@@ -211,6 +211,44 @@ class ConfigurationController extends Controller
         return redirect()->route('configuration.ecoles')->with('success', __('configuration.eco_suppression_faite', ['nom' => $nom]));
     }
 
+    /** Pour la fenêtre de confirmation : ce que la réinitialisation des élèves effacera (JSON). */
+    public function confirmerReinitialisationEleves(int $id)
+    {
+        $this->authorizeSupAdminOnly();
+        $ecole = Ecole::withoutGlobalScopes()->findOrFail($id);
+        $this->authorizeEcoleMutation($ecole);
+
+        return response()->json([
+            'nom' => $ecole->nomEcole,
+            'inventaire' => app(\App\Services\Ecoles\ReinitialisationEleves::class)->inventaire($ecole),
+        ]);
+    }
+
+    /**
+     * Efface les élèves de l'école et tout ce qui les concerne (après une
+     * formation, avant de réimporter) ; classes, matières, enseignants et
+     * comptes restent. Il faut retaper le nom exact de l'école.
+     */
+    public function reinitialiserEleves(Request $request, int $id)
+    {
+        $this->authorizeSupAdminOnly();
+        $ecole = Ecole::withoutGlobalScopes()->findOrFail($id);
+        $this->authorizeEcoleMutation($ecole);
+
+        $saisi = Str::lower(trim((string) $request->input('confirmation')));
+        if ($saisi === '' || $saisi !== Str::lower(trim((string) $ecole->nomEcole))) {
+            return redirect()->route('configuration.ecoles')
+                ->with('error', __('configuration.eco_reinit_nom_incorrect'));
+        }
+
+        $resultat = app(\App\Services\Ecoles\ReinitialisationEleves::class)->reinitialiser($ecole);
+
+        return redirect()->route('configuration.ecoles')->with('success', __('configuration.eco_reinit_faite', [
+            'nom' => $ecole->nomEcole,
+            'caisse' => \App\Support\Devise::format($resultat['caisse'], $ecole),
+        ]));
+    }
+
     /**
      * Configuration par pays des examens nationaux (App\Support\ExamenNational) :
      * un Admin ne voit/modifie que le pays de sa propre ecole (c'est lui qui

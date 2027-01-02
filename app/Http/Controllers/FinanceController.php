@@ -121,8 +121,11 @@ class FinanceController extends Controller
             );
         }
         $newRef = $this->nextPaiementReference();
+        // Mois de l'année scolaire, pour que le caissier choisisse le ou les mois payés.
+        $moisOptions = !empty($filters['id_annee']) ? \App\Support\MoisPayes::options(AnneeScolaire::find($filters['id_annee'])) : [];
 
         return view('finances.paiements', compact(
+            'moisOptions',
             'paiements',
             'classes',
             'annees',
@@ -806,6 +809,9 @@ class FinanceController extends Controller
             'parent_id' => 'nullable|array',
             'autre_personne_nom' => 'nullable|array',
             'autre_personne_telephone' => 'nullable|array',
+            'mois_payes' => 'nullable|array',
+            'mois_payes.*' => 'nullable|array',
+            'mois_payes.*.*' => 'nullable|string|max:7',
         ], [
             'alert.required' => 'Cochez au moins un élève avant de valider.',
             'date_paiement.before_or_equal' => 'La date du paiement ne peut pas être dans le futur.',
@@ -828,6 +834,8 @@ class FinanceController extends Controller
                 'parent_id' => $data['parent_id'][$index] ?? null,
                 'autre_personne_nom' => $data['autre_personne_nom'][$index] ?? null,
                 'autre_personne_telephone' => $data['autre_personne_telephone'][$index] ?? null,
+                // Mois payés choisis par le caissier, par élève.
+                'mois_payes' => $data['mois_payes'][(int) $eleveId] ?? [],
             ];
         }
 

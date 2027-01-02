@@ -6,6 +6,8 @@ use App\Models\AnneeScolaire;
 use App\Models\EcheancePaiement;
 use App\Models\Paiement;
 use App\Models\PlanPaiement;
+use App\Models\Planification;
+use App\Support\CasSocial;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Endroid\QrCode\Builder\Builder;
 use Endroid\QrCode\Writer\PngWriter;
@@ -64,7 +66,48 @@ class PaiementEleveReportService
         return ['pdf.finances.recu_paiement_scolaire', [
             'paiement' => $paiement,
             'ecole' => $paiement->eleve?->ecole,
+            'reliquat' => $this->reliquatApres($paiement),
         ]];
+    }
+
+    /**
+     * Reliquat : ce qui restait à payer juste après ce paiement (les paiements
+     * suivants ne changent pas un reçu déjà remis). Null quand on ne connaît pas
+     * le montant dû (paiement annulé, sans formule ni plan).
+     */
+    public function reliquatApres(Paiement $paiement): ?float
+    {
+        if ($paiement->statut !== null && $paiement->statut !== 'valide') {
+            return null;
+        }
+        $valides = fn ($q) => $q->where(fn ($w) => $w->whereNull('statut')->orWhere('statut', 'valide'))
+            ->where('idEcole', $paiement->idEcole)
+            ->where('id_paiement', '<=', $paiement->id_paiement);
+
+        if ($paiement->id_planification && $paiement->id_eleve && $paiement->id_annee) {
+            $planification = Planification::withoutGlobalScopes()->find($paiement->id_planification);
+            if (!$planification) {
+                return null;
+            }
+            $paye = (float) $valides(Paiement::withoutGlobalScopes()
+                ->where('id_eleve', $paiement->id_eleve)
+                ->where('id_planification', $paiement->id_planification)
+                ->where('id_annee', $paiement->id_annee))
+                ->sum(DB::raw('COALESCE(montant_paye, montant, 0)'));
+
+            return max(0, round(CasSocial::montantDu($planification, (int) $paiement->id_eleve, (int) $paiement->id_annee) - $paye, 2));
+        }
+
+        $plan = $paiement->echeance?->planPaiement;
+        if ($plan) {
+            $paye = (float) $valides(Paiement::withoutGlobalScopes()
+                ->whereIn('echeance_id', $plan->echeances()->pluck('id')))
+                ->sum(DB::raw('COALESCE(montant_paye, montant, 0)'));
+
+            return max(0, round((float) $plan->montant_final - $paye, 2));
+        }
+
+        return null;
     }
 
     /**
@@ -99,7 +142,7 @@ class PaiementEleveReportService
     /** Vue et données du ticket thermique d'un paiement (avec son code QR). */
     private function vueRecuThermique(Paiement $paiement): array
     {
-        $paiement->loadMissing(['eleve.ecole', 'classe', 'encaissement']);
+        $paiement->loadMissing(['eleve.ecole', 'classe', 'encaissement', 'echeance.planPaiement']);
         $ecole = $paiement->eleve?->ecole;
         $qrPayload = implode('|', [
             'KALANNET',
@@ -121,6 +164,7 @@ class PaiementEleveReportService
             'paiement' => $paiement,
             'ecole' => $ecole,
             'qrCode' => 'data:image/png;base64,' . base64_encode($qr->getString()),
+            'reliquat' => $this->reliquatApres($paiement),
         ]];
     }
 

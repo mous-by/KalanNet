@@ -100,7 +100,35 @@ class TenueScolaireTest extends IntegrationTestCase
         $this->get("/tenues/ventes/{$vente->id}")->assertOk()->assertSee('Soldée');
         $this->get('/tenues/paiements/'.$paiement->id.'/recu')->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->get('/tenues/recus?ids='.implode(',', $recus))->assertOk();
+        // Ticket thermique (80 mm), seul ou en lot.
+        $this->get('/tenues/paiements/'.$paiement->id.'/recu?format=thermique')->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->get('/tenues/recus?format=thermique&ids='.implode(',', $recus))->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->encaisser(100)->assertSessionHasErrors('eleves');
+    }
+
+    public function test_reliquat_filtre_et_ticket(): void
+    {
+        $this->prix(8000);
+        $q = ['id_annee' => $this->eleve->id_annee, 'id_classe' => $this->eleve->id_classe];
+        // Liste : filtre des élèves et colonne Reliquat.
+        $this->get(route('tenues.ventes', $q))->assertOk()->assertSee('id="filtre-eleve"', false)->assertSee('Reliquat');
+        $this->encaisser(3000)->assertSessionHasNoErrors();
+        $vente = DB::table('tenues_ventes')->where('id_eleve', $this->eleve->id_eleve)->first();
+        $paiement = DB::table('tenues_paiements')->where('id_vente', $vente->id)->first();
+        // Après l'encaissement : reçu A5 ou ticket au choix.
+        $this->get(route('tenues.ventes', $q))->assertSee('Ticket thermique')->assertSee('format=thermique', false);
+        $this->get("/tenues/ventes/{$vente->id}")->assertOk()->assertSee('Reliquat après ce paiement')
+            ->assertSee(route('tenues.recu', ['id' => $paiement->id, 'format' => 'thermique']), false);
+
+        // Ticket : reliquat de 5 000 après ce paiement, même si l'élève paie plus tard.
+        $this->post("/tenues/ventes/{$vente->id}/paiements", ['montant' => 5000])->assertSessionHasNoErrors();
+        $controleur = app(\App\Http\Controllers\TenueScolaireController::class);
+        $ecole = \App\Models\Ecole::find($this->ecole);
+        $donnees = (fn ($p) => $this->donneesRecu($p, $this->venteDeLEcole($ecole, (int) $p->id_vente)))->call($controleur, $paiement);
+        $this->assertSame(5000.0, $donnees['reste']);
+        $html = view('pdf.tenues.recus_thermique', ['ecole' => $ecole, 'recus' => [$donnees]])->render();
+        $this->assertStringContainsString('Reliquat (reste à payer)', $html);
+        $this->assertMatchesRegularExpression('/5[\s\x{202F}\x{00A0}.]?000/u', $html);
     }
 
     public function test_sans_prix_puis_tenue_payee_plus_tard(): void

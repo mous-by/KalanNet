@@ -49,9 +49,23 @@
             <div class="card-body">
                 <form method="POST" action="{{ route('tenues.payer', $vente->id) }}" class="d-flex gap-2">
                     @csrf
-                    <input type="number" name="montant" class="form-control" required min="1" max="{{ $reste }}" step="1" value="{{ (float) $reste }}">
+                    <input type="number" name="montant" id="montant-tenue" class="form-control" required min="1" max="{{ $reste }}" step="1" value="{{ (float) $reste }}" data-reste="{{ (float) $reste }}">
                     <button class="btn btn-success text-nowrap" data-confirm="Enregistrer ce paiement ?"><i class="bi bi-check2"></i> Encaisser</button>
                 </form>
+                <div class="small mt-2">Reliquat après ce paiement : <strong id="reliquat-tenue">{{ $f(0) }}</strong></div>
+                @push('scripts')
+                <script>
+                    (function () {
+                        const m = document.getElementById('montant-tenue'), r = document.getElementById('reliquat-tenue');
+                        const maj = function () {
+                            const v = Math.max(0, (parseFloat(m.dataset.reste) || 0) - (parseFloat(m.value) || 0));
+                            r.textContent = v > 0 ? v.toLocaleString('fr-FR') : '0 — soldé';
+                            r.className = v > 0 ? 'text-danger' : 'text-success';
+                        };
+                        m.addEventListener('input', maj); maj();
+                    })();
+                </script>
+                @endpush
             </div>
         </div>
         @endif
@@ -70,7 +84,8 @@
                             <div class="small text-danger">Annulé : {{ $p->motif_annulation }}</div>
                         @else
                             <div class="d-flex flex-wrap gap-2 mt-1">
-                                <a href="{{ route('tenues.recu', $p->id) }}" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="bi bi-printer"></i> Reçu</a>
+                                <a href="{{ route('tenues.recu', $p->id) }}" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="bi bi-printer"></i> Reçu A5</a>
+                                <a href="{{ route('tenues.recu', ['id' => $p->id, 'format' => 'thermique']) }}" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="bi bi-receipt"></i> Ticket</a>
                                 @if($peutAnnuler)
                                 <form method="POST" action="{{ route('tenues.paiement.annuler', $p->id) }}" class="d-flex gap-1" data-confirm="Annuler ce paiement ?" data-confirm-danger="1">
                                     @csrf

@@ -22,6 +22,7 @@ class Paiement extends Model
         'annule_par',
         'motif_annulation',
         'motif',
+        'mois_payes',
         'id_classe',
         'id_annee',
         'id_trimestre',

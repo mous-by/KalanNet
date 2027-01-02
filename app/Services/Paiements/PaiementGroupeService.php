@@ -123,6 +123,7 @@ class PaiementGroupeService
             'mode_reglement' => $mode,
             'statut' => 'valide',
             'motif' => $motif,
+            'mois_payes' => \App\Support\MoisPayes::normaliser($ligne['mois_payes'] ?? [], $this->moisDeLAnnee($idAnnee)),
             'id_classe' => $idClasse,
             'id_annee' => $idAnnee,
             'id_trimestre' => $entete['id_trimestre'],
@@ -166,6 +167,14 @@ class PaiementGroupeService
         $caisse->save();
 
         return (int) $paiement->id_paiement;
+    }
+
+    /** @var array<int, array<string, string>> mois de chaque année, pour ne pas les recalculer à chaque ligne */
+    private array $moisParAnnee = [];
+
+    private function moisDeLAnnee(int $idAnnee): array
+    {
+        return $this->moisParAnnee[$idAnnee] ??= \App\Support\MoisPayes::options(\App\Models\AnneeScolaire::find($idAnnee));
     }
 
     public function reste(int $eleveId, Planification $planification, int $anneeId): float

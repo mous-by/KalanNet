@@ -107,6 +107,9 @@ class FinanceController extends WebFinanceController
             'rows.*.parent_id' => 'nullable',
             'rows.*.autre_personne_nom' => 'nullable|string|max:100',
             'rows.*.autre_personne_telephone' => 'nullable|string|max:20',
+            // Mois payés (« 2026-10 »…), facultatifs : imprimés sur le reçu.
+            'rows.*.mois_payes' => 'nullable|array',
+            'rows.*.mois_payes.*' => 'nullable|string|max:7',
         ], [
             'date_paiement.before_or_equal' => 'La date du paiement ne peut pas être dans le futur.',
         ]);

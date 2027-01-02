@@ -12,6 +12,17 @@ class Enseignant extends Model
     protected $primaryKey = 'id_enseignant';
     public $timestamps = false;
 
+    /** Listes d'enseignants : ordre alphabétique par défaut (voir TriParDefautBuilder). */
+    public function newEloquentBuilder($query)
+    {
+        return new \App\Support\Eloquent\TriParDefautBuilder($query);
+    }
+
+    public function trierParDefaut($requete): void
+    {
+        $requete->orderBy('enseignants.nom_prenom_enseignant')->orderBy('enseignants.id_enseignant');
+    }
+
     protected $fillable = [
         'nom_prenom_enseignant',
         'genre_enseignant',

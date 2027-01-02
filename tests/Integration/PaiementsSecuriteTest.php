@@ -109,6 +109,42 @@ class PaiementsSecuriteTest extends IntegrationTestCase
         $this->assertSame(2, $this->payes());
     }
 
+    public function test_mois_payes_choisis_par_le_caissier_sur_le_recu(): void
+    {
+        $session = ['idEcole' => $this->eleve->id_ecole];
+        $options = \App\Support\MoisPayes::options(\App\Models\AnneeScolaire::find($this->eleve->id_annee));
+        [$premier, $deuxieme] = array_slice(array_keys($options), 0, 2);
+
+        // La page de paiement propose les mois de l'année scolaire.
+        $this->actingAs($this->admin)->withSession($session + ['finances_paiements_filters' => [
+            'id_classe' => $this->eleve->id_classe, 'id_annee' => $this->eleve->id_annee,
+        ]])->get('/finances/paiements')->assertOk()->assertSee('mois_payes['.$this->eleve->id_eleve.'][]', false)->assertSee($options[$premier]);
+
+        // Mois inconnu ignoré ; les mois choisis sont gardés dans l'ordre.
+        $this->actingAs($this->admin)->withSession($session)->post('/finances/paiements/groupes', $this->envoi([
+            'mois_payes' => [$this->eleve->id_eleve => [$deuxieme, '1999-01', $premier]],
+        ]))->assertSessionHas('success');
+        $paiement = \App\Models\Paiement::where('id_eleve', $this->eleve->id_eleve)->where('id_planification', $this->frais->id_planification)->latest('id_paiement')->first();
+        $this->assertSame($premier.','.$deuxieme, $paiement->mois_payes);
+
+        $libelle = \App\Support\MoisPayes::libelle($paiement->mois_payes);
+        $service = app(\App\Services\Paiements\PaiementEleveReportService::class);
+        foreach (['vueRecuThermique', 'vueRecu'] as $vue) {
+            $html = view(...(fn ($p) => $this->{$vue}($p))->call($service, $paiement))->render();
+            $this->assertStringContainsString('Mois payé', $html);
+            $this->assertStringContainsString(e($libelle), $html);
+        }
+
+        // Application mobile : mêmes mois, facultatifs.
+        $api = ['rows' => [[
+            'id_eleve' => $this->eleve->id_eleve, 'id_planification' => $this->frais->id_planification,
+            'montant_recu' => 1000, 'parent_id' => null, 'mois_payes' => [$deuxieme],
+        ]]] + $this->envoi();
+        unset($api['alert'], $api['id_eleve'], $api['id_planification'], $api['motif'], $api['montant_recu'], $api['parent_id']);
+        $this->withToken($this->admin->createToken('test')->plainTextToken)->postJson('/api/v1/finances/paiements/groupes', $api)->assertCreated();
+        $this->assertSame($deuxieme, \App\Models\Paiement::where('id_eleve', $this->eleve->id_eleve)->latest('id_paiement')->value('mois_payes'));
+    }
+
     public function test_date_future_et_depassement_refuses_avec_le_nom_de_l_eleve(): void
     {
         $session = ['idEcole' => $this->eleve->id_ecole];

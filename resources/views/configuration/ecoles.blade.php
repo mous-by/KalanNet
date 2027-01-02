@@ -90,6 +90,14 @@
                                                 <button class="btn btn-light btn-sm p-2" data-bs-toggle="modal" data-bs-target="#ecoleEditModal{{ $ecole->idEcole }}" title="{{ __('configuration.modifier') }}">
                                                     <i class="bx bx-edit text-warning fs-5"></i>
                                                 </button>
+                                                {{-- Réinitialisation des élèves (après une formation) : même confirmation. --}}
+                                                <form action="{{ route('configuration.ecoles.reinitialiser', $ecole->idEcole) }}" method="POST" class="d-inline js-supprimer-ecole" data-textes="reinit" data-inventaire="{{ route('configuration.ecoles.reinitialisation', $ecole->idEcole) }}">
+                                                    @csrf
+                                                    <input type="hidden" name="confirmation" value="">
+                                                    <button type="submit" class="btn btn-light btn-sm p-2" title="{{ __('configuration.eco_reinit_action') }}">
+                                                        <i class="bx bx-reset text-secondary fs-5"></i>
+                                                    </button>
+                                                </form>
                                                 {{-- Suppression définitive : fenêtre de confirmation (inventaire + nom à retaper). --}}
                                                 <form action="{{ route('configuration.ecoles.destroy', $ecole->idEcole) }}" method="POST" class="d-inline js-supprimer-ecole" data-inventaire="{{ route('configuration.ecoles.suppression', $ecole->idEcole) }}">
                                                     @csrf
@@ -154,6 +162,18 @@
                     'incorrect' => __('configuration.eco_suppression_nom_incorrect'),
                     'chargement' => __('configuration.eco_suppression_chargement'),
         ];
+        $i18nReinitEleves = [
+                    'titre' => __('configuration.eco_reinit_titre'),
+                    'irreversible' => __('configuration.eco_reinit_irreversible'),
+                    'intro' => __('configuration.eco_reinit_intro'),
+                    'vide' => __('configuration.eco_reinit_vide'),
+                    'conserve' => __('configuration.eco_reinit_conserve'),
+                    'retaper' => __('configuration.eco_suppression_retaper', ['nom' => '__NOM__']),
+                    'bouton' => __('configuration.eco_reinit_bouton'),
+                    'annuler' => __('configuration.annuler'),
+                    'incorrect' => __('configuration.eco_reinit_nom_incorrect'),
+                    'chargement' => __('configuration.eco_suppression_chargement'),
+        ];
     @endphp
     <script>
         // Suppression d'une école : fenêtre SweetAlert avec l'inventaire de ce qui
@@ -162,7 +182,7 @@
             formulaire.addEventListener('submit', function (event) {
                 if (formulaire.dataset.confirme === '1') return;
                 event.preventDefault();
-                const i18n = @json($i18nSuppressionEcole);
+                const i18n = formulaire.dataset.textes === 'reinit' ? @json($i18nReinitEleves) : @json($i18nSuppressionEcole);
                 const echapper = (texte) => String(texte).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
                 fetch(formulaire.dataset.inventaire, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
