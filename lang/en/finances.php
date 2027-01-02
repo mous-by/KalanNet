@@ -50,6 +50,8 @@ return [
     'mois_payes_choisir' => 'Choose the month(s)',
     'mois_payes_manquant' => 'Choose the month(s) paid by :nom.',
     'mois_payes_tous' => 'Tick a month for all students:',
+    'formule_deduite' => 'Class fee plan: it will be saved in the student\'s record when paying.',
+    'eleves_sans_formule' => '{1} :n student has no fee plan for this class: choose it in their record (Students → Edit), or open the tab of their plan:|[2,*] :n students have no fee plan for this class: choose it in their record (Students → Edit), or open the tab of their plan:',
     'tranches_soldees' => ':soldees/:total installment(s) settled',
     'tranche_avant_le' => ':libelle: :montant F before :date',
     'tranche_en_retard' => '(overdue)',

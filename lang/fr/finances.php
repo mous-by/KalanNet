@@ -50,6 +50,8 @@ return [
     'mois_payes_choisir' => 'Choisir le ou les mois',
     'mois_payes_manquant' => 'Choisissez le ou les mois payés par :nom.',
     'mois_payes_tous' => 'Cocher un mois pour tous les élèves :',
+    'formule_deduite' => 'Formule de la classe : elle sera enregistrée dans la fiche de l\'élève au paiement.',
+    'eleves_sans_formule' => '{1} :n élève n\'a pas de formule de paiement pour cette classe : choisissez-la dans sa fiche (Élèves → Modifier), ou ouvrez l\'onglet de sa formule :|[2,*] :n élèves n\'ont pas de formule de paiement pour cette classe : choisissez-la dans leur fiche (Élèves → Modifier), ou ouvrez l\'onglet de leur formule :',
     'tranches_soldees' => ':soldees/:total tranche(s) soldée(s)',
     'tranche_avant_le' => ':libelle : :montant F avant le :date',
     'tranche_en_retard' => '(en retard)',

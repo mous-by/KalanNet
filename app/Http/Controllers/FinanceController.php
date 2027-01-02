@@ -122,10 +122,12 @@ class FinanceController extends Controller
         }
         $newRef = $this->nextPaiementReference();
         // Mois de l'année scolaire, pour que le caissier choisisse le ou les mois payés.
+        $elevesSansFormule = $this->elevesSansFormule;
         $moisOptions = !empty($filters['id_annee']) ? \App\Support\MoisPayes::options(AnneeScolaire::find($filters['id_annee'])) : [];
 
         return view('finances.paiements', compact(
             'moisOptions',
+            'elevesSansFormule',
             'paiements',
             'classes',
             'annees',
@@ -1830,6 +1832,9 @@ class FinanceController extends Controller
         return $this->reportService->legacyXlsx($paiements);
     }
 
+    /** Élèves de la dernière liste de paiement sans formule de leur classe (plusieurs possibles) : à compléter dans leur fiche. */
+    protected array $elevesSansFormule = [];
+
     protected function legacyPaymentRows(int $classeId, int $anneeId, string $typePlanification = '', bool $isPublicSchool = false)
     {
         $idEcole = (int) session('idEcole');
@@ -1869,12 +1874,15 @@ class FinanceController extends Controller
                 ->map(fn ($payments) => $payments->keyBy('id_planification')->map(fn ($payment) => (float) $payment->total_paye));
         }
 
+        // Ligne d'inscription de l'année : celle de la classe d'abord (un élève changé de classe peut n'avoir que l'ancienne).
         $inscriptions = DB::table('ligne_inscription')
-            ->where('id_classe', $classeId)
             ->where('id_annee', $anneeId)
             ->whereIn('id_eleve', $students->pluck('id_eleve'))
             ->get()
+            ->sortByDesc(fn ($ligne) => (int) $ligne->id_classe === $classeId)
+            ->unique('id_eleve')
             ->keyBy('id_eleve');
+        $this->elevesSansFormule = [];
         $subventionnes = \App\Support\SubventionEtat::elevesPrisEnCharge($anneeId, $students->pluck('id_eleve')->map(fn ($id) => (int) $id)->all());
 
         return $students->map(function ($student) use ($inscriptions, $planifications, $cooperativePlanification, $isPublicSchool, $typePlanification, $anneeId, $trancheService, $subventionnes, $paidByStudentAndPlan) {
@@ -1901,12 +1909,29 @@ class FinanceController extends Controller
             if (!$planification && $isPublicSchool) {
                 $planification = $cooperativePlanification;
             }
+            // Élève sans formule de cette classe (aucune, ou celle d'une autre classe après un changement) :
+            // la seule formule possible de la classe pour l'onglet choisi ; sinon il est signalé, pas caché en silence.
+            $formuleDeduite = false;
+            if (!$planification && !$isPublicSchool) {
+                $possibles = $planifications->filter(fn ($p) => $this->legacyPlanType($p->motif) !== 'cooperative'
+                    && $this->legacyPlanMatchesType($p->motif, $typePlanification));
+                if ($possibles->count() === 1) {
+                    $planification = $possibles->first();
+                    $formuleDeduite = true;
+                } else {
+                    if ($possibles->isNotEmpty()) {
+                        $this->elevesSansFormule[] = trim($student->prenom_eleve . ' ' . $student->nom_eleve);
+                    }
+
+                    return null;
+                }
+            }
             if (!$planification || !$this->legacyPlanMatchesType($planification->motif, $typePlanification)) {
                 return null;
             }
 
             // Cas social « Autre » : le frais fixé par l'école remplace la formule.
-            $casSocial = \App\Support\CasSocial::aUnFrais($inscription);
+            $casSocial = \App\Support\CasSocial::aUnFrais($inscription) && (int) $inscription->id_planification === (int) $planification->id_planification;
             $total = \App\Support\CasSocial::montantPourLigne($planification, $inscription);
             $paid = $planification
                 ? (float) ($paidByStudentAndPlan->get((int) $student->id_eleve, collect())->get((int) $planification->id_planification, 0.0))
@@ -1932,6 +1957,7 @@ class FinanceController extends Controller
                 'a_payer_maintenant' => min($remaining, (float) ($tranche['courante']['reste'] ?? $remaining)),
                 // Frais payés en totalité par l'État : pas de paiement parent.
                 'pris_en_charge_etat' => false,
+                'formule_deduite' => $formuleDeduite,
                 'cas_social' => $casSocial ? $inscription->cas_social_nature : null,
                 'row_class' => $tranche
                     ? $trancheService->delayClass($tranche)

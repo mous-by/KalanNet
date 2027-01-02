@@ -247,6 +247,13 @@
 
     <div class="card theme-card w-100 mt-4">
         <div class="card-body">
+            @if(!empty($elevesSansFormule))
+                {{-- Élèves sans formule de cette classe et plusieurs formules possibles : à choisir dans leur fiche. --}}
+                <div class="alert alert-warning py-2">
+                    <i class="bi bi-exclamation-triangle me-1"></i>{{ trans_choice('finances.eleves_sans_formule', count($elevesSansFormule), ['n' => count($elevesSansFormule)]) }}
+                    <span class="fw-semibold">{{ implode(', ', array_slice($elevesSansFormule, 0, 15)) }}{{ count($elevesSansFormule) > 15 ? '…' : '' }}</span>
+                </div>
+            @endif
             <ul class="nav nav-tabs finance-tabs mb-3" id="userTabs" role="tablist">
                 <li class="nav-item" role="presentation">
                         <a class="nav-link @if($selectedType === '') active @endif" href="#" data-filter-type="">{{ __('finances.tab_tous') }}</a>
@@ -338,6 +345,9 @@
                                 </td>
                                 <td>
                                     <input type="text" name="motif[]" value="{{ $isPublicSchool ? __('finances.th_cooperative') : $row->planification->motif }}" class="form-control form-control-sm">
+                                    @if($row->formule_deduite ?? false)
+                                        <div class="small mt-1 text-muted"><i class="bi bi-info-circle"></i> {{ __('finances.formule_deduite') }}</div>
+                                    @endif
                                     @if($row->cas_social)
                                         <div class="small mt-1"><span class="badge bg-warning text-dark">{{ __('eleves.cas_social_badge', ['nature' => $row->cas_social]) }}</span></div>
                                     @endif

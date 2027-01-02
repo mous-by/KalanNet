@@ -166,7 +166,35 @@ class PaiementGroupeService
         $caisse->montant_net = (float) $caisse->montant_net + $montant;
         $caisse->save();
 
+        $this->rattacherFormule((int) $eleve->id_eleve, $idClasse, $idAnnee, $planification);
+
         return (int) $paiement->id_paiement;
+    }
+
+    /**
+     * Élève payé sur une formule de sa classe alors que sa fiche n'en avait pas (ou celle d'une autre
+     * classe) : la formule est enregistrée dans son inscription de l'année, pour les paiements suivants.
+     */
+    private function rattacherFormule(int $eleveId, int $idClasse, int $idAnnee, Planification $planification): void
+    {
+        // École publique : la coopérative sert déjà par défaut, rien à enregistrer.
+        if (str_contains(mb_strtolower((string) $planification->motif), 'coop')) {
+            return;
+        }
+        $lignes = DB::table('ligne_inscription')->where('id_eleve', $eleveId)->where('id_annee', $idAnnee)->get();
+        $ligne = $lignes->firstWhere('id_classe', $idClasse) ?? $lignes->first();
+        if (!$ligne) {
+            DB::table('ligne_inscription')->insert(['id_eleve' => $eleveId, 'id_classe' => $idClasse, 'id_annee' => $idAnnee,
+                'id_planification' => $planification->id_planification, 'date_inscription' => now()->toDateString()]);
+
+            return;
+        }
+        $formuleDeLaClasse = $ligne->id_planification
+            && Planification::whereKey($ligne->id_planification)->where('id_classe', $idClasse)->where('id_annee', $idAnnee)->exists();
+        if (!$formuleDeLaClasse) {
+            DB::table('ligne_inscription')->where('id_inscription', $ligne->id_inscription)->where('id_eleve', $eleveId)
+                ->update(['id_classe' => $idClasse, 'id_planification' => $planification->id_planification, 'montant_cas_social' => null]);
+        }
     }
 
     /** @var array<int, array<string, string>> mois de chaque année, pour ne pas les recalculer à chaque ligne */

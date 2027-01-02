@@ -50,6 +50,8 @@ return [
     'mois_payes_choisir' => 'اختر الشهر أو الأشهر',
     'mois_payes_manquant' => 'اختر الشهر أو الأشهر المدفوعة لـ :nom.',
     'mois_payes_tous' => 'اختيار شهر لجميع التلاميذ:',
+    'formule_deduite' => 'صيغة القسم: ستسجل في ملف التلميذ عند الدفع.',
+    'eleves_sans_formule' => '{1} :n تلميذ ليست له صيغة دفع لهذا القسم: اخترها في ملفه أو افتح تبويب صيغته:|[2,*] :n تلاميذ ليست لهم صيغة دفع لهذا القسم: اخترها في ملفاتهم أو افتح تبويب صيغتهم:',
     'tranches_soldees' => 'تمت تسوية :soldees/:total قسط',
     'tranche_avant_le' => ':libelle : :montant فرنك قبل :date',
     'tranche_en_retard' => '(متأخر)',
