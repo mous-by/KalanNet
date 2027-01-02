@@ -402,6 +402,16 @@
             </li>
         @endif
 
+        {{-- Liste des candidats au BAC (maquette de saisie des examens) : lycées qui ont une classe de Terminale. --}}
+        @if(session('idEcole') && \App\Http\Controllers\CandidatsBacController::autorise($user) && \App\Support\CandidatsBacDonnees::ecoleConcernee((int) session('idEcole')))
+            <li>
+                <a href="{{ route('candidats-bac.index') }}">
+                    <div class="parent-icon"><i class="bi bi-mortarboard"></i></div>
+                    <div class="menu-title">Candidats au BAC</div>
+                </a>
+            </li>
+        @endif
+
         {{-- Évaluations communes reçues de l'académie / du CAP : Admin et Gestionnaire. --}}
         @if(!$sansObjet('evaluations_communes') && in_array($user->droit, ['Admin', 'Gestionnaire'], true) && \App\Http\Controllers\EvaluationCommuneController::autorise($user))
             <li>

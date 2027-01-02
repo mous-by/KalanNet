@@ -401,6 +401,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/candidats-def', [\App\Http\Controllers\CandidatsDefController::class, 'index'])->name('candidats-def.index');
     Route::post('/candidats-def', [\App\Http\Controllers\CandidatsDefController::class, 'store'])->name('candidats-def.store');
     Route::get('/candidats-def/fichier', [\App\Http\Controllers\CandidatsDefController::class, 'fichier'])->name('candidats-def.fichier');
+    Route::get('/candidats-bac', [\App\Http\Controllers\CandidatsBacController::class, 'index'])->name('candidats-bac.index');
+    Route::post('/candidats-bac', [\App\Http\Controllers\CandidatsBacController::class, 'store'])->name('candidats-bac.store');
+    Route::get('/candidats-bac/fichier', [\App\Http\Controllers\CandidatsBacController::class, 'fichier'])->name('candidats-bac.fichier');
     Route::get('/territoire/propositions-passage', [\App\Http\Controllers\PropositionPassageController::class, 'territoire'])->name('territoire.propositions-passage');
     Route::get('/territoire/propositions-passage/{id}', [\App\Http\Controllers\PropositionPassageController::class, 'show'])->whereNumber('id')->name('territoire.propositions-passage.show');
     Route::post('/territoire/propositions-passage/{id}/decision', [\App\Http\Controllers\PropositionPassageController::class, 'decider'])->whereNumber('id')->name('territoire.propositions-passage.decider');
