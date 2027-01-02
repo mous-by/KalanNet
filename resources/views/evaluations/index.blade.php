@@ -116,6 +116,8 @@
                 <i class="bi bi-lightning-charge-fill"></i>
                 <span>Saisie rapide des notes</span>
             </button>
+        @endif
+        @if(\App\Http\Controllers\SaisieConduiteController::autorise(auth()->user()))
             <button type="button" class="btn btn-sm btn-info text-white fw-semibold d-inline-flex align-items-center gap-1 shadow-sm me-1" data-bs-toggle="modal" data-bs-target="#saisieConduiteModal" title="Notes de conduite de toute une classe, à la suite">
                 <i class="bi bi-person-check-fill"></i>
                 <span>Saisie des notes de conduite</span>
@@ -229,6 +231,8 @@
     </div>
     @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('evaluation_modification'))
         @include('evaluations.partials.saisie-rapide')
+    @endif
+    @if(\App\Http\Controllers\SaisieConduiteController::autorise(auth()->user()))
         @include('evaluations.partials.saisie-conduite')
     @endif
 @endsection

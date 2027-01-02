@@ -22,6 +22,14 @@ use Illuminate\Validation\ValidationException;
  */
 class FournituresController extends Controller
 {
+    /** Montant de la garantie : permission « Modifier le montant de la garantie des fournitures » (Admin par défaut, délégable). */
+    private static function peutRegler(): bool
+    {
+        $user = Auth::user();
+
+        return $user && ($user->droit === 'SupAdmin' || $user->userHasPermission('fournitures_montant'));
+    }
+
     private function autoriser(): void
     {
         $user = Auth::user();
@@ -166,7 +174,7 @@ class FournituresController extends Controller
     /** Montant de la garantie de l'école active, réglé par son Admin (ou le SupAdmin). Vide = montant par défaut. */
     public function reglerMontant(Request $request)
     {
-        abort_unless(in_array(Auth::user()?->droit, ['SupAdmin', 'Admin'], true), 403);
+        abort_unless(self::peutRegler(), 403, 'Permission insuffisante.');
         $data = $request->validate(['montant_garantie' => 'nullable|numeric|min:0|max:1000000']);
         $idEcole = (int) session('idEcole');
         abort_unless($idEcole, 404);
@@ -193,7 +201,7 @@ class FournituresController extends Controller
         $remises = self::remises($eleves->pluck('id_eleve'));
         $garanties = RemiseFournitures::garanties($eleves->pluck('id_eleve'));
         $montantGarantie = RemiseFournitures::montantGarantie($idEcole ? (int) $idEcole : null);
-        $peutRegler = in_array(Auth::user()->droit, ['SupAdmin', 'Admin'], true);
+        $peutRegler = self::peutRegler();
         $peutEncaisser = RemiseFournitures::peutEncaisser();
 
         return view('fournitures.classe', compact('classes', 'annees', 'idAnnee', 'classe', 'eleves', 'remises', 'garanties', 'montantGarantie', 'peutEncaisser', 'peutRegler'));

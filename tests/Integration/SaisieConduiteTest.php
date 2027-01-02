@@ -67,4 +67,24 @@ class SaisieConduiteTest extends IntegrationTestCase
             $this->getJson(route('evaluations.saisie-conduite.charger', ['id_classe' => $fondamental1] + $choix))->assertStatus(422);
         }
     }
+
+    public function test_enseignant_sans_la_permission_de_conduite(): void
+    {
+        $prof = $this->compte('enseignant');
+        $ecole = (int) $prof->idEcole;
+        DB::table('abonnements')->where('ecole_id', $ecole)->update(['statut' => 'actif', 'fin_at' => now()->addDay()]);
+        $ids = DB::table('permissions')->whereIn('name', ['evaluation_apercu', 'evaluation_modification'])->pluck('id');
+        DB::table('user_permission')->where('user_id', $prof->idUtilisateur)->delete();
+        DB::table('user_permission')->insert($ids->map(fn ($id) => ['user_id' => $prof->idUtilisateur, 'permission_id' => $id])->all());
+        $this->actingAs($prof->fresh())->withSession(['idEcole' => $ecole]);
+
+        // Il saisit ses notes (saisie rapide), mais pas la conduite de toute la classe.
+        $this->get('/evaluations')->assertOk()->assertSee('saisieRapideModal', false)->assertDontSee('saisieConduiteModal', false);
+        $this->getJson(route('evaluations.saisie-conduite.charger', ['id_classe' => 1, 'id_annee_scolaire' => 1, 'id_trimestre' => 1]))->assertForbidden();
+
+        // Déléguée par l'Admin : le bouton apparaît.
+        DB::table('user_permission')->insert(['user_id' => $prof->idUtilisateur, 'permission_id' => DB::table('permissions')->where('name', 'conduite_saisie')->value('id')]);
+        $this->actingAs($prof->fresh())->withSession(['idEcole' => $ecole]);
+        $this->get('/evaluations')->assertOk()->assertSee('saisieConduiteModal', false);
+    }
 }

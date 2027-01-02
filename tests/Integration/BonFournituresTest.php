@@ -115,4 +115,31 @@ class BonFournituresTest extends IntegrationTestCase
         $this->post(route('fournitures.montant'), ['montant_garantie' => ''])->assertSessionHas('success');
         $this->assertNull(DB::table('ecole')->where('idEcole', 1)->value('montant_garantie_fournitures'));
     }
+
+    public function test_montant_de_garantie_par_permission_delegable(): void
+    {
+        $g = $this->compte('Gestionnaire');
+        $ecole = (int) $g->idEcole;
+        DB::table('abonnements')->where('ecole_id', $ecole)->update(['statut' => 'actif', 'fin_at' => now()->addDay()]);
+        $perm = (int) DB::table('permissions')->where('name', 'fournitures_montant')->value('id');
+        $dossier = (int) DB::table('permissions')->where('name', 'eleves_dossier')->value('id');
+        DB::table('user_permission')->where('user_id', $g->idUtilisateur)->delete();
+        DB::table('user_permission')->insert(['user_id' => $g->idUtilisateur, 'permission_id' => $dossier]);
+        $this->actingAs($g->fresh())->withSession(['idEcole' => $ecole]);
+
+        // Sans la permission : pas de réglage, refusé.
+        $this->get(route('fournitures.classe'))->assertOk()->assertDontSee('name="montant_garantie"', false);
+        $this->post(route('fournitures.montant'), ['montant_garantie' => 4000])->assertForbidden();
+
+        // Déléguée par l'Admin : le gestionnaire règle le montant.
+        DB::table('user_permission')->insert(['user_id' => $g->idUtilisateur, 'permission_id' => $perm]);
+        $this->actingAs($g->fresh())->withSession(['idEcole' => $ecole]);
+        $this->get(route('fournitures.classe'))->assertOk()->assertSee('name="montant_garantie"', false);
+        $this->post(route('fournitures.montant'), ['montant_garantie' => 4000])->assertSessionHas('success');
+        $this->assertSame(4000.0, (float) DB::table('ecole')->where('idEcole', $ecole)->value('montant_garantie_fournitures'));
+
+        // L'Admin l'a par défaut (donnée à tous les Admin par la migration).
+        $admin = \App\Models\User::withoutGlobalScopes()->where('droit', 'Admin')->first();
+        $this->assertTrue($admin->userHasPermission('fournitures_montant'));
+    }
 }

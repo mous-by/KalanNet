@@ -1740,8 +1740,9 @@ class ConfigurationController extends Controller
                     'abonnements_configuration',
                     'abonnements_validation',
                 ])
-                // Modifier un appel de présence : l'Admin seul par défaut, il le délègue à qui il veut.
-                ->when($user->droit === 'Gestionnaire', fn ($query) => $query->where('name', '!=', 'controle_modification'))
+                // Modifier un appel de présence, garantie des fournitures, conduite : l'Admin seul par défaut,
+                // il les délègue à qui il veut.
+                ->when($user->droit === 'Gestionnaire', fn ($query) => $query->whereNotIn('name', ['controle_modification', 'fournitures_montant', 'conduite_saisie']))
                 ->distinct()
                 ->pluck('name')
                 ->all();

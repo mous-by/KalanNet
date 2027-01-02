@@ -21,10 +21,15 @@ class SaisieConduiteController extends EvaluationController
 {
     public const SUR = 20;
 
+    /** Permission « Saisir les notes de conduite » : l'Admin par défaut, il la délègue (pas aux enseignants d'office). */
+    public static function autorise(?\App\Models\User $user): bool
+    {
+        return $user && ($user->droit === 'SupAdmin' || $user->userHasPermission('conduite_saisie'));
+    }
+
     private function autoriser(): void
     {
-        $user = Auth::user();
-        abort_unless($user && ($user->droit === 'SupAdmin' || $user->userHasPermission('evaluation_modification')), 403, 'Permission insuffisante.');
+        abort_unless(self::autorise(Auth::user()), 403, 'Permission insuffisante.');
     }
 
     private function choix(Request $request): array
