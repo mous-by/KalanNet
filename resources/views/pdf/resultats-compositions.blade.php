@@ -41,7 +41,7 @@
     <h1>RÉSULTATS DES COMPOSITIONS DU {{ $titreTrimestre }}</h1>
     <h2>{{ $e['classe'] }} : Moyenne des moyennes : {{ $f($page['moyenne_des_moyennes']) }} / {{ $page['sur'] }} <span style="font-weight: normal;">— Année scolaire {{ $annee }}</span></h2>
     @if($matieres === [])
-        <p class="vide">Aucune note de composition n'est enregistrée pour ce trimestre.</p>
+        <p class="vide">Aucune note de composition n'est enregistrée pour {{ !empty($mensuel) ? 'ce mois' : 'ce trimestre' }}.</p>
     @else
         <table class="t">
             <thead>

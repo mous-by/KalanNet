@@ -96,13 +96,41 @@ class ResultatsTrimestrielsTest extends IntegrationTestCase
         $this->assertSame(['effectif' => 1, 'ont_compose' => 1, 'moyenne_obtenue' => 1, 'taux' => 100.0], $r['statistiques']['ZT Allemand']['T']);
         $this->assertSame(1, $r['statistiques']['Moyenne générale']['F']['moyenne_obtenue']);
 
-        $pdf = $this->get(route('pedagogie.resultats-trimestriels.pdf', ['document' => 'compositions', 'id_annee' => $this->annee, 'id_trimestre' => 1, 'classes' => [$classe]]))->assertOk();
+        $pdf = $this->get(route('pedagogie.resultats-trimestriels.pdf', ['document' => 'compositions', 'id_annee' => $this->annee, 'periode_compo' => 'T1', 'classes' => [$classe]]))->assertOk();
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+    }
+
+    public function test_resultats_des_compositions_d_un_mois(): void
+    {
+        // Fondamental II : composition du mois de novembre ; celle d'octobre ne compte pas.
+        [$classe, $m, $e] = $this->classe('ZT 9e B', 'fondamentale2', ['ZT Maths' => [2, 0]], [['Awa', 'Féminin', null], ['Ali', 'Masculin', null]]);
+        $this->note($classe, $m['ZT Maths'], $e['Awa'], 15, 'composition', 11);
+        $this->note($classe, $m['ZT Maths'], $e['Awa'], 4, 'composition', 10);
+        $this->note($classe, $m['ZT Maths'], $e['Ali'], 7, 'composition', 11);
+        $r = ResultatsCompositions::calculer(Classe::find($classe), $this->annee, 1, 11);
+        $this->assertEqualsWithDelta(15.0, $r['eleves'][$e['Awa']]->moyenne, 0.001);
+        $this->assertSame(1, $r['groupes']['Total']['moyenne_obtenue']);
+
+        // Fondamental I : moyenne des notes du mois (NT10), sur 10.
+        [$classe1, $m1, $e1] = $this->classe('ZT 2e A', 'fondamentale1', ['ZT Lecture' => [1, 0]], [['Fanta', 'Féminin', null]]);
+        $this->note($classe1, $m1['ZT Lecture'], $e1['Fanta'], 6, 'nt10', 11);
+        $this->note($classe1, $m1['ZT Lecture'], $e1['Fanta'], 8, 'nt10', 11);
+        $r1 = ResultatsCompositions::calculer(Classe::find($classe1), $this->annee, 1, 11);
+        $this->assertSame(10, $r1['sur']);
+        $this->assertEqualsWithDelta(7.0, $r1['eleves'][$e1['Fanta']]->moyenne, 0.001);
+
+        $this->get(route('pedagogie.resultats-trimestriels'))->assertOk()->assertSee('Composition du mois')->assertSee('value="M11"', false);
+        // Composition du mois : Fondamental I seulement ; le Fondamental II seul est refusé, au trimestre il passe.
+        $this->get(route('pedagogie.resultats-trimestriels.pdf', ['document' => 'compositions', 'id_annee' => $this->annee, 'periode_compo' => 'M11', 'classes' => [$classe]]))->assertSessionHasErrors('classes');
+        $this->get(route('pedagogie.resultats-trimestriels'))->assertSee('(trimestre seulement)');
+        $pdf = $this->get(route('pedagogie.resultats-trimestriels.pdf', ['document' => 'compositions', 'id_annee' => $this->annee, 'periode_compo' => 'M11', 'classes' => [$classe, $classe1]]))->assertOk();
         $this->assertStringStartsWith('%PDF', $pdf->getContent());
     }
 
     public function test_moyenne_trimestrielle(): void
     {
-        [$classe, $m, $e] = $this->classe('ZT 3e A', 'fondamentale1', ['ZT Calcul' => [1, 0]],
+        // 6e année : compositions mensuelles et trimestre, sur 10.
+        [$classe, $m, $e] = $this->classe('ZT 6e A', 'fondamentale1', ['ZT Calcul' => [1, 0]],
             [['Fanta', 'Féminin', null], ['Issa', 'Masculin', null], ['Oumar', 'Masculin', null]]);
         foreach (['Fanta' => 8, 'Issa' => 5, 'Oumar' => 8] as $prenom => $n) {
             $this->note($classe, $m['ZT Calcul'], $e[$prenom], $n, 'nt10', 10); // note du mois (NT10)
@@ -117,8 +145,21 @@ class ResultatsTrimestrielsTest extends IntegrationTestCase
         // Fanta et Oumar ex æquo premiers, Issa troisième.
         $this->assertSame([1, 1, 3], [$fanta->rang, $r['lignes'][$e['Oumar']]->rang, $r['lignes'][$e['Issa']]->rang]);
 
-        $this->get(route('pedagogie.resultats-trimestriels'))->assertOk()->assertSee('ZT 3e A')->assertSee('Moyenne trimestrielle');
-        $pdf = $this->get(route('pedagogie.resultats-trimestriels.pdf', ['document' => 'moyenne', 'id_annee' => $this->annee, 'id_trimestre' => 1, 'mois1' => 10, 'mois2' => 11, 'classes' => [$classe]]))->assertOk();
+        // Fondamental II : sur 20 ; une autre classe du Fondamental I n'a pas de moyenne trimestrielle.
+        [$f2, $mf2, $ef2] = $this->classe('ZT 8e C', 'fondamentale2', ['ZT Maths' => [2, 0]], [['Kadia', 'Féminin', null]]);
+        $this->note($f2, $mf2['ZT Maths'], $ef2['Kadia'], 14, 'composition', 10);
+        $rf2 = MoyenneTrimestrielle::calculer(Classe::find($f2), $this->annee, 1, 10, 11);
+        $this->assertSame(20, $rf2['sur']);
+        $this->assertEqualsWithDelta(14.0, $rf2['lignes'][$ef2['Kadia']]->mois1, 0.001);
+        // Moy. test = moyenne des deux mois ; moyenne générale = (Moy. test + trimestre) ÷ 2.
+        $kadia = $rf2['lignes'][$ef2['Kadia']];
+        $this->assertEqualsWithDelta(14.0, $kadia->test, 0.001);
+        $this->assertEqualsWithDelta($kadia->trimestre === null ? 14.0 : (14.0 + $kadia->trimestre) / 2, $kadia->generale, 0.001);
+        [$f1] = $this->classe('ZT 3e A', 'fondamentale1', [], []);
+        $this->get(route('pedagogie.resultats-trimestriels.pdf', ['document' => 'moyenne', 'id_annee' => $this->annee, 'id_trimestre' => 1, 'classes' => [$f1]]))->assertNotFound();
+
+        $this->get(route('pedagogie.resultats-trimestriels'))->assertOk()->assertSee('ZT 6e A')->assertSee('ZT 8e C')->assertSee('Moyenne trimestrielle');
+        $pdf = $this->get(route('pedagogie.resultats-trimestriels.pdf', ['document' => 'moyenne', 'id_annee' => $this->annee, 'id_trimestre' => 1, 'mois1' => 10, 'mois2' => 11, 'classes' => [$classe, $f2]]))->assertOk();
         $this->assertStringStartsWith('%PDF', $pdf->getContent());
     }
 
@@ -126,11 +167,11 @@ class ResultatsTrimestrielsTest extends IntegrationTestCase
     {
         $this->assertSame('1er trimestre', ResultatsTrimestrielsController::libelleTrimestre('1 trimestre'));
         $this->assertSame('2e trimestre', ResultatsTrimestrielsController::libelleTrimestre('2 trimestre'));
-        // Une classe d'une autre école n'est pas servie ; une classe du Fondamental II n'a pas de moyenne trimestrielle.
+        // Une classe d'une autre école n'est pas servie ; le secondaire n'a pas ces documents du fondamental.
         $autre = (int) DB::table('classe')->insertGetId(['nom_classe' => 'ZT 9e X', 'ordreEnseignement' => 'fondamentale2', 'idEcole' => $this->ecole + 100000]);
         $this->get(route('pedagogie.resultats-trimestriels.pdf', ['document' => 'compositions', 'id_annee' => $this->annee, 'id_trimestre' => 1, 'classes' => [$autre]]))->assertNotFound();
-        [$f2] = $this->classe('ZT 7e B', 'fondamentale2', [], []);
-        $this->get(route('pedagogie.resultats-trimestriels.pdf', ['document' => 'moyenne', 'id_annee' => $this->annee, 'id_trimestre' => 1, 'classes' => [$f2]]))->assertNotFound();
+        [$lycee] = $this->classe('ZT 10e L', 'secondairegenerale', [], []);
+        $this->get(route('pedagogie.resultats-trimestriels.pdf', ['document' => 'compositions', 'id_annee' => $this->annee, 'id_trimestre' => 1, 'classes' => [$lycee]]))->assertNotFound();
         $enseignant = User::withoutGlobalScopes()->where('droit', 'enseignant')->where('idEcole', $this->ecole)->where('statut', 1)->first();
         if ($enseignant) {
             $this->actingAs($enseignant)->get(route('pedagogie.resultats-trimestriels'))->assertForbidden();

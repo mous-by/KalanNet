@@ -18,7 +18,11 @@ use Illuminate\Support\Facades\DB;
  */
 class ResultatsCompositions
 {
-    public static function calculer(Classe $classe, int $idAnnee, int $idTrimestre): array
+    /**
+     * $mois : composition d'un mois (notes de composition du mois ; Fondamental I : moyenne des notes du mois, comme
+     * le bulletin mensuel) ; null : compositions du trimestre.
+     */
+    public static function calculer(Classe $classe, int $idAnnee, int $idTrimestre, ?int $mois = null): array
     {
         $sur = Ordres::surDix($classe->ordreEnseignement) ? 10 : 20;
         $seuil = $sur / 2;
@@ -27,23 +31,36 @@ class ResultatsCompositions
 
         $prive = strtolower(trim((string) DB::table('ecole')->where('idEcole', $classe->idEcole)->value('statut'))) === 'prive';
         $notes = $eleves->isEmpty() ? collect() : DB::table('ligne_evaluation as le')->join('note as n', 'n.id_note', '=', 'le.id_note')
-            ->whereIn('le.id_eleve', $eleves->keys())->where('le.id_annee_scolaire', $idAnnee)->where('le.id_trimestre', $idTrimestre)
-            ->where(fn ($q) => $q->whereRaw('LOWER(n.typeNote) = ?', ['composition'])->orWhereRaw('LOWER(n.codeNote) IN (?, ?)', ['cp', 'composition']))
+            ->whereIn('le.id_eleve', $eleves->keys())->where('le.id_annee_scolaire', $idAnnee)
+            ->when($mois, fn ($q) => $q->where('le.mois', $mois), fn ($q) => $q->where('le.id_trimestre', $idTrimestre))
+            ->where(fn ($q) => $q->whereRaw('LOWER(n.typeNote) = ?', ['composition'])->orWhereRaw('LOWER(n.codeNote) IN (?, ?)', ['cp', 'composition'])
+                ->when($mois, fn ($q) => $q->orWhereRaw('LOWER(n.typeNote) = ?', ['nt10'])))
             ->whereNotNull('le.note')
             ->when($prive && SchemaExiste::colonne('ligne_evaluation', 'validation_status'), fn ($q) => $q->where('le.validation_status', 'valide'))
             ->orderBy('le.id_ligneEvaluation')
-            ->get(['le.id_eleve', 'le.id_matiere', 'le.note']);
-        // Une note de composition par élève et par matière (la première saisie si plusieurs).
+            ->get(['le.id_eleve', 'le.id_matiere', 'le.note', 'n.typeNote']);
+        // Une note de composition par élève et par matière (la première saisie si plusieurs) ; mois du Fondamental I
+        // sans note de composition : la moyenne des notes du mois (NT10).
         $parEleve = [];
+        $nt10 = [];
         foreach ($notes as $n) {
-            $parEleve[(int) $n->id_eleve][(int) $n->id_matiere] ??= (float) $n->note;
+            if (strtolower((string) $n->typeNote) === 'nt10') {
+                $nt10[(int) $n->id_eleve][(int) $n->id_matiere][] = (float) $n->note;
+            } else {
+                $parEleve[(int) $n->id_eleve][(int) $n->id_matiere] ??= (float) $n->note;
+            }
+        }
+        foreach ($nt10 as $idEleve => $parMatiere) {
+            foreach ($parMatiere as $idMatiere => $valeurs) {
+                $parEleve[$idEleve][$idMatiere] ??= array_sum($valeurs) / count($valeurs);
+            }
         }
 
         // Matières de la classe, dans l'ordre de la classe ; 6e année du Fondamental I : matières et coefficients du trimestre.
         $lignes = DB::table('ligneclasse as lc')->join('matiere as m', 'm.id_matiere', '=', 'lc.id_matiere')->where('lc.id_classe', $classe->id_classe)
             ->orderBy('lc.id_ligneclasse')->get(['lc.id_matiere', 'm.nom_matiere', 'm.est_lv2', 'lc.coefficient'])->unique('id_matiere');
         $avecNotes = collect($parEleve)->flatMap(fn ($m) => array_keys($m))->unique()->all();
-        $choisies = Ordres::surDix($classe->ordreEnseignement) ? TrimestreFondamental1::matieres((int) $classe->id_classe) : [];
+        $choisies = Ordres::surDix($classe->ordreEnseignement) && !$mois ? TrimestreFondamental1::matieres((int) $classe->id_classe) : [];
         $coefsTrimestre = $choisies !== [] ? TrimestreFondamental1::coefficients((int) $classe->id_classe) : [];
         $matieres = $lignes->filter(fn ($l) => in_array((int) $l->id_matiere, $avecNotes, true) && ($choisies === [] || in_array((int) $l->id_matiere, $choisies, true)))
             ->map(fn ($l) => (object) [

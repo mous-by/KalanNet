@@ -37,12 +37,12 @@
                             @if($avecMoyenne)
                                 <label class="form-check">
                                     <input class="form-check-input" type="radio" name="document" value="moyenne" @checked($documentParDefaut === 'moyenne')>
-                                    <span class="form-check-label"><strong>Moyenne trimestrielle</strong> <span class="text-muted small">— mois 1, mois 2, test, moyenne générale et rang (Fondamental I)</span></span>
+                                    <span class="form-check-label"><strong>Moyenne trimestrielle</strong> <span class="text-muted small">— par trimestre : mois 1, mois 2, test, moyenne générale et rang (Fondamental II et 6e année)</span></span>
                                 </label>
                             @endif
                             <label class="form-check">
                                 <input class="form-check-input" type="radio" name="document" value="compositions" @checked($documentParDefaut === 'compositions')>
-                                <span class="form-check-label"><strong>Résultats des compositions</strong> <span class="text-muted small">— résultats, tableau statistique et tableau d'analyse</span></span>
+                                <span class="form-check-label"><strong>Résultats des compositions</strong> <span class="text-muted small">— du mois ou du trimestre : résultats, tableau statistique et tableau d'analyse (fondamental)</span></span>
                             </label>
                         </div>
                     </div>
@@ -54,7 +54,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-sm-4 col-md-3">
+                    <div class="col-sm-4 col-md-3 bloc-trimestre">
                         <label class="form-label small fw-bold text-uppercase" for="id_trimestre">Trimestre</label>
                         <select name="id_trimestre" id="id_trimestre" class="form-select" data-sans-recherche>
                             @foreach($trimestres as $t)
@@ -62,18 +62,22 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-sm-4 col-md-2 bloc-mois">
-                        <label class="form-label small fw-bold text-uppercase" for="mois1">1er mois</label>
-                        <select name="mois1" id="mois1" class="form-select" data-sans-recherche>
-                            @foreach($ordreMois as $m)<option value="{{ $m }}">{{ $moisNoms[$m] }}</option>@endforeach
+                    <div class="col-sm-4 col-md-3 bloc-periode">
+                        <label class="form-label small fw-bold text-uppercase" for="periode_compo">Période</label>
+                        <select name="periode_compo" id="periode_compo" class="form-select" data-sans-recherche>
+                            <optgroup label="Compositions du trimestre">
+                                @foreach($trimestres as $t)
+                                    <option value="T{{ $t->id_trimestre }}">{{ \App\Http\Controllers\ResultatsTrimestrielsController::libelleTrimestre($t->nom_trimestre) }}</option>
+                                @endforeach
+                            </optgroup>
+                            <optgroup label="Composition du mois">
+                                @foreach($ordreMois as $m)<option value="M{{ $m }}">{{ $moisNoms[$m] }}</option>@endforeach
+                            </optgroup>
                         </select>
                     </div>
-                    <div class="col-sm-4 col-md-2 bloc-mois">
-                        <label class="form-label small fw-bold text-uppercase" for="mois2">2e mois</label>
-                        <select name="mois2" id="mois2" class="form-select" data-sans-recherche>
-                            @foreach($ordreMois as $m)<option value="{{ $m }}">{{ $moisNoms[$m] }}</option>@endforeach
-                        </select>
-                    </div>
+                    {{-- Les deux mois de la moyenne trimestrielle suivent le trimestre choisi. --}}
+                    <input type="hidden" name="mois1" id="mois1" class="champ-moyenne">
+                    <input type="hidden" name="mois2" id="mois2" class="champ-moyenne">
                 </div>
 
                 @foreach($listes as $document => $classes)
@@ -85,14 +89,14 @@
                             @endif
                         </div>
                         @if($classes->isEmpty())
-                            <p class="text-muted mb-0">Aucune classe avec des notes.</p>
+                            <p class="text-muted mb-0">{{ $document === 'moyenne' ? 'Aucune classe du Fondamental II ni de 6e année.' : 'Aucune classe du fondamental.' }}</p>
                         @else
                             <div class="row g-1">
                                 @foreach($classes as $c)
                                     <div class="col-6 col-md-3 col-lg-2">
                                         <label class="form-check">
-                                            <input class="form-check-input case-classe" type="checkbox" name="classes[]" value="{{ $c->id_classe }}">
-                                            <span class="form-check-label">{{ $c->nom_classe }}</span>
+                                            <input class="form-check-input case-classe" type="checkbox" name="classes[]" value="{{ $c->id_classe }}" data-trimestre-seul="{{ $document === 'compositions' && $c->ordreEnseignement === 'fondamentale2' ? 1 : 0 }}">
+                                            <span class="form-check-label">{{ $c->nom_classe }}@if($document === 'compositions' && $c->ordreEnseignement === 'fondamentale2')<span class="text-muted small ms-1 note-trimestre-seul">(trimestre seulement)</span>@endif</span>
                                         </label>
                                     </div>
                                 @endforeach
@@ -102,10 +106,11 @@
                 @endforeach
 
                 <p class="text-muted small mb-3" id="aide-compositions">
-                    Seules les notes de <strong>composition</strong> du trimestre sont prises en compte{{ $prive ? ' (notes validées seulement)' : '' }}. Un élève a « obtenu la moyenne » s'il atteint la moitié du barème (5/10 ou 10/20).
+                    Seules les notes de <strong>composition</strong> du trimestre, ou du mois choisi, sont prises en compte (composition du mois : Fondamental I seulement, avec la note du mois comme sur le bulletin mensuel ; le Fondamental II se fait au trimestre){{ $prive ? ' (notes validées seulement)' : '' }}. Un élève a « obtenu la moyenne » s'il atteint la moitié du barème (5/10 ou 10/20).
                 </p>
                 <p class="text-muted small mb-3" id="aide-moyenne">
-                    Les moyennes des deux mois et du test sont celles des bulletins de la classe (mêmes coefficients et mêmes règles).
+                    Mois 1 et mois 2 : compositions mensuelles (tests internes). Moy. test = moyenne des deux mois.
+                    Moyenne générale = (Moy. test + moyenne du trimestre) ÷ 2, qui donne le rang. Les moyennes sont celles des bulletins de la classe (mêmes coefficients et mêmes règles).
                 </p>
 
                 <div class="d-flex gap-2">
@@ -135,9 +140,15 @@
                 bloc.style.display = actif ? '' : 'none';
                 bloc.querySelectorAll('input').forEach(function (i) { i.disabled = !actif; });
             });
-            form.querySelectorAll('.bloc-mois').forEach(function (b) {
+            // Moyenne trimestrielle : le trimestre (les deux mois en suivent) ; compositions : une période, trimestre ou mois.
+            form.querySelectorAll('.bloc-trimestre').forEach(function (b) {
                 b.style.display = doc === 'moyenne' ? '' : 'none';
                 b.querySelector('select').disabled = doc !== 'moyenne';
+            });
+            form.querySelectorAll('.champ-moyenne').forEach(function (c) { c.disabled = doc !== 'moyenne'; });
+            form.querySelectorAll('.bloc-periode').forEach(function (b) {
+                b.style.display = doc === 'compositions' ? '' : 'none';
+                b.querySelector('select').disabled = doc !== 'compositions';
             });
             document.getElementById('aide-moyenne').style.display = doc === 'moyenne' ? '' : 'none';
             document.getElementById('aide-compositions').style.display = doc === 'moyenne' ? 'none' : '';
@@ -149,11 +160,21 @@
             document.getElementById('mois2').value = mois[1];
         }
 
-        form.querySelectorAll('input[name="document"]').forEach(function (r) { r.addEventListener('change', appliquerDocument); });
+        // Composition du mois : Fondamental I seulement ; les classes du Fondamental II se décochent et se grisent.
+        const periode = document.getElementById('periode_compo');
+        function appliquerPeriode() {
+            const mensuelle = periode && periode.value.charAt(0) === 'M';
+            form.querySelectorAll('.case-classe[data-trimestre-seul="1"]').forEach(function (c) {
+                if (mensuelle) { c.checked = false; }
+                c.disabled = mensuelle || c.closest('.bloc-classes').style.display === 'none';
+            });
+        }
+        periode?.addEventListener('change', appliquerPeriode);
+        form.querySelectorAll('input[name="document"]').forEach(function (r) { r.addEventListener('change', function () { appliquerDocument(); appliquerPeriode(); }); });
         trimestre.addEventListener('change', appliquerMois);
         form.querySelectorAll('.tout-cocher').forEach(function (t) {
             t.addEventListener('change', function () {
-                t.closest('.bloc-classes').querySelectorAll('.case-classe').forEach(function (c) { c.checked = t.checked; });
+                t.closest('.bloc-classes').querySelectorAll('.case-classe').forEach(function (c) { if (!c.disabled) c.checked = t.checked; });
             });
         });
         form.addEventListener('submit', function (e) {
@@ -165,6 +186,7 @@
 
         appliquerDocument();
         appliquerMois();
+        appliquerPeriode();
     })();
 </script>
 @endpush

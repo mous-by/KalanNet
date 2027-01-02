@@ -8,9 +8,12 @@ use App\Support\ModelesBulletin;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Moyenne trimestrielle d'une classe du Fondamental I, au modèle des CAP : moyenne de la composition de chacun des
- * deux mois, moyenne du test du trimestre, moyenne générale (moyenne des notes présentes) et rang. Chaque moyenne est
- * celle du bulletin de la période (même calcul, mêmes notes retenues).
+ * Moyenne trimestrielle d'une classe du Fondamental II (sur 20) ou de 6e année (sur 10), au modèle des CAP :
+ * - les compositions des deux mois (tests internes à l'école, pour suivre la tendance des élèves) ;
+ * - « Moy Teste » : la moyenne de ces deux tests ;
+ * - « Moyenne générale » : (Moy Teste + moyenne du trimestre) ÷ 2, et le rang sur cette moyenne.
+ * Chaque moyenne est celle du bulletin de la période (même calcul, mêmes notes retenues) ; une moyenne absente
+ * est laissée de côté (un seul mois : Moy Teste = ce mois ; pas de trimestre : Moyenne générale = Moy Teste).
  */
 class MoyenneTrimestrielle
 {
@@ -24,18 +27,25 @@ class MoyenneTrimestrielle
             ->map(fn ($r) => ($m = (float) ($r['moyenne_periode'] ?? 0)) > 0 ? $m : null);
         $m1 = $moyennes(null, $mois1);
         $m2 = $moyennes(null, $mois2);
-        $test = $moyennes($idTrimestre, null);
+        $trimestre = $moyennes($idTrimestre, null);
 
         $eleves = DB::table('eleve')->where('id_classe', $classe->id_classe)->where('id_annee', $idAnnee)->where('etat_dossier', 0)
             ->orderBy('nom_eleve')->orderBy('prenom_eleve')->get(['id_eleve', 'prenom_eleve', 'nom_eleve']);
         $lignes = [];
+        $moyenneDe = function (array $valeurs): ?float {
+            $presentes = array_values(array_filter($valeurs, fn ($v) => $v !== null));
+
+            return $presentes === [] ? null : array_sum($presentes) / count($presentes);
+        };
         foreach ($eleves as $e) {
-            $notes = [$m1->get($e->id_eleve), $m2->get($e->id_eleve), $test->get($e->id_eleve)];
-            $presentes = array_values(array_filter($notes, fn ($v) => $v !== null));
+            $mois1 = $m1->get($e->id_eleve);
+            $mois2 = $m2->get($e->id_eleve);
+            $moyTest = $moyenneDe([$mois1, $mois2]);
+            $duTrimestre = $trimestre->get($e->id_eleve);
             $lignes[(int) $e->id_eleve] = (object) [
                 'nom' => trim($e->prenom_eleve.' '.mb_strtoupper((string) $e->nom_eleve)),
-                'mois1' => $notes[0], 'mois2' => $notes[1], 'test' => $notes[2],
-                'generale' => $presentes === [] ? null : array_sum($presentes) / count($presentes),
+                'mois1' => $mois1, 'mois2' => $mois2, 'test' => $moyTest, 'trimestre' => $duTrimestre,
+                'generale' => $moyenneDe([$moyTest, $duTrimestre]),
                 'rang' => null,
             ];
         }
@@ -56,6 +66,6 @@ class MoyenneTrimestrielle
             $l->rang = $rang;
         }
 
-        return ['classe' => $classe, 'lignes' => $lignes, 'sur' => 10];
+        return ['classe' => $classe, 'lignes' => $lignes, 'sur' => \App\Support\Ordres::surDix($classe->ordreEnseignement) ? 10 : 20];
     }
 }

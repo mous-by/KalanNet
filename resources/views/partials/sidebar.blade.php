@@ -340,7 +340,10 @@
                 @endif
                 @if($canGenerateBulletins)
                 <li><a href="{{ route('pedagogie.bulletins.classes') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.generate_bulletins') }}</a></li>
+                {{-- Moyenne trimestrielle et résultats des compositions : modèles du CAP, écoles qui ont un fondamental. --}}
+                @if(session('idEcole') && \App\Models\Classe::where('idEcole', session('idEcole'))->whereIn('ordreEnseignement', ['fondamentale1', 'fondamentale2'])->exists())
                 <li><a href="{{ route('pedagogie.resultats-trimestriels') }}"><i class="bi bi-circle"></i>Résultats trimestriels</a></li>
+                @endif
                 @endif
             </ul>
         </li>
