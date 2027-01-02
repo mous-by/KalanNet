@@ -396,23 +396,25 @@
             </li>
         @endif
 
-        {{-- Liste des candidats au DEF : écoles qui ont une classe d'examen du fondamental. --}}
-        @if(session('idEcole') && \App\Http\Controllers\CandidatsDefController::autorise($user) && \App\Support\CandidatsDefDonnees::ecoleConcernee((int) session('idEcole')))
+        {{-- Candidats aux examens : DEF (classe d'examen du fondamental) et BAC (Terminale, maquette de saisie), dans un seul menu. --}}
+        @php
+            $menuCandidatsDef = session('idEcole') && \App\Http\Controllers\CandidatsDefController::autorise($user) && \App\Support\CandidatsDefDonnees::ecoleConcernee((int) session('idEcole'));
+            $menuCandidatsBac = session('idEcole') && \App\Http\Controllers\CandidatsBacController::autorise($user) && \App\Support\CandidatsBacDonnees::ecoleConcernee((int) session('idEcole'));
+        @endphp
+        @if($menuCandidatsDef || $menuCandidatsBac)
             <li>
-                <a href="{{ route('candidats-def.index') }}">
+                <a href="javascript:;" class="has-arrow">
                     <div class="parent-icon"><i class="bi bi-person-lines-fill"></i></div>
-                    <div class="menu-title">Candidats au DEF</div>
+                    <div class="menu-title">Candidats aux examens</div>
                 </a>
-            </li>
-        @endif
-
-        {{-- Liste des candidats au BAC (maquette de saisie des examens) : lycées qui ont une classe de Terminale. --}}
-        @if(session('idEcole') && \App\Http\Controllers\CandidatsBacController::autorise($user) && \App\Support\CandidatsBacDonnees::ecoleConcernee((int) session('idEcole')))
-            <li>
-                <a href="{{ route('candidats-bac.index') }}">
-                    <div class="parent-icon"><i class="bi bi-mortarboard"></i></div>
-                    <div class="menu-title">Candidats au BAC</div>
-                </a>
+                <ul>
+                    @if($menuCandidatsDef)
+                        <li><a href="{{ route('candidats-def.index') }}"><i class="bi bi-circle"></i>Candidats au DEF</a></li>
+                    @endif
+                    @if($menuCandidatsBac)
+                        <li><a href="{{ route('candidats-bac.index') }}"><i class="bi bi-circle"></i>Candidats au BAC</a></li>
+                    @endif
+                </ul>
             </li>
         @endif
 

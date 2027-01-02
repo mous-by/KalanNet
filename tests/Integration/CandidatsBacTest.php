@@ -78,22 +78,29 @@ class CandidatsBacTest extends IntegrationTestCase
         $this->assertSame(['ALLEMAND', 2024, 'REG', 'RC16ZT21RAwa'], [$awa['lv2'], $awa['annee_def'], $awa['statut_eleve'], $awa['matricule']]);
         $moussa = $lignes[$this->eleves['Moussa']];
         $this->assertSame(['VERS', 'VERS', '2007', null], [$moussa['jour'], $moussa['mois'], $moussa['annee'], $moussa['lv2']]);
-        // Régulier si l'État paie ; CL si la famille paie (école privée).
-        $publique = (bool) \App\Models\Ecole::withoutGlobalScopes()->find($this->ecole)?->estPublique();
-        $this->assertSame($publique ? 'REG' : 'CL', $moussa['statut_eleve']);
+        // Régulier par défaut, pour tous.
+        $this->assertSame('REG', $moussa['statut_eleve']);
 
         // Une LV2 qui ne correspond pas à la série est refusée.
         $this->post(route('candidats-bac.store', $q), ['serie' => 'TLL', 'statut_etab' => 'PR', 'mois_session' => 'JUIN',
             'lignes_json' => json_encode([$this->eleves['Moussa'] => ['lv2' => 'MUSIQUE']])])->assertSessionHasErrors();
+        // Jour de naissance : 1 à 31 ou VERS.
+        $this->post(route('candidats-bac.store', $q), ['serie' => 'TLL', 'statut_etab' => 'PR', 'mois_session' => 'JUIN',
+            'lignes_json' => json_encode([$this->eleves['Awa'] => ['jour' => '45']])])->assertSessionHasErrors('lignes.'.$this->eleves['Awa'].'.jour');
 
         $this->post(route('candidats-bac.store', $q), ['serie' => 'TLL', 'sigle' => 'lpzt', 'statut_etab' => 'PR', 'mois_session' => 'JUIN',
             'lignes_json' => json_encode([
                 $this->eleves['Moussa'] => ['lv2' => 'RUSSE', 'lv1' => 'FRANCAIS', 'nom_mere' => 'Traoré', 'prenom_mere' => 'Kadia', 'statut_eleve' => 'CL'],
+                // Identité et naissance pré-remplies, corrigées par l'école pour la liste.
+                $this->eleves['Awa'] => ['prenom' => 'Awa', 'nom' => 'ZTBAC', 'sexe' => 'F', 'jour' => '5', 'mois' => 'AVRIL', 'annee' => '2008', 'lieu' => 'Ségou', 'lv2' => 'ALLEMAND'],
                 999999999 => ['lv2' => 'ARABE'],
             ])])->assertRedirect()->assertSessionHas('success');
         $fiche = DB::table('candidats_bac')->where('id_classe', $this->classe)->first();
         $this->assertSame(['TLL', 'LPZT'], [$fiche->serie, $fiche->sigle]);
         $this->assertArrayNotHasKey('999999999', json_decode($fiche->lignes, true));
+        $awaEnregistree = json_decode($fiche->lignes, true)[$this->eleves['Awa']];
+        $this->assertSame(['5', 'AVRIL', 'Ségou'], [$awaEnregistree['jour'], $awaEnregistree['mois'], $awaEnregistree['lieu']]);
+        $this->assertArrayNotHasKey('prenom', $awaEnregistree, 'identité inchangée : elle suit la fiche de l\'élève');
 
         // Excel au format de la maquette : en-têtes A à X, valeurs, listes de choix.
         $entete = CandidatsBacDonnees::entete(Classe::find($this->classe), DB::table('anneescolaire')->where('id_anneeScolaire', $this->annee)->first(), $fiche);
@@ -101,6 +108,7 @@ class CandidatsBacTest extends IntegrationTestCase
         $feuille = ExcelCandidatsBac::classeur($entete, $lignes)->getSheet(0);
         $this->assertSame(ExcelCandidatsBac::COLONNES, $feuille->rangeToArray('A1:X1')[0]);
         $this->assertStringStartsWith('NOUVEAUX CANDIDATS ', $feuille->getTitle());
+        $this->assertSame(['Awa', 'ZTBAC', 'F', 5, 'AVRIL', 2008, 'Ségou'], array_slice($feuille->rangeToArray('A2:X2', null, false, false)[0], 1, 7));
         $moussa = $feuille->rangeToArray('A3:X3', null, false, false)[0];
         $this->assertSame(['Moussa', 'ZTBAC', 'M', 'VERS', 'VERS', 2007], array_slice($moussa, 1, 6));
         $this->assertSame(['LPZT', 'PR', 'TRAORÉ', 'MALIENNE', 0, 0, 'TLL', 'FRANCAIS', 'RUSSE', 'CL'], [$moussa[9], $moussa[10], $moussa[14], $moussa[15], $moussa[17], $moussa[18], $moussa[19], $moussa[20], $moussa[21], $moussa[22]]);

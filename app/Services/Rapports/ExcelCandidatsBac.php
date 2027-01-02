@@ -32,7 +32,7 @@ class ExcelCandidatsBac
         $maj = fn ($v) => ($v = trim((string) $v)) === '' ? null : Str::upper($v);
 
         return [
-            $numero, $l['prenom'], $maj($l['nom']), $l['sexe'], $l['jour'], $l['mois'], $l['annee'] !== null ? (is_numeric($l['annee']) ? (int) $l['annee'] : $l['annee']) : null,
+            $numero, $l['prenom'], $maj($l['nom']), $l['sexe'], is_numeric($l['jour']) ? (int) $l['jour'] : $l['jour'], $l['mois'], $l['annee'] !== null ? (is_numeric($l['annee']) ? (int) $l['annee'] : $l['annee']) : null,
             $l['lieu'], $l['matricule'], $e['sigle'], $e['statut_etab'], $l['prenom_pere'], $maj($l['nom_pere']), $l['prenom_mere'],
             $maj($l['nom_mere']), $maj($l['nationalite']), $l['annee_def'], ($l['ajournement'] ?? 'Non') === 'Oui' ? 1 : 0,
             ($l['ajournement'] ?? 'Non') === 'Oui' ? ($l['ref_ajournement'] ?: null) : 0, $e['serie'], $l['lv1'], $l['lv2'],

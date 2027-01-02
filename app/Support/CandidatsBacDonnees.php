@@ -15,6 +15,7 @@ class CandidatsBacDonnees
 {
     /** Champs complétés par l'école, enregistrés par élève. */
     public const CHAMPS = [
+        'prenom', 'nom', 'sexe', 'jour', 'mois', 'annee', 'lieu',
         'matricule', 'nationalite', 'prenom_pere', 'nom_pere', 'prenom_mere', 'nom_mere', 'annee_def',
         'ajournement', 'ref_ajournement', 'lv1', 'lv2', 'statut_eleve', 'option',
     ];
@@ -123,8 +124,9 @@ class CandidatsBacDonnees
             preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $date, $m);
             $base[(int) $eleve->id_eleve] = [
                 'eleve' => $eleve,
-                'identite' => [
-                    'id_eleve' => (int) $eleve->id_eleve,
+                'identite' => ['id_eleve' => (int) $eleve->id_eleve],
+                // Proposés d'après la fiche de l'élève ; l'école peut les corriger pour la liste du BAC.
+                'propose' => [
                     'prenom' => (string) $eleve->prenom_eleve,
                     'nom' => (string) $eleve->nom_eleve,
                     'sexe' => PropositionPassageDonnees::fille($eleve->genre_eleve) ? 'F' : 'M',
@@ -133,8 +135,6 @@ class CandidatsBacDonnees
                     'mois' => isset($m[2]) ? self::MOIS[(int) $m[2] - 1] : ($approx ? 'VERS' : null),
                     'annee' => $m[1] ?? ($approx ? trim(substr($date, strlen(DateNaissance::PREFIXE_VERS))) : null),
                     'lieu' => DateNaissance::lieu($eleve->lieu_naiss),
-                ],
-                'propose' => [
                     'matricule' => trim((string) $eleve->matricule) ?: null,
                     'nationalite' => $nationalite,
                     'prenom_pere' => $prenomPere,
@@ -167,8 +167,6 @@ class CandidatsBacDonnees
         $lv2Fiches = DB::table('matiere')->whereIn('id_matiere', collect($base)->pluck('eleve.id_matiere_lv2')->filter()->unique())->pluck('nom_matiere', 'id_matiere');
         $option = DB::table('ecole')->where('idEcole', $classe->idEcole)->value('franco_arabe') ? 'ARABE' : 'CLASSIQUE';
         $choixLv2 = self::LV2_PAR_SERIE[$serie] ?? ['NC'];
-        // Régulier si l'État paie (école publique, ou élève subventionné du privé) ; sinon CL.
-        $publique = (bool) \App\Models\Ecole::withoutGlobalScopes()->find($classe->idEcole)?->estPublique();
 
         $lignes = [];
         foreach ($base as $id => $b) {
@@ -177,7 +175,8 @@ class CandidatsBacDonnees
             $propose = $b['propose'] + [
                 'lv1' => 'ANGLAIS',
                 'lv2' => count($choixLv2) === 1 ? $choixLv2[0] : (in_array($lv2Fiche, $choixLv2, true) ? $lv2Fiche : null),
-                'statut_eleve' => $publique || ($b['eleve']->statut_paiement ?? 'normal') === 'subventionne' ? 'REG' : 'CL',
+                // Régulier par défaut : l'école met CL pour un candidat libre.
+                'statut_eleve' => 'REG',
                 'option' => $option,
             ];
             $enregistree = $recalculer ? [] : array_intersect_key((array) ($enregistrees[$id] ?? []), array_flip(self::CHAMPS));

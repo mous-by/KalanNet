@@ -92,6 +92,14 @@ class CandidatsBacController extends Controller
             'email' => 'nullable|email|max:150',
             'mois_session' => ['required', Rule::in(Donnees::MOIS)],
             'lignes' => 'array',
+            'lignes.*.prenom' => $texte,
+            'lignes.*.nom' => $texte,
+            'lignes.*.sexe' => ['nullable', Rule::in(['M', 'F'])],
+            // Jour 1 à 31, ou « VERS » (date connue à l'année près), comme dans la maquette ; de même pour le mois.
+            'lignes.*.jour' => ['nullable', 'regex:/^(VERS|0?[1-9]|[12]\d|3[01])$/'],
+            'lignes.*.mois' => ['nullable', Rule::in(array_merge(Donnees::MOIS, ['VERS']))],
+            'lignes.*.annee' => 'nullable|integer|between:1950,'.date('Y'),
+            'lignes.*.lieu' => $texte,
             'lignes.*.matricule' => 'nullable|string|max:50',
             'lignes.*.nationalite' => $texte,
             'lignes.*.prenom_pere' => $texte,
@@ -109,15 +117,27 @@ class CandidatsBacController extends Controller
         ], [
             'lignes.*.lv2.in' => 'Une LV2 (ou option Arts) ne correspond pas à la série choisie.',
             'serie.required' => 'Choisissez la série de la classe.',
+            'lignes.*.jour.regex' => 'Un jour de naissance doit être un nombre de 1 à 31, ou VERS.',
+            'lignes.*.annee.between' => 'Une année de naissance n\'est pas valable.',
         ]);
 
         // Seuls les élèves de la classe comptent : un identifiant étranger à la classe est ignoré.
-        $eleves = array_keys($this->lignes($classe, $annee, $data['serie'], null));
+        $propositions = $this->lignes($classe, $annee, $data['serie'], null);
+        $eleves = array_keys($propositions);
         $lignes = [];
         foreach ($eleves as $id) {
             $saisie = $data['lignes'][$id] ?? null;
             if (is_array($saisie)) {
                 $lignes[$id] = array_map(fn ($v) => is_string($v) ? (trim($v) === '' ? null : trim($v)) : $v, array_intersect_key($saisie, array_flip(Donnees::CHAMPS)));
+                if (isset($lignes[$id]['jour']) && is_numeric($lignes[$id]['jour'])) {
+                    $lignes[$id]['jour'] = (string) (int) $lignes[$id]['jour'];
+                }
+                // Identité inchangée : pas enregistrée, elle suit la fiche de l'élève si elle est corrigée plus tard.
+                foreach (['prenom', 'nom', 'sexe', 'jour', 'mois', 'annee', 'lieu'] as $champ) {
+                    if (array_key_exists($champ, $lignes[$id]) && (string) $lignes[$id][$champ] === (string) ($propositions[$id]['propose'][$champ] ?? '')) {
+                        unset($lignes[$id][$champ]);
+                    }
+                }
             }
         }
 

@@ -15,6 +15,7 @@ class CandidatsDefDonnees
 {
     /** Champs complétés par l'école, enregistrés par élève. */
     public const CHAMPS = [
+        'prenom', 'nom', 'sexe', 'jour', 'mois', 'annee', 'lieu',
         'nationalite', 'prenom_pere', 'nom_pere', 'prenom_mere', 'nom_mere', 'option',
         'annee_recrutement', 'annee_7e', 'ajournement', 'ref_ajournement', 'sco_2c', 'sc_9e', 'statut_eleve',
     ];
@@ -97,13 +98,11 @@ class CandidatsDefDonnees
                 'sc_9e' => $annees['annees_9'],
                 'statut_eleve' => 'Régulier',
             ];
-            $enregistree = $recalculer ? [] : array_intersect_key((array) ($enregistrees[$eleve->id_eleve] ?? []), array_flip(self::CHAMPS));
-
             $date = (string) $eleve->date_naissance;
             $approx = DateNaissance::estApproximative($date);
             preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $date, $m);
-            $lignes[(int) $eleve->id_eleve] = [
-                'id_eleve' => (int) $eleve->id_eleve,
+            // Identité et naissance proposées d'après la fiche de l'élève ; l'école peut les corriger pour la liste.
+            $propose = [
                 'prenom' => (string) $eleve->prenom_eleve,
                 'nom' => (string) $eleve->nom_eleve,
                 'sexe' => PropositionPassageDonnees::fille($eleve->genre_eleve) ? 'F' : 'M',
@@ -111,8 +110,9 @@ class CandidatsDefDonnees
                 'mois' => $m[2] ?? null,
                 'annee' => $m[1] ?? ($approx ? trim(substr($date, strlen(DateNaissance::PREFIXE_VERS))) : null),
                 'lieu' => DateNaissance::lieu($eleve->lieu_naiss),
-                'propose' => $propose,
-            ] + $enregistree + $propose;
+            ] + $propose;
+            $enregistree = $recalculer ? [] : array_intersect_key((array) ($enregistrees[$eleve->id_eleve] ?? []), array_flip(self::CHAMPS));
+            $lignes[(int) $eleve->id_eleve] = ['id_eleve' => (int) $eleve->id_eleve, 'propose' => $propose] + $enregistree + $propose;
         }
 
         return $lignes;

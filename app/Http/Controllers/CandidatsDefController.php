@@ -90,6 +90,13 @@ class CandidatsDefController extends Controller
             'statut_ecole' => ['nullable', Rule::in(Donnees::STATUTS_ECOLE)],
             'date_limite' => 'nullable|date',
             'lignes' => 'array',
+            'lignes.*.prenom' => $texte,
+            'lignes.*.nom' => $texte,
+            'lignes.*.sexe' => ['nullable', Rule::in(['M', 'F'])],
+            'lignes.*.jour' => ['nullable', 'regex:/^(0?[1-9]|[12]\d|3[01])$/'],
+            'lignes.*.mois' => ['nullable', 'regex:/^(0?[1-9]|1[0-2])$/'],
+            'lignes.*.annee' => 'nullable|integer|between:1950,'.date('Y'),
+            'lignes.*.lieu' => $texte,
             'lignes.*.nationalite' => $texte,
             'lignes.*.prenom_pere' => $texte,
             'lignes.*.nom_pere' => $texte,
@@ -106,12 +113,25 @@ class CandidatsDefController extends Controller
         ]);
 
         // Seuls les élèves de la classe comptent : un identifiant étranger à la classe est ignoré.
-        $eleves = array_keys($this->lignes($classe, $annee, null));
+        $propositions = $this->lignes($classe, $annee, null);
+        $eleves = array_keys($propositions);
         $lignes = [];
         foreach ($eleves as $id) {
             $saisie = $data['lignes'][$id] ?? null;
             if (is_array($saisie)) {
                 $lignes[$id] = array_map(fn ($v) => is_string($v) ? (trim($v) === '' ? null : trim($v)) : $v, array_intersect_key($saisie, array_flip(Donnees::CHAMPS)));
+                // Jour et mois sur deux chiffres (« 05 »), comme ceux tirés de la fiche de l'élève.
+                foreach (['jour', 'mois'] as $champ) {
+                    if (isset($lignes[$id][$champ]) && $lignes[$id][$champ] !== null) {
+                        $lignes[$id][$champ] = str_pad((string) (int) $lignes[$id][$champ], 2, '0', STR_PAD_LEFT);
+                    }
+                }
+                // Identité inchangée : pas enregistrée, elle suit la fiche de l'élève si elle est corrigée plus tard.
+                foreach (['prenom', 'nom', 'sexe', 'jour', 'mois', 'annee', 'lieu'] as $champ) {
+                    if (array_key_exists($champ, $lignes[$id]) && (string) $lignes[$id][$champ] === (string) ($propositions[$id]['propose'][$champ] ?? '')) {
+                        unset($lignes[$id][$champ]);
+                    }
+                }
             }
         }
 

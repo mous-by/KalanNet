@@ -119,18 +119,20 @@
                     @if($lignes === [])
                         <p class="text-muted mb-0">Aucun élève actif dans cette classe pour {{ $annee->annee }}.</p>
                     @else
+                        <datalist id="bac-jours"><option value="VERS">@for($j = 1; $j <= 31; $j++)<option value="{{ $j }}">@endfor</datalist>
                         <div class="table-responsive">
-                            <table class="table table-sm table-bordered align-middle small mb-0" style="min-width: 2100px;">
+                            <table class="table table-sm table-bordered align-middle small mb-0" style="min-width: 2600px;">
                                 <thead class="text-center">
                                     <tr>
                                         <th rowspan="2">N°</th>
-                                        <th rowspan="2">Prénoms et nom</th>
+                                        <th rowspan="2">Prénoms</th>
+                                        <th rowspan="2">Nom</th>
                                         <th rowspan="2">Sexe</th>
-                                        <th rowspan="2">Naissance</th>
+                                        <th colspan="4">Naissance</th>
                                         <th rowspan="2">N° matricule</th>
-                                        <th rowspan="2">Nationalité</th>
                                         <th colspan="2">Père</th>
                                         <th colspan="2">Mère</th>
+                                        <th rowspan="2">Nationalité</th>
                                         <th rowspan="2">Année du DEF</th>
                                         <th colspan="2">Ajournement de scolarité</th>
                                         <th rowspan="2">LV1</th>
@@ -139,6 +141,7 @@
                                         <th rowspan="2">Option</th>
                                     </tr>
                                     <tr>
+                                        <th>Jour</th><th>Mois</th><th>Année</th><th>Lieu</th>
                                         <th>Prénoms</th><th>Nom</th><th>Prénoms</th><th>Nom</th><th>Oui / Non</th><th>N° décision</th>
                                     </tr>
                                 </thead>
@@ -147,13 +150,37 @@
                                         @php $qui = $l['prenom'].' '.$l['nom']; @endphp
                                         <tr data-ligne="{{ $l['id_eleve'] }}">
                                             <td class="text-center">{{ $i + 1 }}</td>
-                                            <td class="text-nowrap">{{ $l['prenom'] }} <strong>{{ mb_strtoupper($l['nom']) }}</strong></td>
-                                            <td class="text-center">{{ $l['sexe'] }}</td>
-                                            <td class="text-nowrap">
-                                                {{ $l['jour'] && $l['jour'] !== 'VERS' ? $l['jour'].' '.mb_strtolower($l['mois']).' ' : ($l['jour'] === 'VERS' ? 'vers ' : '') }}{{ $l['annee'] ?: '—' }}
-                                                <div class="text-muted">{{ $l['lieu'] ?: 'Lieu non renseigné' }}</div>
+                                            @foreach(['prenom' => 140, 'nom' => 110] as $champ => $largeur)
+                                                <td style="min-width: {{ $largeur }}px;">
+                                                    <input type="text" class="form-control form-control-sm {{ $champ === 'nom' ? 'text-uppercase' : '' }}" data-c="{{ $champ }}" maxlength="100" value="{{ $l[$champ] }}" aria-label="{{ $champ === 'nom' ? 'Nom' : 'Prénoms' }} de {{ $qui }}">
+                                                    @if($propose($l, $champ))<span class="badge bg-warning text-dark">modifié</span>@endif
+                                                </td>
+                                            @endforeach
+                                            <td style="min-width: 60px;">
+                                                <select class="form-select form-select-sm" data-c="sexe" data-sans-recherche aria-label="Sexe de {{ $qui }}">
+                                                    @foreach(['M', 'F'] as $o)<option value="{{ $o }}" @selected($l['sexe'] === $o)>{{ $o }}</option>@endforeach
+                                                </select>
                                             </td>
-                                            @foreach(['matricule' => 150, 'nationalite' => 110, 'prenom_pere' => 130, 'nom_pere' => 110, 'prenom_mere' => 130, 'nom_mere' => 110] as $champ => $largeur)
+                                            <td style="min-width: 70px;">
+                                                <input type="text" class="form-control form-control-sm text-uppercase" data-c="jour" maxlength="4" value="{{ $l['jour'] }}" placeholder="1-31" list="bac-jours" aria-label="Jour de naissance de {{ $qui }}">
+                                                @if($propose($l, 'jour'))<span class="badge bg-warning text-dark">modifié</span>@endif
+                                            </td>
+                                            <td style="min-width: 120px;">
+                                                <select class="form-select form-select-sm" data-c="mois" data-sans-recherche aria-label="Mois de naissance de {{ $qui }}">
+                                                    <option value="">—</option>
+                                                    @foreach(array_merge($D::MOIS, ['VERS']) as $o)<option value="{{ $o }}" @selected($l['mois'] === $o)>{{ $o }}</option>@endforeach
+                                                </select>
+                                                @if($propose($l, 'mois'))<span class="badge bg-warning text-dark">modifié</span>@endif
+                                            </td>
+                                            <td style="min-width: 80px;">
+                                                <input type="number" class="form-control form-control-sm" data-c="annee" min="1950" max="{{ date('Y') }}" value="{{ $l['annee'] }}" aria-label="Année de naissance de {{ $qui }}">
+                                                @if($propose($l, 'annee'))<span class="badge bg-warning text-dark">modifié</span>@endif
+                                            </td>
+                                            <td style="min-width: 130px;">
+                                                <input type="text" class="form-control form-control-sm" data-c="lieu" maxlength="100" value="{{ $l['lieu'] }}" placeholder="À compléter" aria-label="Lieu de naissance de {{ $qui }}">
+                                                @if($propose($l, 'lieu'))<span class="badge bg-warning text-dark">modifié</span>@endif
+                                            </td>
+                                            @foreach(['matricule' => 150, 'prenom_pere' => 130, 'nom_pere' => 110, 'prenom_mere' => 130, 'nom_mere' => 110, 'nationalite' => 110] as $champ => $largeur)
                                                 <td style="min-width: {{ $largeur }}px;">
                                                     <input type="text" class="form-control form-control-sm" data-c="{{ $champ }}" maxlength="{{ $champ === 'matricule' ? 50 : 100 }}" value="{{ $l[$champ] }}" aria-label="{{ $champ }} de {{ $qui }}">
                                                     @if($propose($l, $champ))<span class="badge bg-warning text-dark">modifié</span>@endif
@@ -207,6 +234,8 @@
                         </div>
                         <p class="small text-muted mt-2 mb-0">
                             LV2 : en TLL, la deuxième langue ; en TAL, l'option Arts ; « NC » (non concerné) pour les autres séries.
+                            Tout est pré-rempli d'après les fiches des élèves : vérifiez et complétez les cases vides (par exemple le lieu de naissance).
+                            Date connue seulement à l'année près : mettez VERS dans le jour et le mois.
                             Statut : REG (régulier) ou CL (candidat libre). Ajournement de scolarité : année suspendue par décision, avec son numéro.
                         </p>
                     @endif
@@ -226,7 +255,10 @@
             const lignes = {};
             this.querySelectorAll('[data-ligne]').forEach((ligne) => {
                 const valeurs = {};
-                ligne.querySelectorAll('[data-c]').forEach((champ) => { valeurs[champ.dataset.c] = champ.value === '' ? null : champ.value; });
+                ligne.querySelectorAll('[data-c]').forEach((champ) => {
+                    const v = champ.value.trim();
+                    valeurs[champ.dataset.c] = v === '' ? null : (champ.dataset.c === 'jour' ? v.toUpperCase() : v);
+                });
                 lignes[ligne.dataset.ligne] = valeurs;
             });
             document.getElementById('lignes_json').value = JSON.stringify(lignes);

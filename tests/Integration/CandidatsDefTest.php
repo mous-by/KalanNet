@@ -53,6 +53,16 @@ class CandidatsDefTest extends IntegrationTestCase
         $this->assertSame('Oui', $relue['ajournement']);
         $this->assertSame('Arabe', $relue['option']);
         $this->assertNotNull($relue['annee_recrutement'], 'les champs non saisis gardent la proposition');
+
+        // Naissance corrigée : enregistrée (jour sur deux chiffres) ; identité inchangée : pas enregistrée, elle suit la fiche.
+        $prenom = $lignes[$premier]['prenom'];
+        $mois = $lignes[$premier]['mois'] === '04' ? '6' : '4';
+        $this->en($admin)->post(route('candidats-def.store', $q), ['directeur' => 'Le directeur', 'statut_ecole' => 'Privé', 'date_limite' => '2026-12-31',
+            'lignes_json' => json_encode([$premier => ['prenom' => $prenom, 'jour' => $lignes[$premier]['jour'] === '05' ? '7' : '5', 'mois' => $mois, 'annee' => '1999', 'lieu' => 'Kita ZT']])])->assertRedirect();
+        $enregistree = json_decode(DB::table('candidats_def')->where('id_classe', $classe->id_classe)->where('id_annee', $annee)->value('lignes'), true)[$premier];
+        $this->assertSame([$lignes[$premier]['jour'] === '05' ? '07' : '05', str_pad($mois, 2, '0', STR_PAD_LEFT), '1999', 'Kita ZT'], [$enregistree['jour'], $enregistree['mois'], (string) $enregistree['annee'], $enregistree['lieu']]);
+        $this->assertArrayNotHasKey('prenom', $enregistree);
+        $this->assertSame('Kita ZT', CandidatsDefDonnees::lignes($classe, $annee, json_decode(DB::table('candidats_def')->where('id_classe', $classe->id_classe)->where('id_annee', $annee)->value('lignes'), true))[$premier]['lieu']);
     }
 
     public function test_pdf_et_excel(): void

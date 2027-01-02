@@ -100,13 +100,14 @@
                         <p class="text-muted mb-0">Aucun élève actif dans cette classe pour {{ $annee->annee }}.</p>
                     @else
                         <div class="table-responsive">
-                            <table class="table table-sm table-bordered align-middle small mb-0" style="min-width: 1900px;">
+                            <table class="table table-sm table-bordered align-middle small mb-0" style="min-width: 2400px;">
                                 <thead class="text-center">
                                     <tr>
                                         <th rowspan="2">N°</th>
-                                        <th rowspan="2">Prénoms et nom</th>
+                                        <th rowspan="2">Prénoms</th>
+                                        <th rowspan="2">Nom</th>
                                         <th rowspan="2">Sexe</th>
-                                        <th rowspan="2">Naissance</th>
+                                        <th colspan="4">Naissance</th>
                                         <th rowspan="2">Nationalité</th>
                                         <th colspan="2">Père</th>
                                         <th colspan="2">Mère</th>
@@ -119,6 +120,7 @@
                                         <th rowspan="2">Statut élève</th>
                                     </tr>
                                     <tr>
+                                        <th>Jour</th><th>Mois</th><th>Année</th><th>Lieu</th>
                                         <th>Prénom</th><th>Nom</th><th>Prénom</th><th>Nom</th><th>Oui / Non</th><th>Réf.</th>
                                     </tr>
                                 </thead>
@@ -126,11 +128,30 @@
                                     @foreach(array_values($lignes) as $i => $l)
                                         <tr data-ligne="{{ $l['id_eleve'] }}">
                                             <td class="text-center">{{ $i + 1 }}</td>
-                                            <td class="text-nowrap">{{ $l['prenom'] }} <strong>{{ mb_strtoupper($l['nom']) }}</strong></td>
-                                            <td class="text-center">{{ $l['sexe'] }}</td>
-                                            <td class="text-nowrap">
-                                                {{ $l['jour'] && $l['mois'] ? $l['jour'].'/'.$l['mois'].'/' : '' }}{{ $l['annee'] ?: '—' }}
-                                                <div class="text-muted">{{ $l['lieu'] ?: 'Lieu non renseigné' }}</div>
+                                            @foreach(['prenom' => 140, 'nom' => 110] as $champ => $largeur)
+                                                <td style="min-width: {{ $largeur }}px;">
+                                                    <input type="text" class="form-control form-control-sm {{ $champ === 'nom' ? 'text-uppercase' : '' }}" data-c="{{ $champ }}" maxlength="100" value="{{ $l[$champ] }}" aria-label="{{ $champ === 'nom' ? 'Nom' : 'Prénoms' }} de l'élève {{ $i + 1 }}">
+                                                    @if($propose($l, $champ))<span class="badge bg-warning text-dark">modifié</span>@endif
+                                                </td>
+                                            @endforeach
+                                            <td style="min-width: 60px;">
+                                                <select class="form-select form-select-sm" data-c="sexe" aria-label="Sexe de l'élève {{ $i + 1 }}">
+                                                    @foreach(['M', 'F'] as $o)<option value="{{ $o }}" @selected($l['sexe'] === $o)>{{ $o }}</option>@endforeach
+                                                </select>
+                                            </td>
+                                            @foreach(['jour' => 31, 'mois' => 12] as $champ => $max)
+                                                <td style="min-width: 65px;">
+                                                    <input type="number" class="form-control form-control-sm" data-c="{{ $champ }}" min="1" max="{{ $max }}" value="{{ $l[$champ] }}" aria-label="{{ $champ === 'jour' ? 'Jour' : 'Mois' }} de naissance de l'élève {{ $i + 1 }}">
+                                                    @if($propose($l, $champ))<span class="badge bg-warning text-dark">modifié</span>@endif
+                                                </td>
+                                            @endforeach
+                                            <td style="min-width: 80px;">
+                                                <input type="number" class="form-control form-control-sm" data-c="annee" min="1950" max="{{ date('Y') }}" value="{{ $l['annee'] }}" aria-label="Année de naissance de l'élève {{ $i + 1 }}">
+                                                @if($propose($l, 'annee'))<span class="badge bg-warning text-dark">modifié</span>@endif
+                                            </td>
+                                            <td style="min-width: 130px;">
+                                                <input type="text" class="form-control form-control-sm" data-c="lieu" maxlength="100" value="{{ $l['lieu'] }}" placeholder="À compléter" aria-label="Lieu de naissance de l'élève {{ $i + 1 }}">
+                                                @if($propose($l, 'lieu'))<span class="badge bg-warning text-dark">modifié</span>@endif
                                             </td>
                                             @foreach(['nationalite' => 110, 'prenom_pere' => 130, 'nom_pere' => 110, 'prenom_mere' => 130, 'nom_mere' => 110] as $champ => $largeur)
                                                 <td style="min-width: {{ $largeur }}px;">
@@ -177,7 +198,7 @@
                                 </tbody>
                             </table>
                         </div>
-                        <p class="small text-muted mt-2 mb-0">SCO 2C : années passées au second cycle (7e à 9e). SC9è : années passées en 9e. Ajournement : l'élève a déjà échoué au {{ $examen }}.</p>
+                        <p class="small text-muted mt-2 mb-0">Tout est pré-rempli d'après les fiches des élèves : vérifiez et complétez les cases vides (par exemple le lieu de naissance). SCO 2C : années passées au second cycle (7e à 9e). SC9è : années passées en 9e. Ajournement : l'élève a déjà échoué au {{ $examen }}.</p>
                     @endif
                 </div>
                 <div class="card-footer text-end">
