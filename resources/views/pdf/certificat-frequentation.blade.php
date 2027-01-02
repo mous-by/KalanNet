@@ -55,7 +55,12 @@
     <div class="numero">N° ………… / {{ now()->format('Y') }}</div>
 
     <div class="texte">
-        <p>Je soussigné, le Directeur de l'établissement <b>{{ $e['ecole'] }}</b>, certifie que :</p>
+        @php
+            $titreSansArticle = trim(preg_replace("/^(Le|La|Les)\s+|^L'/u", '', $signataireTitre));
+            $titreMinuscule = mb_strtolower(mb_substr($signataireTitre, 0, 1)).mb_substr($signataireTitre, 1);
+            $soussigne = preg_match('/^La\s/u', $signataireTitre) ? 'soussignée' : 'soussigné';
+        @endphp
+        <p>Je {{ $soussigne }}, @if($signataireNom)<b>{{ $signataireNom }}</b>, {{ $titreSansArticle }}@else{{ $titreMinuscule }}@endif de l'établissement <b>{{ $e['ecole'] }}</b>, certifie que :</p>
         <table class="identite">
             <tr><td class="l">{{ $femme ? 'La nommée' : 'Le nommé' }}</td><td>: <b>{{ $nomComplet }}</b></td></tr>
             <tr><td class="l">{{ $femme ? 'Née le' : 'Né le' }}</td><td>: {{ $naissance !== '' ? $naissance : '…………………' }} à {{ $eleve->lieu_naiss && $eleve->lieu_naiss !== 'Non renseigné' ? $eleve->lieu_naiss : '…………………' }}</td></tr>
@@ -69,6 +74,6 @@
     </div>
 
     <div class="fait">Fait{{ $ville !== '' ? ' à '.$ville : ' à …………………' }}, le {{ now()->format('d/m/Y') }}</div>
-    <div class="signe">Le Directeur</div>
+    <div class="signe">{{ $signataireTitre }}@if($signataireNom)<div style="margin-top: 60px; font-weight: bold; text-decoration: underline">{{ $signataireNom }}</div>@endif</div>
 </body>
 </html>

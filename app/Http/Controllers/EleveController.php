@@ -1169,7 +1169,7 @@ class EleveController extends Controller
     }
 
     /** Certificat de fréquentation scolaire d'un élève du secondaire général (une page A4). */
-    public function certificatFrequentation($id)
+    public function certificatFrequentation(Request $request, $id)
     {
         abort_unless($this->canOpenStudentDossiers(Auth::user()), 403, 'Permission insuffisante.');
         $eleve = Eleve::with('classe')->where('id_ecole', session('idEcole'))->findOrFail($id);
@@ -1181,6 +1181,18 @@ class EleveController extends Controller
             ->where('l.id_eleve', $eleve->id_eleve)->get(['l.lien_parent', 'p.nom_prenom_parent']);
         $parent = fn (string $lien) => trim((string) $parents->first(fn ($p) => \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii(trim((string) $p->lien_parent))) === $lien)?->nom_prenom_parent);
         $e = ResultatsTrimestrielsController::entete($ecole, $eleve->classe);
+        // Signataire choisi à l'impression (retenu pour l'école), sinon celui retenu, sinon le titre du cycle.
+        if ($request->has('signataire_titre')) {
+            $choix = $request->validate([
+                'signataire_titre' => 'nullable|string|max:100',
+                'signataire_nom' => 'nullable|string|max:150',
+            ]);
+            $ecole->forceFill([
+                'certificat_signataire_titre' => trim((string) ($choix['signataire_titre'] ?? '')) ?: null,
+                'certificat_signataire_nom' => trim((string) ($choix['signataire_nom'] ?? '')) ?: null,
+            ])->save();
+        }
+        [$signataireTitre, $signataireNom] = self::signataireCertificat($ecole, $eleve->classe);
         $ville = trim((string) preg_split('/[-,–]/u', (string) ($ecole->adresse ?? ''))[0]);
 
         return Pdf::loadView('pdf.certificat-frequentation', [
@@ -1192,7 +1204,18 @@ class EleveController extends Controller
             'mere' => $parent('mere'),
             'femme' => \App\Support\PropositionPassageDonnees::fille($eleve->genre_eleve),
             'ville' => $ville,
+            'signataireTitre' => $signataireTitre,
+            'signataireNom' => $signataireNom,
         ])->setPaper('a4')->stream('Certificat_frequentation_'.preg_replace('/[^A-Za-z0-9]+/', '_', \Illuminate\Support\Str::ascii($eleve->prenom_eleve.'_'.$eleve->nom_eleve)).'.pdf');
+    }
+
+    /** Titre et nom du signataire du certificat : réglés par l'école, sinon le titre du cycle (Le Proviseur au secondaire). */
+    public static function signataireCertificat(?Ecole $ecole, ?Classe $classe): array
+    {
+        $titre = trim((string) ($ecole?->certificat_signataire_titre ?? ''))
+            ?: \App\Support\PresentationBulletin::signataire($ecole ?? (object) [], $classe?->ordreEnseignement);
+
+        return [$titre, trim((string) ($ecole?->certificat_signataire_nom ?? '')) ?: null];
     }
 
     public static function certificatFrequentationPossible(?Classe $classe): bool

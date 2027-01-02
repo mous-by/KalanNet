@@ -39,6 +39,24 @@ class FrequentationBilletTest extends IntegrationTestCase
         $this->actingAs($this->admin)->withSession(['idEcole' => $this->ecole]);
     }
 
+    public function test_signataire_du_certificat_par_defaut_puis_retenu(): void
+    {
+        DB::table('ecole')->where('idEcole', $this->ecole)->update(['certificat_signataire_titre' => null, 'certificat_signataire_nom' => null]);
+        $classe = \App\Models\Classe::find(DB::table('eleve')->where('id_eleve', $this->eleve)->value('id_classe'));
+        $ecole = fn () => \App\Models\Ecole::withoutGlobalScopes()->find($this->ecole);
+        // Par défaut : le titre du cycle (secondaire : le Proviseur), sans nom.
+        [$titre, $nom] = \App\Http\Controllers\EleveController::signataireCertificat($ecole(), $classe);
+        $this->assertSame(\App\Support\PresentationBulletin::signataire($ecole(), 'secondairegenerale'), $titre);
+        $this->assertNull($nom);
+        // Choisi à l'impression : retenu pour l'école.
+        $this->get(route('eleves.certificat-frequentation', ['id' => $this->eleve, 'signataire_titre' => 'Le Censeur', 'signataire_nom' => 'Awa Diarra']))->assertOk();
+        $this->assertSame(['Le Censeur', 'Awa Diarra'], \App\Http\Controllers\EleveController::signataireCertificat($ecole(), $classe));
+        $this->get(route('eleves.show', $this->eleve))->assertOk()->assertSee('modalCertificatFrequentation')->assertSee('value="Le Censeur"', false);
+        // Vidé : retour au titre du cycle.
+        $this->get(route('eleves.certificat-frequentation', ['id' => $this->eleve, 'signataire_titre' => '', 'signataire_nom' => '']))->assertOk();
+        $this->assertSame([$titre, null], \App\Http\Controllers\EleveController::signataireCertificat($ecole(), $classe));
+    }
+
     public function test_certificat_de_frequentation(): void
     {
         $this->get(route('eleves.show', $this->eleve))->assertOk()->assertSee('Certificat de fréquentation');
