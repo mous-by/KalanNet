@@ -49,6 +49,7 @@ return [
     'th_mois_payes' => 'Mois payé(s)',
     'mois_payes_choisir' => 'Choisir le ou les mois',
     'mois_payes_manquant' => 'Choisissez le ou les mois payés par :nom.',
+    'mois_payes_tous' => 'Cocher un mois pour tous les élèves :',
     'tranches_soldees' => ':soldees/:total tranche(s) soldée(s)',
     'tranche_avant_le' => ':libelle : :montant F avant le :date',
     'tranche_en_retard' => '(en retard)',

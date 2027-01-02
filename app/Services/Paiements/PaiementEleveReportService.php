@@ -67,7 +67,28 @@ class PaiementEleveReportService
             'paiement' => $paiement,
             'ecole' => $paiement->eleve?->ecole,
             'reliquat' => $this->reliquatApres($paiement),
+            'payeur' => $this->payeur($paiement),
         ]];
+    }
+
+    /**
+     * Payeur du reçu : nom et téléphone enregistrés avec le paiement, sinon ceux
+     * de la fiche du parent (paiements anciens ou repris, où seul le lien au
+     * parent est gardé).
+     *
+     * @return array{nom: string, telephone: string}
+     */
+    public function payeur(Paiement $paiement): array
+    {
+        $nom = trim((string) $paiement->nom_payeur);
+        $telephone = trim((string) $paiement->telephone);
+        if (($nom === '' || $telephone === '') && ctype_digit(trim((string) $paiement->parent))) {
+            $parent = DB::table('parents')->where('id_parent', (int) $paiement->parent)->first(['nom_prenom_parent', 'telephone_parent']);
+            $nom = $nom !== '' ? $nom : trim((string) $parent?->nom_prenom_parent);
+            $telephone = $telephone !== '' ? $telephone : trim((string) $parent?->telephone_parent);
+        }
+
+        return ['nom' => $nom, 'telephone' => $telephone];
     }
 
     /**
@@ -165,6 +186,7 @@ class PaiementEleveReportService
             'ecole' => $ecole,
             'qrCode' => 'data:image/png;base64,' . base64_encode($qr->getString()),
             'reliquat' => $this->reliquatApres($paiement),
+            'payeur' => $this->payeur($paiement),
         ]];
     }
 

@@ -118,7 +118,7 @@ class PaiementsSecuriteTest extends IntegrationTestCase
         // La page de paiement propose les mois de l'année scolaire.
         $this->actingAs($this->admin)->withSession($session + ['finances_paiements_filters' => [
             'id_classe' => $this->eleve->id_classe, 'id_annee' => $this->eleve->id_annee,
-        ]])->get('/finances/paiements')->assertOk()->assertSee('mois_payes['.$this->eleve->id_eleve.'][]', false)->assertSee($options[$premier]);
+        ]])->get('/finances/paiements')->assertOk()->assertSee('"moisOptions"', false)->assertSee('"'.$premier.'"', false)->assertSee('recapMoisTous', false);
 
         // Mois inconnu ignoré ; les mois choisis sont gardés dans l'ordre.
         $this->actingAs($this->admin)->withSession($session)->post('/finances/paiements/groupes', $this->envoi([

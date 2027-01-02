@@ -41,7 +41,7 @@
         @if(isset($reliquat) && $reliquat !== null)
         <tr><th>{{ __('finances.th_reliquat') }}</th><td><strong>{{ $reliquat > 0 ? \App\Support\Devise::format($reliquat, $paiement->ecole ?? null) : __('finances.reliquat_solde') }}</strong></td></tr>
         @endif
-        <tr><th>{{ __('finances.th_payeur') }}</th><td>{{ $paiement->nom_payeur }} {{ $paiement->telephone ? ' - '.$paiement->telephone : '' }}</td></tr>
+        <tr><th>{{ __('finances.th_payeur') }}</th>@php $payeur = $payeur ?? ['nom' => $paiement->nom_payeur, 'telephone' => $paiement->telephone]; @endphp<td>{{ $payeur['nom'] }}{{ $payeur['telephone'] ? ' - '.$payeur['telephone'] : '' }}</td></tr>
         <tr><th>{{ __('finances.th_mode_reglement') }}</th><td>{{ \App\Support\ModeReglement::libelle($paiement->mode_reglement) }}</td></tr>
     </table>
 

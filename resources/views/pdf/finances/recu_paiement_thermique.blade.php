@@ -12,6 +12,7 @@
         td { padding: 2px 0; vertical-align: top; }
         .title { font-weight: bold; font-size: 12px; text-transform: uppercase; }
         .amount { font-weight: bold; font-size: 12px; }
+        .payeur { font-weight: bold; font-size: 11px; }
         .qr { width: 92px; height: 92px; margin-top: 5px; }
     </style>
 </head>
@@ -35,9 +36,15 @@
         @if($moisPayes = \App\Support\MoisPayes::libelle($paiement->mois_payes))
         <tr><td>{{ __('finances.th_mois_payes') }}</td><td class="right"><strong>{{ $moisPayes }}</strong></td></tr>
         @endif
-        <tr><td>{{ __('finances.th_payeur') }}</td><td class="right">{{ $paiement->nom_payeur }}</td></tr>
-        <tr><td>{{ __('finances.th_telephone') }}</td><td class="right">{{ $paiement->telephone }}</td></tr>
     </table>
+    {{-- Payeur sur toute la largeur : lisible même sur un rouleau de 58 mm. --}}
+    @php $payeur = $payeur ?? ['nom' => $paiement->nom_payeur, 'telephone' => $paiement->telephone]; @endphp
+    @if($payeur['nom'] || $payeur['telephone'])
+    <div class="line"></div>
+    <div>{{ __('finances.th_payeur') }} :</div>
+    <div class="payeur">{{ $payeur['nom'] ?: '—' }}</div>
+    @if($payeur['telephone'])<div>{{ __('finances.th_telephone') }} : <strong>{{ $payeur['telephone'] }}</strong></div>@endif
+    @endif
     <div class="line"></div>
     <table>
         <tr>

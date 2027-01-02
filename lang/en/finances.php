@@ -49,6 +49,7 @@ return [
     'th_mois_payes' => 'Month(s) paid',
     'mois_payes_choisir' => 'Choose the month(s)',
     'mois_payes_manquant' => 'Choose the month(s) paid by :nom.',
+    'mois_payes_tous' => 'Tick a month for all students:',
     'tranches_soldees' => ':soldees/:total installment(s) settled',
     'tranche_avant_le' => ':libelle: :montant F before :date',
     'tranche_en_retard' => '(overdue)',

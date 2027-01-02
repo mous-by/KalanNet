@@ -67,6 +67,27 @@ class ReliquatRecuTest extends IntegrationTestCase
         $this->assertNull($service->reliquatApres($annule));
     }
 
+    public function test_payeur_repris_de_la_fiche_du_parent_sur_le_ticket(): void
+    {
+        $paiement = Paiement::withoutGlobalScopes()->whereRaw("parent REGEXP '^[0-9]+$'")->whereNotNull('id_planification')->latest('id_paiement')->first();
+        $parent = $paiement ? DB::table('parents')->where('id_parent', (int) $paiement->parent)->first() : null;
+        if (!$parent || trim((string) $parent->telephone_parent) === '') {
+            $this->markTestSkipped('Aucun paiement lié à un parent avec téléphone.');
+        }
+        $this->actingAs($this->adminComplet((int) $paiement->idEcole))->withSession(['idEcole' => (int) $paiement->idEcole]);
+        // Paiement ancien : seul le lien au parent est gardé.
+        $paiement->nom_payeur = null;
+        $paiement->telephone = '';
+        $service = app(PaiementEleveReportService::class);
+        $this->assertSame(['nom' => trim($parent->nom_prenom_parent), 'telephone' => trim($parent->telephone_parent)], $service->payeur($paiement));
+
+        $html = view(...(fn ($p) => $this->vueRecuThermique($p))->call($service, $paiement))->render();
+        $this->assertStringContainsString(e(trim($parent->nom_prenom_parent)), $html);
+        $this->assertStringContainsString(e(trim($parent->telephone_parent)), $html);
+        $html = view(...(fn ($p) => $this->vueRecu($p))->call($service, $paiement))->render();
+        $this->assertStringContainsString(e(trim($parent->telephone_parent)), $html);
+    }
+
     public function test_listes_dans_l_ordre_alphabetique(): void
     {
         $ecole = (int) DB::table('classe')->groupBy('idEcole')->havingRaw('count(*) >= 3')->value('idEcole');

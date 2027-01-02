@@ -49,6 +49,7 @@ return [
     'th_mois_payes' => 'الشهر (الأشهر) المدفوعة',
     'mois_payes_choisir' => 'اختر الشهر أو الأشهر',
     'mois_payes_manquant' => 'اختر الشهر أو الأشهر المدفوعة لـ :nom.',
+    'mois_payes_tous' => 'اختيار شهر لجميع التلاميذ:',
     'tranches_soldees' => 'تمت تسوية :soldees/:total قسط',
     'tranche_avant_le' => ':libelle : :montant فرنك قبل :date',
     'tranche_en_retard' => '(متأخر)',
