@@ -213,6 +213,12 @@ class AppelEpreuveController extends Controller
         }
     }
 
+    /** Avertit les parents d'un statut (utilisé aussi par le billet d'entrée des retards). */
+    public function notifierParents(int $studentId, int $controlStatusId, array $data, ?int $schoolId): void
+    {
+        $this->notifyParents($studentId, $controlStatusId, $data, $schoolId);
+    }
+
     protected function notifyParents(int $studentId, int $controlStatusId, array $data, ?int $schoolId): void
     {
         $eleve = Eleve::with('parents')->find($studentId);

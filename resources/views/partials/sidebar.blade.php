@@ -329,6 +329,9 @@
                 @if($canAppelEpreuve)
                 <li><a href="{{ route('appels-epreuves.index') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.presence_call') }}</a></li>
                 @endif
+                @if($canAppelEpreuve && \App\Http\Controllers\BilletEntreeController::autorise($user) && \App\Http\Controllers\BilletEntreeController::ecoleConcernee((int) session('idEcole')))
+                <li><a href="{{ route('billets-entree.index') }}"><i class="bi bi-circle"></i>Billet d'entrée (retards)</a></li>
+                @endif
                 @if($canViewEvaluations)
                 <li><a href="{{ route('evaluations.index') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.grades_evaluations') }}</a></li>
                 @endif

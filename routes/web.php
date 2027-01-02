@@ -131,6 +131,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/versements', [\App\Http\Controllers\TenueScolaireController::class, 'verser'])->name('verser');
         Route::post('/versements/{id}', [\App\Http\Controllers\TenueScolaireController::class, 'traiterVersement'])->whereNumber('id')->name('versement.traiter');
     });
+    Route::get('/eleves/{id}/certificat-frequentation', [EleveController::class, 'certificatFrequentation'])->whereNumber('id')->name('eleves.certificat-frequentation');
     Route::get('/eleves/{id}/bon-fournitures', [EleveController::class, 'bonFournitures'])->whereNumber('id')->name('eleves.bon-fournitures')->middleware('profil:fournitures');
     Route::post('/eleves/cartes-scolaires/cachet', [EleveController::class, 'enregistrerCachet'])->name('eleves.cartes.cachet');
     Route::delete('/eleves/cartes-scolaires/cachet', [EleveController::class, 'supprimerCachet'])->name('eleves.cartes.cachet.supprimer');
@@ -217,6 +218,9 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/programmes/{id}', [ProgrammeController::class, 'destroy'])->name('programmes.destroy')->middleware('profil:programmes');
 
     // Évaluations
+    Route::get('/billets-entree', [\App\Http\Controllers\BilletEntreeController::class, 'index'])->name('billets-entree.index')->middleware('profil:appels_epreuves');
+    Route::post('/billets-entree', [\App\Http\Controllers\BilletEntreeController::class, 'store'])->name('billets-entree.store')->middleware('profil:appels_epreuves');
+    Route::get('/billets-entree/{id}', [\App\Http\Controllers\BilletEntreeController::class, 'billet'])->whereNumber('id')->name('billets-entree.billet')->middleware('profil:appels_epreuves');
     Route::get('/appels-epreuves', [AppelEpreuveController::class, 'index'])->name('appels-epreuves.index')->middleware('profil:appels_epreuves');
     Route::get('/appels-epreuves/create', [AppelEpreuveController::class, 'create'])->name('appels-epreuves.create')->middleware('profil:appels_epreuves');
     Route::post('/appels-epreuves', [AppelEpreuveController::class, 'store'])->name('appels-epreuves.store')->middleware('profil:appels_epreuves');

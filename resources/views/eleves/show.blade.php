@@ -76,6 +76,9 @@
             <a href="#situation-financiere" class="quick-action-btn"><i class="bi bi-cash-coin"></i><span>{{ __('eleves.quick_finances') }}</span></a>
             <a href="#resultats-scolaires" class="quick-action-btn"><i class="bi bi-file-earmark-text"></i><span>{{ __('eleves.quick_bulletins') }}</span></a>
             <a href="#historique-dossier" class="quick-action-btn"><i class="bi bi-clock-history"></i><span>{{ __('eleves.quick_historique') }}</span></a>
+            @if(\App\Http\Controllers\EleveController::certificatFrequentationPossible($eleve->classe))
+                <a href="{{ route('eleves.certificat-frequentation', $eleve->id_eleve) }}" target="_blank" class="quick-action-btn" title="Certificat de fréquentation scolaire à imprimer"><i class="bi bi-patch-check"></i><span>Certificat de fréquentation</span></a>
+            @endif
             @if(\App\Support\Lv2::classeConcernee($eleve->classe))
                 {{-- Secondaire : bon de garantie des fournitures, valable tout le cycle (présenté chaque année). --}}
                 <div class="dropdown d-inline-block">

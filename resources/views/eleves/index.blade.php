@@ -6,6 +6,7 @@
         $canEditEleve = $user->droit === 'SupAdmin' || $user->userHasPermission('eleves_modification');
         $canDeleteEleve = $user->droit === 'SupAdmin' || $user->userHasAnyPermission(['eleves_supprimer', 'eleves_suppression']);
         $canTransferEleve = $user->droit === 'SupAdmin' || $user->userHasPermission('eleves_modification');
+        $canDossierEleve = $user->droit === 'SupAdmin' || $user->userHasAnyPermission(['eleves_dossier', 'dossiers_eleves_apercu']);
         $elevesIndexI18n = [
             'printSelected' => __('eleves.print_selected'),
             'printFiltered' => __('eleves.print_filtered'),
@@ -244,11 +245,20 @@
                                         </div>
                                     </td>
                                     <td class="text-center">
+                                        @php $certificat = $canDossierEleve && \App\Http\Controllers\EleveController::certificatFrequentationPossible($eleve->classe); @endphp
+                                        @if($canEditEleve || $canTransferEleve || $canDeleteEleve || $certificat)
                                         <div class="dropdown">
                                             <button class="action-dropdown-trigger" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Actions">
                                                 <i class="bx bx-dots-horizontal-rounded"></i>
                                             </button>
                                             <ul class="dropdown-menu dropdown-menu-end">
+                                                @if($certificat)
+                                                    <li>
+                                                        <a href="{{ route('eleves.certificat-frequentation', $eleve->id_eleve) }}" target="_blank" class="dropdown-item">
+                                                            <i class="bi bi-patch-check text-primary me-2"></i>Certificat de fréquentation
+                                                        </a>
+                                                    </li>
+                                                @endif
                                                 @if($canEditEleve)
                                                     <li>
                                                         <a href="{{ route('eleves.edit', $eleve->id_eleve) }}" class="dropdown-item">
@@ -280,6 +290,7 @@
                                                 @endif
                                             </ul>
                                         </div>
+                                        @endif
                                     </td>
                                 </tr>
                             @empty

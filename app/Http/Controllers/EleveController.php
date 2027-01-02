@@ -1163,6 +1163,38 @@ class EleveController extends Controller
             ->stream('Bon_fournitures_'.preg_replace('/[^A-Za-z0-9]+/', '_', \Illuminate\Support\Str::ascii($eleve->prenom_eleve.'_'.$eleve->nom_eleve)).'.pdf');
     }
 
+    /** Certificat de fréquentation scolaire d'un élève du secondaire général (une page A4). */
+    public function certificatFrequentation($id)
+    {
+        abort_unless($this->canOpenStudentDossiers(Auth::user()), 403, 'Permission insuffisante.');
+        $eleve = Eleve::with('classe')->where('id_ecole', session('idEcole'))->findOrFail($id);
+        if (!self::certificatFrequentationPossible($eleve->classe)) {
+            return back()->with('error', 'Le certificat de fréquentation concerne les élèves du secondaire général.');
+        }
+        $ecole = Ecole::withoutGlobalScopes()->with(['academieRef', 'capRef', 'pays'])->find(session('idEcole'));
+        $parents = DB::table('ligneparents_eleves as l')->join('parents as p', 'p.id_parent', '=', 'l.id_parent')
+            ->where('l.id_eleve', $eleve->id_eleve)->get(['l.lien_parent', 'p.nom_prenom_parent']);
+        $parent = fn (string $lien) => trim((string) $parents->first(fn ($p) => \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii(trim((string) $p->lien_parent))) === $lien)?->nom_prenom_parent);
+        $e = ResultatsTrimestrielsController::entete($ecole, $eleve->classe);
+        $ville = trim((string) preg_split('/[-,–]/u', (string) ($ecole->adresse ?? ''))[0]);
+
+        return Pdf::loadView('pdf.certificat-frequentation', [
+            'eleve' => $eleve,
+            'ecole' => $ecole,
+            'e' => $e,
+            'annee' => AnneeScolaire::find($eleve->id_annee)?->annee,
+            'pere' => $parent('pere'),
+            'mere' => $parent('mere'),
+            'femme' => \App\Support\PropositionPassageDonnees::fille($eleve->genre_eleve),
+            'ville' => $ville,
+        ])->setPaper('a4')->stream('Certificat_frequentation_'.preg_replace('/[^A-Za-z0-9]+/', '_', \Illuminate\Support\Str::ascii($eleve->prenom_eleve.'_'.$eleve->nom_eleve)).'.pdf');
+    }
+
+    public static function certificatFrequentationPossible(?Classe $classe): bool
+    {
+        return $classe !== null && $classe->ordreEnseignement === 'secondairegenerale';
+    }
+
     /** Bons de fournitures de toute une classe du secondaire (ou des élèves cochés), depuis la page des cartes scolaires. */
     public function bonsFournituresClasse(Request $request)
     {
