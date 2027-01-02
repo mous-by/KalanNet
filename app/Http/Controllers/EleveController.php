@@ -179,8 +179,12 @@ class EleveController extends Controller
         $matieresLv2 = \App\Models\Matiere::lv2()->with('ordres')->orderBy('nom_matiere')->get();
         $ecolePublique = (bool) \App\Models\Ecole::find(session('idEcole'))?->estPublique();
         $casSocialLigne = $eleve->id_annee ? \App\Support\CasSocial::ligne((int) $eleve->id_eleve, (int) $eleve->id_annee) : null;
+        // Formules de la classe, proposées si l'élève n'en a pas (par exemple s'il n'est plus subventionné).
+        $formules = !$ecolePublique && $eleve->id_classe && $eleve->id_annee
+            ? \App\Models\Planification::where('id_classe', $eleve->id_classe)->where('id_annee', $eleve->id_annee)->orderBy('motif')->get() : collect();
+        $formuleActuelle = $eleve->id_annee ? DB::table('ligne_inscription')->where('id_eleve', $eleve->id_eleve)->where('id_annee', $eleve->id_annee)->value('id_planification') : null;
 
-        return view('eleves.form', compact('eleve', 'classes', 'annees', 'matieresLv2', 'ecolePublique', 'casSocialLigne'));
+        return view('eleves.form', compact('eleve', 'classes', 'annees', 'matieresLv2', 'ecolePublique', 'casSocialLigne', 'formules', 'formuleActuelle'));
     }
 
     public function update(Request $request, $id)
@@ -199,6 +203,7 @@ class EleveController extends Controller
             ...\App\Support\CasSocial::regles(),
             'mode_paiement' => 'nullable|string|max:255',
             'statut_paiement' => 'nullable|string|in:normal,subventionne,boursier,gratuit',
+            'id_planification' => 'nullable|integer',
             'id_classe' => 'required|integer|exists:classe,id_classe',
             'id_annee' => 'required|integer|exists:anneescolaire,id_anneeScolaire',
             'date_inscription' => 'nullable|date',
@@ -290,12 +295,46 @@ class EleveController extends Controller
 
         \App\Support\SubventionEtat::synchroniser($eleve->fresh());
         \App\Support\CasSocial::enregistrer((int) $eleve->id_eleve, (int) $data['id_annee'], $casSocialNature, $casSocialMontant);
+        $avisFormule = $statutPaiement === 'subventionne' || \App\Models\Ecole::find(session('idEcole'))?->estPublique()
+            ? null : $this->attribuerFormuleSiAbsente($eleve->fresh(), isset($data['id_planification']) ? (int) $data['id_planification'] : null);
 
         if ($request->hasFile('photo')) {
             \App\Support\PhotoEleve::enregistrer($eleve->fresh(), $request->file('photo'));
         }
 
-        return redirect()->route('eleves.index')->with('success', 'Élève modifié avec succès.');
+        return redirect()->route('eleves.index')->with('success', 'Élève modifié avec succès.'.($avisFormule && $avisFormule[0] ? ' '.$avisFormule[1] : ''))
+            ->with('error', $avisFormule && !$avisFormule[0] ? $avisFormule[1] : null);
+    }
+
+    /**
+     * Élève payé par la famille sans formule pour l'année (par exemple qui n'est plus subventionné) : la formule choisie
+     * dans la fiche, ou la seule formule de sa classe, lui est attribuée pour qu'il apparaisse dans les paiements.
+     *
+     * @return array{0: bool, 1: string}|null [attribuée ?, message] ; null s'il avait déjà une formule
+     */
+    private function attribuerFormuleSiAbsente(Eleve $eleve, ?int $choix): ?array
+    {
+        if (!$eleve->id_classe || !$eleve->id_annee || \App\Support\SubventionEtat::estPrisEnCharge((int) $eleve->id_eleve, (int) $eleve->id_annee)) {
+            return null;
+        }
+        $ligne = DB::table('ligne_inscription')->where('id_eleve', $eleve->id_eleve)->where('id_annee', $eleve->id_annee)->first();
+        if ($ligne?->id_planification) {
+            return null;
+        }
+        $formules = \App\Models\Planification::where('id_classe', $eleve->id_classe)->where('id_annee', $eleve->id_annee)->get();
+        $formule = $choix ? $formules->firstWhere('id_planification', $choix) : ($formules->count() === 1 ? $formules->first() : null);
+        if (!$formule) {
+            return [false, __('eleves.formule_a_choisir')];
+        }
+        if ($ligne) {
+            DB::table('ligne_inscription')->where('id_inscription', $ligne->id_inscription)
+                ->update(['id_classe' => $eleve->id_classe, 'id_planification' => $formule->id_planification]);
+        } else {
+            DB::table('ligne_inscription')->insert(['id_eleve' => $eleve->id_eleve, 'id_classe' => $eleve->id_classe, 'id_annee' => $eleve->id_annee,
+                'id_planification' => $formule->id_planification, 'date_inscription' => $eleve->date_inscription ?: now()->toDateString()]);
+        }
+
+        return [true, __('eleves.formule_attribuee', ['formule' => $formule->motif])];
     }
 
     /**

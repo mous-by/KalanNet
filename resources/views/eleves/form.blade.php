@@ -164,11 +164,24 @@
                                 'normal' => __('eleves.statut_normal'),
                                 'subventionne' => __('eleves.statut_subventionne'),
                             ] as $value => $label)
-                                <option value="{{ $value }}" @if($value === 'subventionne') data-subvention-only="1" @endif @selected(old('statut_paiement', $eleve->statut_paiement ?? 'normal') === $value)>{{ $label }}</option>
+                                <option value="{{ $value }}" @if($value === 'subventionne') data-subvention-only="1" @else data-libelle-cl="{{ __('eleves.statut_cl') }}" data-libelle-normal="{{ $label }}" @endif @selected(old('statut_paiement', $eleve->statut_paiement ?? 'normal') === $value)>{{ $label }}</option>
                             @endforeach
                         </select>
                         <div class="form-text">{{ __('eleves.statut_subventionne_help') }}</div>
                     </div>
+                    @if(($formules ?? collect())->isNotEmpty() && !($formuleActuelle ?? null))
+                    {{-- Élève sans formule (ex. qui n'est plus subventionné) : la choisir ici pour qu'il apparaisse dans les paiements. --}}
+                    <div class="col-md-4 js-formule-field">
+                        <label class="form-label small fw-bold text-uppercase">{{ __('eleves.label_formule') }}</label>
+                        <select name="id_planification" class="form-select" data-sans-recherche data-classe="{{ $eleve->id_classe }}">
+                            @if($formules->count() > 1)<option value="">— Choisir —</option>@endif
+                            @foreach($formules as $fo)
+                                <option value="{{ $fo->id_planification }}" @selected(old('id_planification') == $fo->id_planification)>{{ $fo->motif }} — {{ number_format((float) $fo->montant_planification, 0, ',', ' ') }} F</option>
+                            @endforeach
+                        </select>
+                        <div class="form-text">{{ __('eleves.formule_help') }}</div>
+                    </div>
+                    @endif
                     @endunless
                     <div class="col-md-4">
                         <label class="form-label small fw-bold text-uppercase">{{ __('eleves.label_date_inscription') }}</label>
@@ -235,11 +248,27 @@
             if (!eligible && statutSelect.value === 'subventionne') statutSelect.value = 'normal';
             // Sans subvention possible, le seul statut est « normal » : rien à choisir.
             statutSelect.closest('.js-statut-field')?.classList.toggle('d-none', !eligible);
+            // Secondaire d'une école privée : « CL » (la famille paie) face à « Régulier » (l'État paie).
+            const normal = statutSelect.querySelector('[data-libelle-cl]');
+            if (normal) normal.textContent = eligible ? normal.dataset.libelleCl : normal.dataset.libelleNormal;
             statutSelect.dispatchEvent(new Event('change'));
         }
 
+        // Formule : seulement pour un élève payé par la famille, dans la classe dont les formules sont proposées.
+        const formule = document.querySelector('.js-formule-field');
+        function syncFormule() {
+            if (!formule) return;
+            const select = formule.querySelector('select');
+            const visible = statutSelect.value !== 'subventionne' && classeSelect.value === select.dataset.classe;
+            formule.classList.toggle('d-none', !visible);
+            select.disabled = !visible;
+        }
+        statutSelect.addEventListener('change', syncFormule);
+        classeSelect.addEventListener('change', syncFormule);
+
         classeSelect.addEventListener('change', sync);
         sync();
+        syncFormule();
     });
 </script>
 @endpush

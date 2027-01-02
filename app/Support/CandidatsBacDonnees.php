@@ -167,6 +167,8 @@ class CandidatsBacDonnees
         $lv2Fiches = DB::table('matiere')->whereIn('id_matiere', collect($base)->pluck('eleve.id_matiere_lv2')->filter()->unique())->pluck('nom_matiere', 'id_matiere');
         $option = DB::table('ecole')->where('idEcole', $classe->idEcole)->value('franco_arabe') ? 'ARABE' : 'CLASSIQUE';
         $choixLv2 = self::LV2_PAR_SERIE[$serie] ?? ['NC'];
+        // Régulier si l'État paie (école publique, ou élève subventionné du privé) ; sinon CL.
+        $publique = (bool) \App\Models\Ecole::withoutGlobalScopes()->find($classe->idEcole)?->estPublique();
 
         $lignes = [];
         foreach ($base as $id => $b) {
@@ -175,7 +177,7 @@ class CandidatsBacDonnees
             $propose = $b['propose'] + [
                 'lv1' => 'ANGLAIS',
                 'lv2' => count($choixLv2) === 1 ? $choixLv2[0] : (in_array($lv2Fiche, $choixLv2, true) ? $lv2Fiche : null),
-                'statut_eleve' => 'REG',
+                'statut_eleve' => $publique || ($b['eleve']->statut_paiement ?? 'normal') === 'subventionne' ? 'REG' : 'CL',
                 'option' => $option,
             ];
             $enregistree = $recalculer ? [] : array_intersect_key((array) ($enregistrees[$id] ?? []), array_flip(self::CHAMPS));

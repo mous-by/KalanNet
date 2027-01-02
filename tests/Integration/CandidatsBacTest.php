@@ -41,6 +41,7 @@ class CandidatsBacTest extends IntegrationTestCase
                 'prenom_eleve' => $prenom, 'nom_eleve' => $nom, 'genre_eleve' => $genre, 'date_naissance' => $naissance, 'lieu_naiss' => 'Bamako',
                 'id_classe' => $this->classe, 'id_annee' => $this->annee, 'id_ecole' => $this->ecole, 'date_inscription' => now()->toDateString(),
                 'image' => '', 'cas_social' => 'Normal', 'etat_dossier' => 0, 'matricule' => 'RC16ZT21R'.$prenom, 'id_matiere_lv2' => $idLv2, 'annee_def' => $def,
+                'statut_paiement' => $prenom === 'Awa' ? 'subventionne' : 'normal',
             ]);
         }
         $pere = (int) DB::table('parents')->insertGetId(['nom_prenom_parent' => 'Drissa ZTBAC', 'telephone_parent' => '70000000', 'idEcole' => $this->ecole, 'pwd' => bcrypt('x')]);
@@ -77,6 +78,9 @@ class CandidatsBacTest extends IntegrationTestCase
         $this->assertSame(['ALLEMAND', 2024, 'REG', 'RC16ZT21RAwa'], [$awa['lv2'], $awa['annee_def'], $awa['statut_eleve'], $awa['matricule']]);
         $moussa = $lignes[$this->eleves['Moussa']];
         $this->assertSame(['VERS', 'VERS', '2007', null], [$moussa['jour'], $moussa['mois'], $moussa['annee'], $moussa['lv2']]);
+        // Régulier si l'État paie ; CL si la famille paie (école privée).
+        $publique = (bool) \App\Models\Ecole::withoutGlobalScopes()->find($this->ecole)?->estPublique();
+        $this->assertSame($publique ? 'REG' : 'CL', $moussa['statut_eleve']);
 
         // Une LV2 qui ne correspond pas à la série est refusée.
         $this->post(route('candidats-bac.store', $q), ['serie' => 'TLL', 'statut_etab' => 'PR', 'mois_session' => 'JUIN',
