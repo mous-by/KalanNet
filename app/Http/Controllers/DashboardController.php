@@ -101,6 +101,16 @@ class DashboardController extends Controller
             $query->where('id_ecole', $schoolId);
         })->where('status', 1)->value('montant_net') ?? 0;
 
+        // Caisse Tenue (école privée qui vend la tenue) : argent encaissé pas encore versé dans la grande caisse.
+        $caisseTenue = null;
+        if ($schoolId && !\App\Support\ProfilEcole::exclut('tenues', $user)
+            && ($user->droit === 'SupAdmin' || $user->userHasAnyPermission(['tenues_apercu', 'tenues_articles', 'tenues_vendre', 'tenues_annuler', 'tenues_caisse', 'tenues_versements_confirmer']))
+            && \App\Support\ProfilEcole::estPrive(Ecole::withoutGlobalScopes()->find($schoolId))
+            && \App\Support\SchemaExiste::table('tenues_caisses')
+            && \Illuminate\Support\Facades\DB::table('tenues_caisses')->where('id_ecole', $schoolId)->exists()) {
+            $caisseTenue = app(\App\Services\TenueScolaire\TenueScolaire::class)->soldes((int) $schoolId);
+        }
+
         // Pedagogical indicators
         $totalAbandons = (int) ($effectifsParEtat->get(2)->total ?? 0);
 
@@ -174,6 +184,7 @@ class DashboardController extends Controller
             'totalClasses',
             'totalRecettes',
             'soldeCaisse',
+            'caisseTenue',
             'recentEleves',
             'anneeEnCours',
             'tauxAbandon',

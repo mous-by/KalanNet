@@ -409,6 +409,20 @@
                     <span class="text-muted">Recettes Totales</span>
                     <span class="fw-bold text-success">@devise($totalRecettes)</span>
                 </div>
+                @if(!empty($caisseTenue))
+                    {{-- Caisse Tenue : argent de la tenue encaissé par le vendeur, pas encore versé dans la grande caisse. --}}
+                    <hr class="my-3">
+                    <a href="{{ route('tenues.caisse') }}" class="d-flex align-items-center justify-content-between small text-decoration-none">
+                        <span class="text-muted"><i class="bi bi-bag me-1"></i>Caisse Tenue</span>
+                        <span class="fw-bold text-body">@devise($caisseTenue['solde'])</span>
+                    </a>
+                    @if($caisseTenue['en_attente'] > 0)
+                        <div class="d-flex align-items-center justify-content-between small mt-1">
+                            <span class="text-muted">Versement à confirmer</span>
+                            <span class="fw-bold text-warning">@devise($caisseTenue['en_attente'])</span>
+                        </div>
+                    @endif
+                @endif
             </div>
         </div>
 

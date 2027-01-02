@@ -152,6 +152,8 @@ class TenueScolaireTest extends IntegrationTestCase
         $this->assertSame('en_attente', $v->statut);
         $this->assertSame($grande, $this->grandeCaisse()); // pas encore confirmé
         $this->assertSame($solde - 8000, $this->caisseTenue());
+        // Tableau de bord : la caisse Tenue et le versement à confirmer sous le solde de la grande caisse.
+        $this->get(route('dashboard'))->assertOk()->assertSee('Caisse Tenue')->assertSee('Versement à confirmer');
 
         // Un paiement déjà versé ne s'annule plus dans la caisse Tenue.
         $p = DB::table('tenues_paiements')->join('tenues_ventes as v', 'v.id', '=', 'tenues_paiements.id_vente')
