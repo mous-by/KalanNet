@@ -322,6 +322,39 @@ class EleveController extends Controller
     }
 
     /** « Photos de la classe » : les élèves d'une classe, ceux sans photo d'abord, photo prise ou choisie un par un. */
+    /**
+     * Date d'inscription de toute une classe (ou des élèves cochés) : utile après un import fait avec la date du jour.
+     * La fiche de l'élève et son inscription de l'année sont mises à jour ; les paiements ne changent pas.
+     */
+    public function dateInscriptionClasse(Request $request)
+    {
+        $this->authorizePermission('eleves_modification');
+        $data = $request->validate([
+            'id_classe' => 'required|integer',
+            'id_annee' => 'required|integer|exists:anneescolaire,id_anneeScolaire',
+            'date_inscription' => 'required|date_format:Y-m-d|after:2000-01-01|before_or_equal:'.now()->addYear()->toDateString(),
+            'eleves' => 'nullable|string|max:20000',
+        ]);
+        Classe::where('idEcole', session('idEcole'))->findOrFail($data['id_classe']);
+        $choisis = array_values(array_filter(array_map('intval', explode(',', (string) ($data['eleves'] ?? '')))));
+
+        $ids = Eleve::where('id_ecole', session('idEcole'))->where('etat_dossier', 0)
+            ->where('id_classe', $data['id_classe'])->where('id_annee', $data['id_annee'])
+            ->when($choisis !== [], fn ($q) => $q->whereIn('id_eleve', $choisis))
+            ->pluck('id_eleve');
+        if ($ids->isEmpty()) {
+            return redirect()->route('eleves.index', ['id_classe' => $data['id_classe'], 'id_annee' => $data['id_annee']])->with('error', 'Aucun élève à modifier.');
+        }
+        DB::transaction(function () use ($ids, $data) {
+            Eleve::whereIn('id_eleve', $ids)->update(['date_inscription' => $data['date_inscription']]);
+            DB::table('ligne_inscription')->whereIn('id_eleve', $ids)->where('id_annee', $data['id_annee'])
+                ->update(['date_inscription' => $data['date_inscription']]);
+        });
+
+        return redirect()->route('eleves.index', ['id_classe' => $data['id_classe'], 'id_annee' => $data['id_annee']])->with('success', 'Date d\'inscription enregistrée pour '.$ids->count().' élève(s) : '
+            .\Carbon\Carbon::parse($data['date_inscription'])->format('d/m/Y').'.');
+    }
+
     public function photos(Request $request)
     {
         $this->authorizePermission('eleves_modification');

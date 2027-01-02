@@ -162,6 +162,11 @@
                             <i class="bi bi-camera me-2"></i>{{ __('eleves.photos_classe') }}
                         </a>
                     @endif
+                    @if($canEditEleve && $showList && $eleves->isNotEmpty())
+                        <button type="button" class="btn btn-outline-secondary px-4 ms-2" data-bs-toggle="modal" data-bs-target="#modal-date-inscription">
+                            <i class="bi bi-calendar-event me-2"></i>Date d'inscription
+                        </button>
+                    @endif
                 </div>
             </div>
 
@@ -299,6 +304,44 @@
             @endif
         </div>
     </div>
+
+    @if($canEditEleve && $showList && $eleves->isNotEmpty())
+        {{-- Date d'inscription de toute la classe (élèves importés avec la date du jour), ou des élèves cochés. --}}
+        <div class="modal fade" id="modal-date-inscription" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <form method="POST" action="{{ route('eleves.date-inscription') }}" class="modal-content" id="form-date-inscription">
+                    @csrf
+                    <input type="hidden" name="id_classe" value="{{ request('id_classe') }}">
+                    <input type="hidden" name="id_annee" value="{{ request('id_annee') }}">
+                    <input type="hidden" name="eleves" value="">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Date d'inscription</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-2" data-portee>La nouvelle date s'applique à <strong>tous les élèves de la classe</strong> ({{ $eleves->count() }}).</p>
+                        <label class="form-label small fw-bold text-uppercase" for="nouvelle-date-inscription">Nouvelle date</label>
+                        <input type="date" name="date_inscription" id="nouvelle-date-inscription" class="form-control" required max="{{ now()->addYear()->toDateString() }}">
+                        <p class="text-muted small mt-2 mb-0">Pour ne changer que certains élèves, cochez-les dans la liste avant d'ouvrir cette fenêtre. Les paiements ne changent pas.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Annuler</button>
+                        <button type="submit" class="btn btn-primary">Enregistrer</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <script>
+            document.getElementById('modal-date-inscription').addEventListener('show.bs.modal', function () {
+                const ids = Array.from(document.querySelectorAll('.check_eleve:checked')).map((c) => c.value);
+                const form = document.getElementById('form-date-inscription');
+                form.querySelector('input[name="eleves"]').value = ids.join(',');
+                form.querySelector('[data-portee]').innerHTML = ids.length
+                    ? 'La nouvelle date s\'applique aux <strong>' + ids.length + ' élève(s) coché(s)</strong>.'
+                    : 'La nouvelle date s\'applique à <strong>tous les élèves de la classe</strong> ({{ $eleves->count() }}).';
+            });
+        </script>
+    @endif
 
     <style>
         .text-pink { color: #ec4899; }
