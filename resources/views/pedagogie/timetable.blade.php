@@ -415,12 +415,12 @@
                         <div class="btn-group shadow-sm mode-grille" role="group" aria-label="Mode affichage">
                             <input type="radio" class="btn-check" name="grid_mode" id="mode_lecture" autocomplete="off" checked onclick="setGridMode('lecture')">
                             <label class="btn px-3 py-2 fw-semibold" for="mode_lecture" style="font-size: 13px;">
-                                <i class="bi bi-eye me-1"></i> Mode Lecture / Impression
+                                <i class="bi bi-eye me-1"></i> Voir / Imprimer
                             </label>
                             
                             <input type="radio" class="btn-check" name="grid_mode" id="mode_edition" autocomplete="off" onclick="setGridMode('edition')">
                             <label class="btn px-3 py-2 fw-semibold" for="mode_edition" style="font-size: 13px;">
-                                <i class="bi bi-pencil-square me-1"></i> Mode Édition
+                                <i class="bi bi-pencil-square me-1"></i> Modifier l’emploi du temps
                             </label>
                         </div>
                         
@@ -435,11 +435,13 @@
                 <form action="{{ route('pedagogie.timetable.save_grid') }}" method="POST" id="timetableGridForm">
                     @csrf
                     <input type="hidden" name="inserer_apres" id="inserer_apres" value="">
+                    <input type="hidden" name="inserer_position" id="inserer_position" value="">
                     @foreach($heures as $hr)
                         @php
                             $recessValue = isset($recesses[$hr]) && (int) $recesses[$hr] > 0 ? (int) $recesses[$hr] : 0;
                         @endphp
                         <input type="hidden" name="recesses[{{ $hr }}]" id="recess_after_{{ str_replace(':', '_', $hr) }}" value="{{ $recessValue }}">
+                        <input type="hidden" name="recesses_jours[{{ $hr }}]" id="recess_jours_{{ str_replace(':', '_', $hr) }}" value="{{ implode(',', ($recessesJours ?? [])[$hr] ?? []) }}">
                     @endforeach
 
                     <div id="emploi" class="p-3 bg-white">
@@ -537,6 +539,8 @@
                                                         $enseignantId = $course ? $course->id_enseignant : '';
                                                         $heureDebutVal = $course ? substr($course->heure_debut, 0, 5) : $heureDebutLigne;
                                                         $heureFinVal = $course ? substr($course->heure_fin, 0, 5) : $heureFinLigne;
+                                                        // Cours décalé ce jour-là (récréation de certains jours seulement) : ses heures sont affichées.
+                                                        $coursDecale = $course && $heureDebutVal !== $heureDebutLigne;
                                                     @endphp
                                                     
                                                     {{-- Clean view mode (dynamic empty-cell styling) --}}
@@ -544,6 +548,9 @@
                                                         @if($course)
                                                             <div class="fw-bold text-primary mb-1" style="font-size: 13px;">{{ $course->libelle_cours ?: 'Matière' }}</div>
                                                             <div class="text-muted small mb-1" style="font-size: 11px;">{{ $course->enseignant->nom_prenom_enseignant ?? 'Pas d\'enseignant' }}</div>
+                                                            @if($coursDecale)
+                                                                <div class="small fw-semibold text-warning-emphasis" style="font-size: 11px;">{{ $heureDebutVal }} – {{ $heureFinVal }}</div>
+                                                            @endif
                                                         @else
                                                             <div class="d-flex align-items-center justify-content-center" style="height: 30px;">
                                                                 <span class="croix-case"></span>
@@ -589,11 +596,11 @@
                                                         <div class="row g-1 mt-1 quick-time-wrapper {{ $matiereId ? '' : 'd-none' }}">
                                                             <div class="col-6">
                                                                 <label style="font-size: 9px;" class="text-muted mb-0 d-block">Début</label>
-                                                                <input type="time" name="slots[{{ $jour }}][{{ $heure }}][heure_debut]" class="form-control form-control-sm quick-input-debut" style="font-size: 10px; padding: 2px 4px; height: 23px;" value="{{ $heureDebutVal }}" @if(!empty($storedHourRows[$heure])) data-manual-time="1" @endif onfocus="this.dataset.avant = this.value" oninput="changerHeureLigne(this)" onchange="changerHeureLigne(this)">
+                                                                <input type="time" name="slots[{{ $jour }}][{{ $heure }}][heure_debut]" class="form-control form-control-sm quick-input-debut" style="font-size: 10px; padding: 2px 4px; height: 23px;" value="{{ $heureDebutVal }}" @if(!empty($storedHourRows[$heure])) data-manual-time="1" @endif @if($coursDecale) data-decale="1" @endif onfocus="this.dataset.avant = this.value" oninput="changerHeureLigne(this)" onchange="changerHeureLigne(this)">
                                                             </div>
                                                             <div class="col-6">
                                                                 <label style="font-size: 9px;" class="text-muted mb-0 d-block">Fin</label>
-                                                                <input type="time" name="slots[{{ $jour }}][{{ $heure }}][heure_fin]" class="form-control form-control-sm quick-input-fin" style="font-size: 10px; padding: 2px 4px; height: 23px;" value="{{ $heureFinVal }}" @if(!empty($storedHourRows[$heure])) data-manual-time="1" @endif onfocus="this.dataset.avant = this.value" oninput="changerHeureLigne(this)" onchange="changerHeureLigne(this)">
+                                                                <input type="time" name="slots[{{ $jour }}][{{ $heure }}][heure_fin]" class="form-control form-control-sm quick-input-fin" style="font-size: 10px; padding: 2px 4px; height: 23px;" value="{{ $heureFinVal }}" @if(!empty($storedHourRows[$heure])) data-manual-time="1" @endif @if($coursDecale) data-decale="1" @endif onfocus="this.dataset.avant = this.value" oninput="changerHeureLigne(this)" onchange="changerHeureLigne(this)">
                                                             </div>
                                                         </div>
                                                     </div>
@@ -634,6 +641,8 @@
                                                         <h5 class="m-0 fw-extrabold text-warning-emphasis text-uppercase tracking-wider pause-titre" id="recess_title_{{ str_replace(':', '_', $heure) }}" style="font-size: 14px; font-weight: 800; letter-spacing: 3px;">
                                                             {{ $pauseSoir ? 'PAUSE' : 'RÉCRÉATION' }}
                                                         </h5>
+                                                        @php $joursPause = ($recessesJours ?? [])[$heure] ?? []; @endphp
+                                                        <span class="small fw-semibold text-warning-emphasis pause-jours {{ $joursPause ? '' : 'd-none' }}" id="recess_jours_label_{{ str_replace(':', '_', $heure) }}">{{ $joursPause ? implode(', ', $joursPause).' seulement' : '' }}</span>
                                                     </div>
                                                     
                                                     @if($canEditTimetable)
@@ -676,7 +685,7 @@
                             </p>
                             <div class="d-flex align-items-center gap-2 mt-2">
                                 <span class="small text-muted" style="font-size: 10px;">Durée :</span>
-                                <select id="proposal_recess_duration" class="form-select form-select-sm border-warning-subtle py-0 px-1" style="width: 130px; font-size: 11px; height: 24px;" data-sans-recherche>
+                                <select id="proposal_recess_duration" class="form-select form-select-sm border-warning-subtle py-0 px-1" style="width: 130px; font-size: 11px; height: 24px;" data-sans-recherche onchange="majPorteePause()">
                                     <option value="10">10 Min</option>
                                     <option value="15" selected>15 Min</option>
                                     <option value="20">20 Min</option>
@@ -687,6 +696,19 @@
                                     <option value="150">2 h 30 · soir</option>
                                     <option value="180">3 h · soir</option>
                                 </select>
+                            </div>
+                            {{-- Récréation de tous les jours, ou de certains jours seulement (ex. le mercredi). --}}
+                            <div class="mt-2" id="proposal_jours_bloc">
+                                <div class="d-flex gap-3" style="font-size: 11px;">
+                                    <label class="d-flex align-items-center gap-1 m-0"><input type="radio" name="proposal_portee" value="tous" checked onchange="majPorteePause()"> Tous les jours</label>
+                                    <label class="d-flex align-items-center gap-1 m-0"><input type="radio" name="proposal_portee" value="certains" onchange="majPorteePause()"> Certains jours</label>
+                                </div>
+                                <div class="d-none flex-wrap gap-2 mt-1" id="proposal_jours" style="font-size: 11px;">
+                                    @foreach($jours as $jourPause)
+                                        <label class="d-flex align-items-center gap-1 m-0"><input type="checkbox" class="proposal-jour" value="{{ $jourPause }}"> {{ $jourPause }}</label>
+                                    @endforeach
+                                </div>
+                                <div class="text-muted d-none" id="proposal_jours_aide" style="font-size: 10px;">Seuls les cours de ces jours-là, après la récréation, sont décalés.</div>
                             </div>
                             <div class="d-flex justify-content-end gap-2 mt-3">
                                 <button type="button" class="btn btn-light btn-sm fw-bold py-1 px-2.5" style="font-size: 11px; border-radius: 6px;" onclick="closeRecessProposal()">Non</button>
@@ -834,6 +856,7 @@
             background: linear-gradient(90deg, #fef3c7 0%, #fffbeb 50%, #fef3c7 100%);
         }
         /* Grande pause de la mi-journée (1 h et plus) : le soir reprend après. */
+        tr.ligne-ajoutee > td { background-color: #dcfce7 !important; transition: background-color 0.6s; }
         .recess-row.pause-soir { background: linear-gradient(90deg, #dbeafe 0%, #eff6ff 50%, #dbeafe 100%); }
         .recess-row.pause-soir td { border-color: #bfdbfe !important; }
         .recess-row.pause-soir .pause-libelle, .recess-row.pause-soir .pause-titre, .recess-row.pause-soir .text-warning { color: #1e40af !important; }
@@ -955,13 +978,38 @@
         }
     }
 
-    /** Ajoute une heure après la ligne : la grille est enregistrée, puis la ligne apparaît à la suite. */
+    /**
+     * Ajoute une heure après la ligne : la grille est enregistrée et la page
+     * revient en modification, sur la nouvelle heure. Si une pause suit la
+     * ligne, on demande si l'heure va avant ou après la pause.
+     */
     function ajouterLigneApres(heure) {
-        const ligne = document.querySelector(`tr[data-hour="${heure}"]`);
-        const garder = ligne?.querySelector('.ligne-garder');
-        if (garder) garder.value = '1';
-        document.getElementById('inserer_apres').value = heure;
-        document.getElementById('timetableGridForm').requestSubmit();
+        const envoyer = (position) => {
+            const ligne = document.querySelector(`tr[data-hour="${heure}"]`);
+            const garder = ligne?.querySelector('.ligne-garder');
+            if (garder) garder.value = '1';
+            document.getElementById('inserer_apres').value = heure;
+            document.getElementById('inserer_position').value = position;
+            document.getElementById('timetableGridForm').requestSubmit();
+        };
+        if (!recreationApres(heure) || typeof Swal === 'undefined') {
+            envoyer('');
+            return;
+        }
+        Swal.fire({
+            title: 'Où ajouter l\'heure ?',
+            text: 'Une pause suit cette ligne.',
+            showDenyButton: true,
+            showCancelButton: true,
+            confirmButtonText: 'Avant la pause',
+            denyButtonText: 'Après la pause',
+            cancelButtonText: 'Annuler',
+            confirmButtonColor: 'var(--theme-accent, #7a1f1f)',
+            denyButtonColor: '#198754',
+        }).then((choix) => {
+            if (choix.isConfirmed) envoyer('avant_pause');
+            else if (choix.isDenied) envoyer('');
+        });
     }
 
     /** Retire une ligne vide de la grille (enregistré avec le bouton Enregistrer). */
@@ -1078,6 +1126,9 @@
         
         hourDisplay.textContent = heure;
         proposedRecessHours.add(heure);
+        document.querySelector('input[name="proposal_portee"][value="tous"]').checked = true;
+        document.querySelectorAll('.proposal-jour').forEach((c) => { c.checked = false; });
+        majPorteePause();
         
         // Reset classes
         card.className = 'no-print';
@@ -1102,10 +1153,21 @@
         
         const key = currentProposalHour.replace(':', '_');
         
+        // Certains jours seulement : au moins un jour coché, récréation de moins d'1 h.
+        const jours = joursChoisisPause();
+        if (jours === null) {
+            showToast('Cochez au moins un jour, ou choisissez « Tous les jours ».', 'error');
+            return;
+        }
+
         // Set the hidden input to selected duration
         const input = document.getElementById('recess_after_' + key);
         if (input) {
             input.value = duration;
+        }
+        definirJoursPause(currentProposalHour, jours);
+        if (jours.length) {
+            decalerJours(currentProposalHour, jours, parseInt(duration, 10));
         }
         
         // Show recess row
@@ -1131,9 +1193,70 @@
         // Recalculate
         recalculateAllTimes();
         
-        showToast(`Récréation de ${duration} minutes insérée.`, "success");
+        showToast(jours.length ? `Récréation de ${duration} minutes insérée (${jours.join(', ')} seulement) : les cours suivants de ces jours sont décalés.` : `Récréation de ${duration} minutes insérée.`, "success");
         
         closeRecessProposal();
+    }
+
+    /* Récréation de certains jours seulement (ex. le mercredi). */
+    function joursDePause(heure) {
+        const champ = document.getElementById('recess_jours_' + heure.replace(':', '_'));
+        return champ && champ.value ? champ.value.split(',').filter(Boolean) : [];
+    }
+
+    function definirJoursPause(heure, jours) {
+        const key = heure.replace(':', '_');
+        const champ = document.getElementById('recess_jours_' + key);
+        if (champ) champ.value = jours.join(',');
+        const libelle = document.getElementById('recess_jours_label_' + key);
+        if (libelle) {
+            libelle.textContent = jours.length ? jours.join(', ') + ' seulement' : '';
+            libelle.classList.toggle('d-none', !jours.length);
+        }
+    }
+
+    /** Jours cochés dans la proposition : [] = tous les jours ; null = « certains jours » sans jour coché. */
+    function joursChoisisPause() {
+        const certains = document.querySelector('input[name="proposal_portee"]:checked')?.value === 'certains';
+        if (!certains) return [];
+        const jours = [...document.querySelectorAll('.proposal-jour:checked')].map((c) => c.value);
+        return jours.length ? jours : null;
+    }
+
+    function majPorteePause() {
+        const duree = parseInt(document.getElementById('proposal_recess_duration')?.value || '15', 10);
+        const certainsRadio = document.querySelector('input[name="proposal_portee"][value="certains"]');
+        // Une pause d'1 h ou plus (la pause de midi) vaut pour tous les jours.
+        if (certainsRadio) {
+            certainsRadio.disabled = duree >= PAUSE_SOIR_MINUTES;
+            if (certainsRadio.disabled) document.querySelector('input[name="proposal_portee"][value="tous"]').checked = true;
+        }
+        const certains = document.querySelector('input[name="proposal_portee"]:checked')?.value === 'certains';
+        document.getElementById('proposal_jours')?.classList.toggle('d-none', !certains);
+        document.getElementById('proposal_jours')?.classList.toggle('d-flex', certains);
+        document.getElementById('proposal_jours_aide')?.classList.toggle('d-none', !certains);
+    }
+
+    /** Décale de $minutes les cours de ces jours placés après la ligne $heure (récréation de ces jours-là). */
+    function decalerJours(heure, jours, minutes) {
+        if (!minutes) return;
+        const lignes = @json($heures);
+        const debut = lignes.indexOf(heure);
+        lignes.slice(debut + 1).forEach((ligne) => {
+            if (document.querySelector(`tr[data-hour="${ligne}"]`)?.classList.contains('d-none')) return;
+            jours.forEach((jour) => {
+                ['heure_debut', 'heure_fin'].forEach((champ) => {
+                    const input = document.querySelector(`input[name="slots[${jour}][${ligne}][${champ}]"]`);
+                    if (!input || !input.value) return;
+                    input.value = addMinutesToTime(input.value, minutes);
+                    input.dataset.manualTime = '1';
+                    // Revenu à l'heure de la ligne (pause retirée) : la case n'est plus décalée.
+                    const heureLigne = document.querySelector(`tr[data-hour="${ligne}"] .${champ === 'heure_debut' ? 'ligne-debut' : 'ligne-fin'}`)?.value;
+                    if (heureLigne && heureLigne === input.value) delete input.dataset.decale;
+                    else input.dataset.decale = '1';
+                });
+            });
+        });
     }
 
     function removeMagicRecess(heure) {
@@ -1141,6 +1264,11 @@
         
         // Set the hidden input to 0 (inactive)
         const input = document.getElementById('recess_after_' + key);
+        const joursAvant = joursDePause(heure);
+        if (joursAvant.length && input) {
+            decalerJours(heure, joursAvant, -parseInt(input.value || '0', 10));
+        }
+        definirJoursPause(heure, []);
         if (input) {
             input.value = "0";
         }
@@ -1162,6 +1290,14 @@
         
         // Update hidden input
         const input = document.getElementById('recess_after_' + key);
+        const joursPause = joursDePause(heure);
+        if (joursPause.length && parseInt(duration, 10) >= PAUSE_SOIR_MINUTES) {
+            // Une pause d'1 h ou plus vaut pour tous les jours : les cours décalés reviennent à l'heure de la ligne.
+            decalerJours(heure, joursPause, -parseInt(input?.value || '0', 10));
+            definirJoursPause(heure, []);
+        } else if (joursPause.length && input) {
+            decalerJours(heure, joursPause, parseInt(duration, 10) - parseInt(input.value || '0', 10));
+        }
         if (input) {
             input.value = duration;
         }
@@ -1194,10 +1330,11 @@
             let duree = (avant && finActuelle) ? minutesDe(finActuelle) - minutesDe(avant) : 60;
             if (!(duree > 0)) duree = 60;
             const nouvelleFin = addMinutesToTime(input.value, duree);
-            debuts.forEach((champ) => { champ.value = input.value; champ.dataset.manualTime = '1'; });
-            fins.forEach((champ) => { champ.value = nouvelleFin; champ.dataset.manualTime = '1'; });
+            // Les cases décalées (récréation d'un jour) gardent leur décalage.
+            debuts.forEach((champ) => { if (champ === input || champ.dataset.decale !== '1') { champ.value = input.value; champ.dataset.manualTime = '1'; } });
+            fins.forEach((champ) => { if (champ.dataset.decale !== '1' || champ.closest('.quick-time-wrapper') === input.closest('.quick-time-wrapper')) { champ.value = nouvelleFin; champ.dataset.manualTime = '1'; } });
         } else {
-            fins.forEach((champ) => { champ.value = input.value; champ.dataset.manualTime = '1'; });
+            fins.forEach((champ) => { if (champ === input || champ.dataset.decale !== '1') { champ.value = input.value; champ.dataset.manualTime = '1'; } });
         }
         input.dataset.avant = input.value;
 
@@ -1240,9 +1377,9 @@
             
             const ligneDebut = document.querySelector(`tr[data-hour="${hr}"] .ligne-debut`);
             const ligneFin = document.querySelector(`tr[data-hour="${hr}"] .ligne-fin`);
-            const manualStart = rowTimeInputs.find((item) => item.startInput.dataset.manualTime === '1' && item.startInput.value)?.startInput.value
+            const manualStart = rowTimeInputs.find((item) => item.startInput.dataset.manualTime === '1' && item.startInput.dataset.decale !== '1' && item.startInput.value)?.startInput.value
                 || (ligneDebut && ligneDebut.dataset.manualTime === '1' && ligneDebut.value ? ligneDebut.value : undefined);
-            const manualEnd = rowTimeInputs.find((item) => item.endInput.dataset.manualTime === '1' && item.endInput.value)?.endInput.value
+            const manualEnd = rowTimeInputs.find((item) => item.endInput.dataset.manualTime === '1' && item.endInput.dataset.decale !== '1' && item.endInput.value)?.endInput.value
                 || (ligneFin && ligneFin.dataset.manualTime === '1' && ligneFin.value ? ligneFin.value : undefined);
             const rowStartTime = manualStart || currentEndTime;
             
@@ -1287,8 +1424,11 @@
                 }
                 majLibellePause(hr, recessDuration, recessEndTime);
                 
-                // The next row starts after the recess!
-                currentEndTime = recessEndTime;
+                // The next row starts after the recess — sauf récréation de certains jours
+                // seulement : ces jours-là, ce sont leurs cours qui sont décalés.
+                if (!joursDePause(hr).length) {
+                    currentEndTime = recessEndTime;
+                }
             }
         }
     }
@@ -1311,10 +1451,10 @@
         let hrs = parseInt(parts[0], 10);
         let mins = parseInt(parts[1], 10);
         
-        mins += minsToAdd;
-        hrs += Math.floor(mins / 60);
-        mins = mins % 60;
-        hrs = hrs % 24;
+        // Fonctionne aussi pour retirer des minutes (récréation supprimée) : jamais de minutes négatives.
+        const total = ((hrs * 60 + mins + minsToAdd) % 1440 + 1440) % 1440;
+        hrs = Math.floor(total / 60);
+        mins = total % 60;
         
         return strPadZero(hrs) + ':' + strPadZero(mins);
     }
@@ -1349,6 +1489,21 @@
     // Run dynamic calculations on load to align everything perfectly
     document.addEventListener('DOMContentLoaded', function() {
         recalculateAllTimes();
+        @if(session('edt_edition'))
+            // Heure ajoutée : retour direct en modification, sur la nouvelle ligne.
+            const radioEdition = document.getElementById('mode_edition');
+            if (radioEdition) radioEdition.checked = true;
+            setGridMode('edition');
+            const nouvelle = @json(session('edt_edition'));
+            const ligne = [...document.querySelectorAll('tr[data-hour]')]
+                .find((tr) => (tr.querySelector('.hour-range')?.textContent || '').trim().startsWith(nouvelle.debut));
+            if (ligne) {
+                ligne.classList.add('ligne-ajoutee');
+                ligne.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                setTimeout(() => ligne.classList.remove('ligne-ajoutee'), 4000);
+            }
+            showToast(`Heure ${nouvelle.debut} - ${nouvelle.fin} ajoutée : choisissez les cours.`, 'success');
+        @endif
     });
     </script>
 @endpush

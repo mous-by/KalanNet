@@ -1242,9 +1242,15 @@ class EleveController extends Controller
     /** Attributs du bouton qui ouvre la fenêtre du signataire : adresse, choix retenu pour l'ordre, titre par défaut. */
     public static function attributsCertificat(Eleve $eleve): string
     {
-        static $ecoles = [];
+        // École lue une fois par requête (liste d'élèves) : un cache « static »
+        // survivrait aux requêtes suivantes d'un même processus.
         $idEcole = (int) (session('idEcole') ?: Auth::user()?->idEcole);
-        $ecole = $ecoles[$idEcole] ??= Ecole::withoutGlobalScopes()->find($idEcole);
+        $cle = 'certificat_ecole_'.$idEcole;
+        $ecole = request()->attributes->get($cle);
+        if (!request()->attributes->has($cle)) {
+            $ecole = Ecole::withoutGlobalScopes()->find($idEcole);
+            request()->attributes->set($cle, $ecole);
+        }
         $choix = (json_decode((string) ($ecole?->certificat_signataires ?? ''), true) ?: [])[self::ordreCertificat($eleve->classe)] ?? [];
 
         return collect([

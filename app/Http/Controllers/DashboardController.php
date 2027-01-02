@@ -68,6 +68,19 @@ class DashboardController extends Controller
         }
         $idAnnee = $anneeEnCours ? $anneeEnCours->id_anneeScolaire : null;
 
+        // Chaque bloc du tableau de bord n'apparaît qu'avec la permission de voir ce qu'il montre.
+        $peut = fn (array $permissions) => $user->droit === 'SupAdmin' || $user->userHasAnyPermission($permissions);
+        $voir = [
+            'eleves' => $peut(['eleves_apercu', 'inscriptions_apercu', 'eleves_dossier']),
+            'enseignants' => $peut(['enseignants_apercu']),
+            'classes' => $peut(['classes_apercu']),
+            'progression' => $peut(['enseignants_apercu', 'emargement_validation_admin', 'emargement_etat_de_payement']),
+            'presences' => $peut(['presence_apercu']),
+            'inscriptions' => $peut(['inscriptions_apercu', 'eleves_apercu']),
+            'caisse' => $peut(['caisses_apercu']),
+            'paiements' => $peut(['paiements_apercu', 'historique_paiement_apercu', 'caisses_apercu']),
+        ];
+
         // General stats : actifs (0), abandons (2) et diplômés (3), filles et garçons, en une requête.
         $genresFilles = ['Féminin', 'Feminin', 'F', 'Fille', 'Femme'];
         $genresGarcons = ['Masculin', 'M', 'Garçon', 'Garcon', 'Homme', 'H'];
@@ -110,6 +123,9 @@ class DashboardController extends Controller
             && \Illuminate\Support\Facades\DB::table('tenues_caisses')->where('id_ecole', $schoolId)->exists()) {
             $caisseTenue = app(\App\Services\TenueScolaire\TenueScolaire::class)->soldes((int) $schoolId);
         }
+
+        $recouvrement = $this->recouvrementAnnee($user, $schoolId ? (int) $schoolId : null, $idAnnee ? (int) $idAnnee : null);
+        $elevesParEnseignant = $totalEnseignants > 0 ? round($totalEleves / $totalEnseignants, 1) : null;
 
         // Pedagogical indicators
         $totalAbandons = (int) ($effectifsParEtat->get(2)->total ?? 0);
@@ -168,8 +184,8 @@ class DashboardController extends Controller
         $modulaireSeul = $schoolId && \App\Support\Modulaire\Acces::ecoleToutModulaire($user);
         $avancementCohortes = $modulaireSeul ? \App\Support\Modulaire\TableauDeBord::avancement((int) $schoolId) : collect();
         $sansProgrammes = \App\Support\ProfilEcole::exclut('programmes', $user);
-        $teacherProgressRows = $sansProgrammes ? collect() : $this->schoolTeacherProgress($schoolId, $idAnnee);
-        $presenceProgressRows = \App\Support\ProfilEcole::exclut('presences', $user) ? collect() : $this->schoolPresenceProgress($schoolId, $idAnnee);
+        $teacherProgressRows = $sansProgrammes || !$voir['progression'] ? collect() : $this->schoolTeacherProgress($schoolId, $idAnnee);
+        $presenceProgressRows = \App\Support\ProfilEcole::exclut('presences', $user) || !$voir['presences'] ? collect() : $this->schoolPresenceProgress($schoolId, $idAnnee);
         $subscriptionOverview = $user->droit === 'SupAdmin' ? $this->subscriptionOverview() : collect();
         // Établissement du supérieur : avancement des notes et délibérations de la licence.
         $licence = $schoolId && \App\Support\Universite\Acces::peutVoirNotes($user)
@@ -177,6 +193,9 @@ class DashboardController extends Controller
         $superieur = $schoolId && $typeEcole === Ecole::TYPE_SUPERIEUR;
 
         return compact(
+            'voir',
+            'recouvrement',
+            'elevesParEnseignant',
             'totalEleves',
             'totalGarcons',
             'totalFilles',
@@ -864,6 +883,66 @@ class DashboardController extends Controller
             })
             ->take(10)
             ->values();
+    }
+
+    /**
+     * Argent de l'année pour le promoteur : encaissé (dont ce mois), reste à
+     * recouvrer et élèves à jour. Même calcul que la liste des paiements :
+     * montant dû = formule de l'élève (ou son frais de cas social), moins ses
+     * paiements validés pour cette formule. Null sans école, sans année ou
+     * sans droit de voir les finances.
+     */
+    private function recouvrementAnnee($user, ?int $schoolId, ?int $idAnnee): ?array
+    {
+        if (!$schoolId || !$idAnnee
+            || !($user->droit === 'SupAdmin' || $user->userHasAnyPermission(['paiements_apercu', 'historique_paiement_apercu', 'caisses_apercu']))
+            || !SchemaExiste::table('ligne_inscription') || !SchemaExiste::table('planification')) {
+            return null;
+        }
+
+        $valide = fn ($query) => $query->where(fn ($q) => $q->whereNull('statut')->orWhere('statut', 'valide'));
+        $paiementsAnnee = fn () => DB::table('paiement')->where('idEcole', $schoolId)->where('id_annee', $idAnnee)->where($valide);
+        $encaisse = (float) $paiementsAnnee()->sum(DB::raw('COALESCE(montant_paye, montant, 0)'));
+        $encaisseMois = (float) $paiementsAnnee()->whereBetween('date_paiement', [now()->startOfMonth(), now()->endOfMonth()])
+            ->sum(DB::raw('COALESCE(montant_paye, montant, 0)'));
+
+        $payes = DB::table('paiement')->where('idEcole', $schoolId)->where('id_annee', $idAnnee)->where($valide)
+            ->whereNotNull('id_planification')
+            ->groupBy('id_eleve', 'id_planification')
+            ->selectRaw('id_eleve, id_planification, SUM(COALESCE(montant_paye, montant, 0)) as paye');
+        $lignes = DB::table('ligne_inscription as li')
+            ->join('eleve as e', 'e.id_eleve', '=', 'li.id_eleve')
+            ->join('planification as p', 'p.id_planification', '=', 'li.id_planification')
+            ->leftJoinSub($payes, 'pp', fn ($join) => $join->on('pp.id_eleve', '=', 'li.id_eleve')->on('pp.id_planification', '=', 'li.id_planification'))
+            ->where('li.id_annee', $idAnnee)
+            ->where('e.id_ecole', $schoolId)->where('e.id_annee', $idAnnee)->where('e.etat_dossier', 0)
+            ->get([DB::raw('COALESCE(li.montant_cas_social, p.montant_planification) as du'), DB::raw('COALESCE(pp.paye, 0) as paye')]);
+
+        $du = 0.0; $payeSurDu = 0.0; $reste = 0.0; $aJour = 0; $avecFrais = 0;
+        foreach ($lignes as $ligne) {
+            $montantDu = max(0.0, (float) $ligne->du);
+            if ($montantDu <= 0) {
+                continue;
+            }
+            $avecFrais++;
+            $du += $montantDu;
+            $payeSurDu += min($montantDu, (float) $ligne->paye);
+            $resteEleve = max(0.0, $montantDu - (float) $ligne->paye);
+            $reste += $resteEleve;
+            if ($resteEleve <= 0) {
+                $aJour++;
+            }
+        }
+
+        return [
+            'encaisse' => $encaisse,
+            'encaisse_mois' => $encaisseMois,
+            'reste' => $reste,
+            'taux' => $du > 0 ? round($payeSurDu / $du * 100, 1) : null,
+            'a_jour' => $aJour,
+            'avec_frais' => $avecFrais,
+            'doivent' => $avecFrais - $aJour,
+        ];
     }
 
     private function parentFinancialRow(Eleve $child, $payments): array

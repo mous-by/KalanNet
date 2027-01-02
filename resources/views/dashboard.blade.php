@@ -24,6 +24,7 @@
 
 <!-- Stats Cards (KPIs) -->
 <div class="row g-4 mb-4">
+    @if($voir['eleves'])
     <div class="col-md-6 col-lg-3">
         <div class="card theme-card shadow-sm h-100">
             <div class="card-body p-4 d-flex align-items-center justify-content-between">
@@ -41,6 +42,8 @@
             </div>
         </div>
     </div>
+    @endif
+    @if($voir['enseignants'])
     <div class="col-md-6 col-lg-3">
         <div class="card theme-card shadow-sm h-100">
             <div class="card-body p-4 d-flex align-items-center justify-content-between">
@@ -55,6 +58,8 @@
             </div>
         </div>
     </div>
+    @endif
+    @if($voir['classes'])
     <div class="col-md-6 col-lg-3">
         <div class="card theme-card shadow-sm h-100">
             <div class="card-body p-4 d-flex align-items-center justify-content-between">
@@ -69,6 +74,8 @@
             </div>
         </div>
     </div>
+    @endif
+    @if($voir['eleves'])
     <div class="col-md-6 col-lg-3">
         <div class="card theme-card shadow-sm h-100">
             <div class="card-body p-4 d-flex align-items-center justify-content-between">
@@ -83,6 +90,8 @@
             </div>
         </div>
     </div>
+    @endif
+    @if($voir['eleves'])
     <div class="col-md-6 col-lg-3">
         <div class="card theme-card shadow-sm h-100">
             <div class="card-body p-4 d-flex align-items-center justify-content-between">
@@ -113,6 +122,47 @@
             </div>
         </div>
     </div>
+    @endif
+    {{-- Trois cartes pour le promoteur : l'argent de l'année (avec le droit de voir les finances), sinon l'encadrement. --}}
+    @php
+        $carte = fn ($titre, $valeur, $detail, $icone, $couleur = null) => compact('titre', 'valeur', 'detail', 'icone', 'couleur');
+        if ($recouvrement) {
+            $cartesPromoteur = [
+                $carte('Encaissé cette année', \App\Support\Devise::format($recouvrement['encaisse']),
+                    'dont ' . \App\Support\Devise::format($recouvrement['encaisse_mois']) . ' ce mois-ci', 'bi-cash-coin', 'success'),
+                $carte('Reste à recouvrer', \App\Support\Devise::format($recouvrement['reste']),
+                    $recouvrement['taux'] !== null ? 'Taux de recouvrement : ' . number_format($recouvrement['taux'], 1, ',', ' ') . ' %' : 'Aucune formule de paiement', 'bi-hourglass-split', 'warning'),
+                $carte('Élèves à jour', number_format($recouvrement['a_jour'], 0, ',', ' ') . ' / ' . number_format($recouvrement['avec_frais'], 0, ',', ' '),
+                    $recouvrement['doivent'] > 0 ? number_format($recouvrement['doivent'], 0, ',', ' ') . ' élèves doivent encore' : 'Tous les frais sont payés', 'bi-check2-circle', 'primary'),
+            ];
+        } elseif (!$voir['eleves']) {
+            $cartesPromoteur = [];
+        } else {
+            $moyenneClasse = $totalClasses > 0 ? round($totalEleves / $totalClasses, 1) : null;
+            $partFilles = $totalEleves > 0 ? round($totalFilles / $totalEleves * 100, 1) : null;
+            $cartesPromoteur = array_filter([
+                !$voir['enseignants'] ? null : $carte('Élèves par enseignant', $elevesParEnseignant !== null ? number_format($elevesParEnseignant, 1, ',', ' ') : '—', 'Taux d\'encadrement', 'bi-person-workspace', 'primary'),
+                $carte('Élèves par classe', $moyenneClasse !== null ? number_format($moyenneClasse, 1, ',', ' ') : '—', 'Effectif moyen', 'bi-grid-3x3-gap', 'info'),
+                $carte('Part des filles', $partFilles !== null ? number_format($partFilles, 1, ',', ' ') . ' %' : '—', number_format($totalFilles, 0, ',', ' ') . ' filles inscrites', 'bi-gender-female', 'danger'),
+            ]);
+        }
+    @endphp
+    @foreach($cartesPromoteur as $c)
+    <div class="col-md-6 col-lg-3">
+        <div class="card theme-card shadow-sm h-100">
+            <div class="card-body p-4 d-flex align-items-center justify-content-between">
+                <div>
+                    <p class="text-muted text-uppercase small fw-bold mb-1">{{ $c['titre'] }}</p>
+                    <h3 class="fw-bold mb-0 text-{{ $c['couleur'] }}">{{ $c['valeur'] }}</h3>
+                    <small class="text-muted d-block mt-2">{{ $c['detail'] }}</small>
+                </div>
+                <div class="widget-icon bg-{{ $c['couleur'] }}-soft text-{{ $c['couleur'] }} rounded-3 p-3">
+                    <i class="bi {{ $c['icone'] }} fs-4"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    @endforeach
 </div>
 
 @if($modulaireSeul)
@@ -214,7 +264,7 @@
 </div>
 @endif
 
-@unless($sansProgrammes)
+@if(!$sansProgrammes && $voir['progression'])
 <div class="row g-4 mb-4">
     <div class="col-12">
         <div class="card border-0 shadow-sm rounded-4 bg-card">
@@ -264,9 +314,9 @@
     </div>
 </div>
 
-@endunless
+@endif
 
-@unless(\App\Support\ProfilEcole::exclut('presences'))
+@if(!\App\Support\ProfilEcole::exclut('presences') && $voir['presences'])
 <div class="row g-4 mb-4">
     <div class="col-12">
         <div class="card border-0 shadow-sm rounded-4 bg-card">
@@ -315,11 +365,33 @@
         </div>
     </div>
 </div>
-@endunless
+@endif
 
+@php
+    $u = auth()->user();
+    $actionsRapides = [
+        'inscrire' => $u->droit === 'SupAdmin' || $u->userHasPermission('inscriptions_inscrire'),
+        'payer' => $u->droit === 'SupAdmin' || $u->userHasPermission('paiements_apercu'),
+        'licence' => $licence && \App\Support\Universite\Acces::peutVoirNotes(),
+        'modulaire' => $modulaireSeul,
+        'evaluations' => !\App\Support\ProfilEcole::exclut('evaluations') && ($u->droit === 'SupAdmin' || $u->userHasPermission('evaluation_apercu')),
+    ];
+    $voirEffectifs = $voir['classes'] || $voir['eleves'];
+    $voirCaisse = $voir['caisse'] || !empty($caisseTenue);
+    $voirActions = in_array(true, $actionsRapides, true);
+    $voirGauche = $voirEffectifs || $voir['inscriptions'];
+    $voirDroite = $voirCaisse || $voirActions;
+@endphp
+@if(!in_array(true, $voir, true) && !$voirActions && empty($caisseTenue) && !$licence && !$modulaireSeul)
+    <div class="alert alert-info border-0 border-start border-info border-4">
+        Bienvenue. Aucun indicateur n'est encore disponible pour votre compte : utilisez le menu à gauche pour accéder aux pages qui vous sont ouvertes.
+    </div>
+@endif
 <div class="row g-4">
+    @if($voirGauche)
     <!-- Indicateurs Pédagogiques & Effectifs -->
-    <div class="col-lg-8">
+    <div class="{{ $voirDroite ? 'col-lg-8' : 'col-12' }}">
+        @if($voirEffectifs)
         <div class="card border-0 shadow-sm rounded-4 bg-card mb-4">
             <div class="card-header bg-transparent border-0 p-4 pb-0">
                 <h5 class="fw-bold mb-0">Effectifs par Classe / Niveau</h5>
@@ -360,6 +432,9 @@
             </div>
         </div>
 
+        @endif
+
+        @if($voir['inscriptions'])
         <div class="card border-0 shadow-sm rounded-4 bg-card">
             <div class="card-header bg-transparent border-0 p-4 pb-0">
                 <h5 class="fw-bold mb-0">Inscriptions Récentes</h5>
@@ -394,12 +469,18 @@
                 </div>
             </div>
         </div>
+        @endif
     </div>
 
+    @endif
+
+    @if($voirDroite)
     <!-- Right Side: Actions & Finances -->
-    <div class="col-lg-4">
+    <div class="{{ $voirGauche ? 'col-lg-4' : 'col-12' }}">
+        @if($voirCaisse)
         <div class="card border-0 shadow-sm rounded-4 bg-card mb-4">
             <div class="card-body p-4">
+                @if($voir['caisse'])
                 <h5 class="fw-bold mb-3">Solde Caisse</h5>
                 <div class="p-3 rounded-4 text-white mb-3" style="background-color: var(--theme-accent) !important;">
                     <p class="small mb-1 opacity-75">Disponible actuellement</p>
@@ -409,6 +490,7 @@
                     <span class="text-muted">Recettes Totales</span>
                     <span class="fw-bold text-success">@devise($totalRecettes)</span>
                 </div>
+                @endif
                 @if(!empty($caisseTenue))
                     {{-- Caisse Tenue : argent de la tenue encaissé par le vendeur, pas encore versé dans la grande caisse. --}}
                     <hr class="my-3">
@@ -426,6 +508,9 @@
             </div>
         </div>
 
+        @endif
+
+        @if($voirActions)
         <div class="card border-0 shadow-sm rounded-4 bg-card">
             <div class="card-body p-4">
                 <h5 class="mb-4 fw-bold">Actions Rapides</h5>
@@ -485,7 +570,9 @@
                 </div>
             </div>
         </div>
+        @endif
     </div>
+    @endif
 </div>
 
 <style>
@@ -494,5 +581,7 @@
     .bg-primary-soft { background-color: rgba(var(--bs-primary-rgb), 0.1); }
     .bg-success-soft { background-color: rgba(var(--bs-success-rgb), 0.1); }
     .bg-danger-soft { background-color: rgba(var(--bs-danger-rgb), 0.1); }
+    .bg-warning-soft { background-color: rgba(var(--bs-warning-rgb), 0.12); }
+    .bg-info-soft { background-color: rgba(var(--bs-info-rgb), 0.1); }
 </style>
 @endsection

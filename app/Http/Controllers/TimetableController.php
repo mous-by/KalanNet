@@ -149,6 +149,7 @@ class TimetableController extends Controller
             ? GrilleEmploiDuTemps::disposer((int) $id_classe, (int) $id_annee, collect($timetable)->flatten(1))
             : ['lignes' => array_fill_keys(array_slice(GrilleEmploiDuTemps::LIGNES, 0, GrilleEmploiDuTemps::LIGNES_MIN), []), 'horaires' => [], 'recreations' => [], 'placement' => []];
         $recesses = $disposition['recreations'];
+        $recessesJours = $disposition['recreations_jours'] ?? [];
         $storedHourRows = $disposition['horaires'];
         $lignesGrille = array_keys($disposition['lignes']);
         $placement = $disposition['placement'];
@@ -165,7 +166,7 @@ class TimetableController extends Controller
             ? app(\App\Services\EmploiDuTemps\ImportEmploiDuTemps::class)->matieresDeLEmploi($selectedClasse, (int) (is_object($selectedAnnee) ? $selectedAnnee->id_anneeScolaire : $selectedAnnee))
             : [];
 
-        return view('pedagogie.timetable', compact('matieresEdt', 'edtIndividuel', 'filieresEdt', 'classes', 'annees', 'timetable', 'coursesList', 'matieres', 'matieresForGrid', 'enseignants', 'selectedClasse', 'selectedAnnee', 'ecole', 'recesses', 'storedHourRows', 'lignesGrille', 'placement', 'lignesClasse', 'teacherSuggestionMap', 'canEditTimetable', 'isTeacher'));
+        return view('pedagogie.timetable', compact('matieresEdt', 'edtIndividuel', 'filieresEdt', 'classes', 'annees', 'timetable', 'coursesList', 'matieres', 'matieresForGrid', 'enseignants', 'selectedClasse', 'selectedAnnee', 'ecole', 'recesses', 'recessesJours', 'storedHourRows', 'lignesGrille', 'placement', 'lignesClasse', 'teacherSuggestionMap', 'canEditTimetable', 'isTeacher'));
     }
 
     public function store(Request $request)
@@ -320,6 +321,19 @@ class TimetableController extends Controller
             }
         }
 
+        // Horaire d'une ligne : celui de la colonne Horaire s'il est envoyé (une case
+        // décalée par une récréation d'un seul jour ne change pas l'heure de la ligne).
+        foreach ((array) $request->input('lignes', []) as $cle => $ligne) {
+            if (!isset($hourRows[$cle]) || !is_array($ligne)) {
+                continue;
+            }
+            $debut = GrilleEmploiDuTemps::normaliserHeure($ligne['debut'] ?? null);
+            $fin = GrilleEmploiDuTemps::normaliserHeure($ligne['fin'] ?? null);
+            if ($debut && $fin) {
+                $hourRows[$cle] = ['debut' => $debut, 'fin' => $fin];
+            }
+        }
+
         // Lignes sans cours gardées (une heure vidée ne disparaît plus de la grille), sauf celles retirées.
         foreach ((array) $request->input('lignes', []) as $cle => $ligne) {
             if (isset($hourRows[$cle]) || !is_array($ligne) || empty($ligne['garder'])) {
@@ -334,19 +348,30 @@ class TimetableController extends Controller
 
         // Récréation d'une ligne absente de la grille : ignorée (elle irait sinon à la ligne ajoutée).
         $recreations = array_intersect_key((array) $request->input('recesses', []), $hourRows);
+        // Récréation de certains jours seulement (« Mercredi,Jeudi ») ; vide = tous les jours.
+        $recreationsJours = GrilleEmploiDuTemps::joursValides(array_intersect_key((array) $request->input('recesses_jours', []), $hourRows));
         $message = 'Emploi du temps enregistré avec succès.';
         if ($apres = $request->input('inserer_apres')) {
-            $ajout = GrilleEmploiDuTemps::insererApres($hourRows, $recreations, (string) $apres);
+            $ajout = GrilleEmploiDuTemps::insererApres($hourRows, $recreations, (string) $apres, $request->input('inserer_position') === 'avant_pause');
             if ($ajout === null) {
-                GrilleEmploiDuTemps::enregistrer((int) $id_classe, (int) $id_annee, $hourRows, $recreations);
+                GrilleEmploiDuTemps::enregistrer((int) $id_classe, (int) $id_annee, $hourRows, $recreations, $recreationsJours);
 
                 return back()->with('error', 'Impossible d\'ajouter une heure : la grille compte déjà '.count(GrilleEmploiDuTemps::LIGNES).' lignes.');
             }
-            [$hourRows, $nouvelle] = $ajout;
-            $message = "Heure {$nouvelle['debut']} - {$nouvelle['fin']} ajoutée : passez en mode Édition pour y placer les cours.";
+            [$hourRows, $nouvelle, $recreationsApres, $cleNouvelle] = $ajout;
+            // Avant la pause : la pause (et ses jours) passe après la nouvelle heure.
+            if (!isset($recreationsApres[$apres]) && isset($recreationsJours[$apres])) {
+                $recreationsJours[$cleNouvelle] = $recreationsJours[$apres];
+                unset($recreationsJours[$apres]);
+            }
+            $recreations = $recreationsApres;
+            GrilleEmploiDuTemps::enregistrer((int) $id_classe, (int) $id_annee, $hourRows, $recreations, $recreationsJours);
+
+            // La page revient en modification, sur la nouvelle heure : on continue directement.
+            return back()->with('edt_edition', ['debut' => $nouvelle['debut'], 'fin' => $nouvelle['fin']]);
         }
 
-        GrilleEmploiDuTemps::enregistrer((int) $id_classe, (int) $id_annee, $hourRows, $recreations);
+        GrilleEmploiDuTemps::enregistrer((int) $id_classe, (int) $id_annee, $hourRows, $recreations, $recreationsJours);
 
         return back()->with('success', $message);
     }
@@ -417,7 +442,7 @@ class TimetableController extends Controller
 
         return [
             'selectedClasse' => $selectedClasse, 'selectedAnnee' => $selectedAnnee, 'ecole' => $ecole,
-            'timetable' => $courses->groupBy('jour'), 'recesses' => $disposition['recreations'],
+            'timetable' => $courses->groupBy('jour'), 'recesses' => $disposition['recreations'], 'recessesJours' => $disposition['recreations_jours'] ?? [],
             'jours' => ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'],
             'heures' => $disposition['horaires'], 'placement' => $disposition['placement'],
             'modele' => \App\Support\ModelesEdt::normaliser($request->query('modele')), 'couleur' => $request->boolean('couleur'),

@@ -166,7 +166,7 @@ export const MENU_SECTIONS: MenuSection[] = [
         labelKey: 'plus.users',
         icon: 'account-group',
         href: '/plus/configuration/utilisateurs',
-        permissions: ['utilisateurs_apercu', 'administrateur_tabsConfig', 'enseignants_tabsConfig', 'parents_tabsConfig', 'dae_apercu', 'dcap_apercu'],
+        permissions: ['utilisateurs_apercu', 'utilisateurs_creation', 'utilisateurs_modification', 'utilisateurs_supprimer', 'permissions_assigner', 'administrateur_tabsConfig', 'enseignants_tabsConfig', 'parents_tabsConfig', 'dae_apercu', 'dcap_apercu'],
       },
       { labelKey: 'plus.permissions', icon: 'shield-key-outline', href: '/plus/configuration/permissions', permissions: ['permissions_apercu', 'permission_voir'] },
       { labelKey: 'plus.schools', icon: 'domain', href: '/plus/configuration/ecoles', permissions: ['ecoles_apercu'] },

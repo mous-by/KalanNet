@@ -298,6 +298,7 @@
                         $debut = $heures[$heure]['debut'] ?? $heure;
                         $fin = $heures[$heure]['fin'] ?? date('H:i', strtotime($debut.' +1 hour'));
                         $pause = !$loop->last ? (int) ($recesses[$heure] ?? 0) : 0;
+                        $joursPause = ($recessesJours ?? [])[$heure] ?? [];
                     @endphp
                     <tr class="{{ $loop->even ? 'pair' : '' }}">
                         <td class="heure" style="height: {{ $hauteurLigne }}mm;">{{ $debut }}<span class="fin">{{ $fin }}</span></td>
@@ -315,11 +316,13 @@
                                         <div class="cours" style="background: {{ $fond }}; border-left-color: {{ $trait }};">
                                             <div class="matiere" style="color: {{ $trait }};">{{ $nomMatiere }}</div>
                                             @if($cours->enseignant?->nom_prenom_enseignant)<div class="prof">{{ $cours->enseignant->nom_prenom_enseignant }}</div>@endif
+                                            @if(substr((string) $cours->heure_debut, 0, 5) !== $debut && $etendue === 1)<div class="prof">{{ substr((string) $cours->heure_debut, 0, 5) }} – {{ substr((string) $cours->heure_fin, 0, 5) }}</div>@endif
                                         </div>
                                     @else
                                         <div class="simple">
                                             <div class="matiere">{{ $nomMatiere }}</div>
                                             @if($cours->enseignant?->nom_prenom_enseignant)<div class="prof">{{ $cours->enseignant->nom_prenom_enseignant }}</div>@endif
+                                            @if(substr((string) $cours->heure_debut, 0, 5) !== $debut && $etendue === 1)<div class="prof">{{ substr((string) $cours->heure_debut, 0, 5) }} – {{ substr((string) $cours->heure_fin, 0, 5) }}</div>@endif
                                         </div>
                                     @endif
                                 @endif
@@ -337,7 +340,7 @@
                                 @if($soir)
                                     {{ $t('Pause · le soir reprend à '.$reprise, 'Lunch break · afternoon resumes at '.$reprise) }}
                                 @else
-                                    {{ $t('Récréation · '.$pause.' min', 'Break') }}
+                                    {{ $t('Récréation · '.$pause.' min', 'Break') }}@if($joursPause) · {{ implode(', ', $joursPause) }} seulement @endif
                                 @endif
                             </td>
                         </tr>

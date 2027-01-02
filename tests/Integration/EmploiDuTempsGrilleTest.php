@@ -96,7 +96,7 @@ class EmploiDuTempsGrilleTest extends IntegrationTestCase
         $this->actingAs($admin)->withSession($session)->post('/pedagogie/timetable/save-grid', [
             'lignes' => ['08:00' => ['garder' => 1, 'debut' => '10:15', 'fin' => '11:15'], '10:00' => ['garder' => 1, 'debut' => '15:15', 'fin' => '16:15']],
             'inserer_apres' => '08:00',
-        ])->assertSessionHas('success');
+        ])->assertSessionHas('edt_edition', ['debut' => '11:15', 'fin' => '12:15']);
         $horaires = json_decode(DB::table('emploi_du_temps_grilles')->where('id_classe', $this->classe)->value('horaires'), true);
         $this->assertContains(['debut' => '11:15', 'fin' => '12:15'], $horaires);
         $this->assertCount(3, $horaires);
@@ -104,6 +104,67 @@ class EmploiDuTempsGrilleTest extends IntegrationTestCase
         $html = $this->actingAs($admin)->withSession($session)->get('/pedagogie/timetable')->assertOk()->getContent();
         preg_match_all('#class="hour-range">([^<]+)<#', $html, $m);
         $this->assertSame(['10:15 - 11:15', '11:15 - 12:15', '15:15 - 16:15'], array_slice($m[1], 0, 3), '11:15 - 12:15 revient entre 10:15 et 15:15');
+    }
+
+    /** « + Heure » sur la ligne suivie d'une pause : avant la pause (la pause suit la nouvelle heure) ou après. */
+    public function test_heure_ajoutee_avant_ou_apres_la_pause_puis_retour_en_edition(): void
+    {
+        $admin = $this->adminComplet(1);
+        $session = ['idEcole' => 1, 'timetable_id_classe' => $this->classe, 'timetable_id_annee' => $this->annee];
+        $lignes = ['08:00' => ['garder' => 1, 'debut' => '07:45', 'fin' => '08:45'], '09:00' => ['garder' => 1, 'debut' => '09:00', 'fin' => '10:00']];
+        $grille = fn () => DB::table('emploi_du_temps_grilles')->where('id_classe', $this->classe)->first();
+
+        $this->actingAs($admin)->withSession($session)->post('/pedagogie/timetable/save-grid', [
+            'lignes' => $lignes, 'recesses' => ['08:00' => 15], 'inserer_apres' => '08:00', 'inserer_position' => 'avant_pause',
+        ])->assertSessionHas('edt_edition', ['debut' => '08:45', 'fin' => '09:45']);
+        $horaires = json_decode($grille()->horaires, true);
+        $recreations = json_decode($grille()->recreations, true);
+        $this->assertSame(['debut' => '08:45', 'fin' => '09:45'], $horaires['10:00']);
+        $this->assertSame(['10:00' => 15], $recreations, 'la pause suit maintenant la nouvelle heure');
+
+        DB::table('emploi_du_temps_grilles')->where('id_classe', $this->classe)->delete();
+        $this->actingAs($admin)->withSession($session)->post('/pedagogie/timetable/save-grid', [
+            'lignes' => $lignes, 'recesses' => ['08:00' => 15], 'inserer_apres' => '09:00',
+        ])->assertSessionHas('edt_edition', ['debut' => '10:00', 'fin' => '11:00']);
+        $this->assertSame(['08:00' => 15], json_decode($grille()->recreations, true), 'après : la pause ne bouge pas');
+
+        // Retour : la page s'ouvre en mode Édition sur la nouvelle heure.
+        $html = $this->actingAs($admin)->withSession($session + ['edt_edition' => ['debut' => '10:00', 'fin' => '11:00']])
+            ->get('/pedagogie/timetable')->assertOk()->getContent();
+        $this->assertStringContainsString("setGridMode('edition');\n            const nouvelle", $html);
+    }
+
+    /** Récréation du mercredi seulement : seuls les cours du mercredi qui suivent sont décalés ; la ligne garde son heure. */
+    public function test_recreation_d_un_seul_jour(): void
+    {
+        $admin = $this->adminComplet(1);
+        [$m1, $m2] = $this->matieres;
+        $session = ['idEcole' => 1, 'timetable_id_classe' => $this->classe, 'timetable_id_annee' => $this->annee];
+        $this->actingAs($admin)->withSession($session)->post('/pedagogie/timetable/save-grid', [
+            'slots' => [
+                'Mercredi' => ['08:00' => ['id_matiere' => $m1, 'heure_debut' => '08:45', 'heure_fin' => '09:45'], '09:00' => ['id_matiere' => $m2, 'heure_debut' => '10:00', 'heure_fin' => '11:00']],
+                'Jeudi' => ['09:00' => ['id_matiere' => $m1, 'heure_debut' => '09:45', 'heure_fin' => '10:45']],
+            ],
+            'lignes' => ['08:00' => ['garder' => 1, 'debut' => '08:45', 'fin' => '09:45'], '09:00' => ['garder' => 1, 'debut' => '09:45', 'fin' => '10:45']],
+            'recesses' => ['08:00' => 15],
+            'recesses_jours' => ['08:00' => 'Mercredi'],
+        ])->assertSessionHas('success');
+
+        $grille = DB::table('emploi_du_temps_grilles')->where('id_classe', $this->classe)->first();
+        $this->assertSame(['debut' => '09:45', 'fin' => '10:45'], json_decode($grille->horaires, true)['09:00'], 'la ligne garde l\'heure des autres jours');
+        $this->assertSame(['08:00' => ['Mercredi']], json_decode($grille->recreations_jours, true));
+
+        $html = $this->actingAs($admin)->withSession($session)->get('/pedagogie/timetable')->assertOk()->getContent();
+        $this->assertStringContainsString('Mercredi seulement', $html);
+        $this->assertStringContainsString('10:00 – 11:00', $html, 'le cours décalé du mercredi affiche ses heures');
+        $this->assertStringContainsString('name="recesses_jours[08:00]" id="recess_jours_08_00" value="Mercredi"', $html);
+
+        // Pause d'1 h ou plus : jamais limitée à un jour.
+        $this->actingAs($admin)->withSession($session)->post('/pedagogie/timetable/save-grid', [
+            'lignes' => ['08:00' => ['garder' => 1, 'debut' => '08:45', 'fin' => '09:45'], '09:00' => ['garder' => 1, 'debut' => '09:45', 'fin' => '10:45']],
+            'recesses' => ['08:00' => 60], 'recesses_jours' => ['08:00' => 'Mercredi'],
+        ]);
+        $this->assertNull(DB::table('emploi_du_temps_grilles')->where('id_classe', $this->classe)->value('recreations_jours'));
     }
 
     public function test_edition_colonne_horaire_et_boutons_au_theme(): void

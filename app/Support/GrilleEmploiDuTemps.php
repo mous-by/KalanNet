@@ -63,7 +63,7 @@ class GrilleEmploiDuTemps
         $plages = [];
         foreach (self::LIGNES as $cle) {
             if (isset($base['horaires'][$cle])) {
-                $plages[] = ['debut' => substr($base['horaires'][$cle]['debut'], 0, 5), 'fin' => substr($base['horaires'][$cle]['fin'], 0, 5), 'recre' => (int) ($base['recreations'][$cle] ?? 0)];
+                $plages[] = ['debut' => substr($base['horaires'][$cle]['debut'], 0, 5), 'fin' => substr($base['horaires'][$cle]['fin'], 0, 5), 'recre' => (int) ($base['recreations'][$cle] ?? 0), 'jours' => $base['recreations_jours'][$cle] ?? null];
             }
         }
 
@@ -89,13 +89,16 @@ class GrilleEmploiDuTemps
             }
         }
 
-        $lignes = []; $horaires = []; $recreations = []; $parCle = [];
+        $lignes = []; $horaires = []; $recreations = []; $recreationsJours = []; $parCle = [];
         foreach (array_slice(self::LIGNES, 0, max(self::LIGNES_MIN, count($plages))) as $i => $cle) {
             $lignes[$cle] = isset($plages[$i]) ? ['debut' => $plages[$i]['debut'], 'fin' => $plages[$i]['fin']] : [];
             if (isset($plages[$i])) {
                 $horaires[$cle] = $lignes[$cle];
                 if ($plages[$i]['recre'] > 0) {
                     $recreations[$cle] = $plages[$i]['recre'];
+                    if (!empty($plages[$i]['jours'])) {
+                        $recreationsJours[$cle] = $plages[$i]['jours'];
+                    }
                 }
             }
         }
@@ -105,7 +108,7 @@ class GrilleEmploiDuTemps
             }
         }
 
-        return ['lignes' => $lignes, 'horaires' => $horaires, 'recreations' => $recreations, 'placement' => $parCle, 'non_places' => count($restants)];
+        return ['lignes' => $lignes, 'horaires' => $horaires, 'recreations' => $recreations, 'recreations_jours' => $recreationsJours, 'placement' => $parCle, 'non_places' => count($restants)];
     }
 
     /** @return array{0: array<string, array<int, object>>, 1: array<int, object>} */
@@ -140,11 +143,32 @@ class GrilleEmploiDuTemps
                 return [
                     'horaires' => (array) json_decode((string) $grille->horaires, true),
                     'recreations' => array_map('intval', (array) json_decode((string) $grille->recreations, true)),
+                    'recreations_jours' => self::joursValides((array) json_decode((string) ($grille->recreations_jours ?? ''), true)),
                 ];
             }
         }
 
         return self::depuisCours($cours ?? collect());
+    }
+
+    /**
+     * {ligne: [jours]} nettoyé : jours connus, dans l'ordre de la semaine ;
+     * une récréation de tous les jours n'a pas besoin de liste.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function joursValides(array $recreationsJours): array
+    {
+        $propres = [];
+        foreach ($recreationsJours as $cle => $jours) {
+            $jours = is_string($jours) ? explode(',', $jours) : (array) $jours;
+            $jours = array_values(array_intersect(self::JOURS, array_map('trim', $jours)));
+            if (in_array($cle, self::LIGNES, true) && $jours !== [] && count($jours) < count(self::JOURS)) {
+                $propres[$cle] = $jours;
+            }
+        }
+
+        return $propres;
     }
 
     /**
@@ -158,7 +182,12 @@ class GrilleEmploiDuTemps
         return $minutes >= self::PAUSE_SOIR_MINUTES;
     }
 
-    public static function enregistrer(int $idClasse, int $idAnnee, array $horaires, array $recreations): void
+    /**
+     * $recreationsJours : {ligne: ["Mercredi", …]} pour une récréation de
+     * certains jours seulement ; null garde ce qui était enregistré (ex.
+     * enregistrement depuis l'application mobile, qui ne gère pas encore les jours).
+     */
+    public static function enregistrer(int $idClasse, int $idAnnee, array $horaires, array $recreations, ?array $recreationsJours = null): void
     {
         $horaires = array_filter(
             array_intersect_key($horaires, array_flip(self::LIGNES)),
@@ -168,10 +197,21 @@ class GrilleEmploiDuTemps
             array_map('intval', array_intersect_key($recreations, array_flip(self::LIGNES))),
             fn ($minutes) => $minutes > 0 && $minutes <= 240
         );
+        if ($recreationsJours === null) {
+            $recreationsJours = self::lire($idClasse, $idAnnee)['recreations_jours'] ?? [];
+        }
+        // Seules les récréations (moins d'1 h) peuvent être limitées à certains jours.
+        $recreationsJours = array_filter(
+            array_intersect_key(self::joursValides($recreationsJours), $recreations),
+            fn ($jours, $cle) => !self::estPauseSoir($recreations[$cle]),
+            ARRAY_FILTER_USE_BOTH
+        );
 
         DB::table('emploi_du_temps_grilles')->updateOrInsert(
             ['id_classe' => $idClasse, 'id_annee_scolaire' => $idAnnee],
-            ['horaires' => json_encode($horaires), 'recreations' => json_encode($recreations), 'updated_at' => now(), 'created_at' => now()]
+            ['horaires' => json_encode($horaires), 'recreations' => json_encode($recreations)]
+                + (SchemaExiste::colonne('emploi_du_temps_grilles', 'recreations_jours') ? ['recreations_jours' => $recreationsJours ? json_encode($recreationsJours) : null] : [])
+                + ['updated_at' => now(), 'created_at' => now()]
         );
     }
 
@@ -180,24 +220,35 @@ class GrilleEmploiDuTemps
      * récréation s'il y en a une), raccourcie si la ligne suivante commence plus tôt.
      * Null si la grille est pleine.
      *
-     * @return array{0: array<string, array{debut: string, fin: string}>, 1: array{debut: string, fin: string}}|null
+     * Avec $avantPause, l'heure se place juste après la ligne, avant sa
+     * récréation, qui passe alors après la nouvelle heure.
+     *
+     * @return array{0: array<string, array{debut: string, fin: string}>, 1: array{debut: string, fin: string}, 2: array<string, int>, 3: string}|null
      */
-    public static function insererApres(array $horaires, array $recreations, string $apres): ?array
+    public static function insererApres(array $horaires, array $recreations, string $apres, bool $avantPause = false): ?array
     {
         $cle = collect(self::LIGNES)->first(fn ($c) => !isset($horaires[$c]));
         if ($cle === null) {
             return null;
         }
 
-        if (isset($horaires[$apres])) {
-            $debut = self::minutes($horaires[$apres]['fin']) + max(0, (int) ($recreations[$apres] ?? 0));
+        $pause = max(0, (int) ($recreations[$apres] ?? 0));
+        $avantPause = $avantPause && $pause > 0 && isset($horaires[$apres]);
+        if ($avantPause) {
+            $debut = self::minutes($horaires[$apres]['fin']);
+            unset($recreations[$apres]);
+            $recreations[$cle] = $pause;
+        } elseif (isset($horaires[$apres])) {
+            $debut = self::minutes($horaires[$apres]['fin']) + $pause;
         } else {
             $fins = array_map(fn ($h) => self::minutes($h['fin']), $horaires);
             $debut = $fins ? max($fins) : 8 * 60;
         }
         $suivantes = array_filter(array_map(fn ($h) => self::minutes($h['debut']), $horaires), fn ($m) => $m >= $debut);
         $fin = $debut + 60;
-        if ($suivantes && min($suivantes) - $debut >= 30) {
+        if ($avantPause) {
+            // Avant la pause : l'heure garde sa durée ; la suite se règle ensuite à la main.
+        } elseif ($suivantes && min($suivantes) - $debut >= 30) {
             $fin = min($fin, min($suivantes));
         }
         $debut = min($debut, 23 * 60);
@@ -206,7 +257,7 @@ class GrilleEmploiDuTemps
         $nouvelle = ['debut' => sprintf('%02d:%02d', intdiv($debut, 60), $debut % 60), 'fin' => sprintf('%02d:%02d', intdiv($fin, 60), $fin % 60)];
         $horaires[$cle] = $nouvelle;
 
-        return [$horaires, $nouvelle];
+        return [$horaires, $nouvelle, $recreations, $cle];
     }
 
     /** Horaires et récréations déduits des cours enregistrés. */
@@ -233,7 +284,7 @@ class GrilleEmploiDuTemps
             }
         }
 
-        return ['horaires' => $horaires, 'recreations' => $recreations];
+        return ['horaires' => $horaires, 'recreations' => $recreations, 'recreations_jours' => []];
     }
 
     private static function heure(?string $valeur): bool

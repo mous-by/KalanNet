@@ -35,7 +35,7 @@
                     <td class="text-end fw-bold">@devise($retrait->montant_retrait)</td>
                     <td><span class="badge bg-{{ $retrait->valide ? 'success' : 'warning' }}">{{ $retrait->valide ? __('finances.statut_retrait_valide') : __('finances.statut_en_attente') }}</span></td>
                     <td class="text-end px-4">
-                        @if(!$retrait->valide && (auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('retraits_modification')))
+                        @if(!$retrait->valide && (auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('retraits_validation')))
                             <form method="POST" action="{{ route('finances.retraits.validate', $retrait->id_retrait) }}">
                                 @csrf @method('PATCH')
                                 <button class="btn btn-sm btn-success">{{ __('finances.validate_button') }}</button>

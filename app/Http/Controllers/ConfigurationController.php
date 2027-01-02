@@ -487,7 +487,7 @@ class ConfigurationController extends Controller
     {
         $user = Auth::user();
         if ($user->droit !== 'Admin') {
-            $this->authorizeAnyPermission($user, ['utilisateurs_apercu', 'administrateur_tabsConfig', 'enseignants_tabsConfig', 'parents_tabsConfig', 'dae_apercu', 'dcap_apercu']);
+            $this->authorizeAnyPermission($user, \App\Models\Permission::LISTE_UTILISATEURS);
         }
 
         $idEcole = session('idEcole');
@@ -1391,6 +1391,9 @@ class ConfigurationController extends Controller
     {
         $routes = [
             'utilisateurs_apercu' => 'configuration.utilisateurs',
+            'utilisateurs_creation' => 'configuration.utilisateurs',
+            'utilisateurs_modification' => 'configuration.utilisateurs',
+            'utilisateurs_supprimer' => 'configuration.utilisateurs',
             'ecoles_apercu' => 'configuration.ecoles',
             'academies_apercu' => 'configuration.academies',
             'dcap_apercu' => 'configuration.caps',
@@ -1643,10 +1646,12 @@ class ConfigurationController extends Controller
     {
         $names = $this->defaultPermissionNames($user, $type);
 
-        $permissionIds = Permission::query()
-            ->selectRaw('MIN(id) as id')
-            ->whereIn('name', $names)
-            ->groupBy('name')
+        // Comparaison par nom canonique : un ancien nom de la liste (ou de la
+        // base) désigne la même permission ; une seule ligne par permission.
+        $voulues = array_flip(array_map(fn ($name) => Permission::canonicalName($name), $names));
+        $permissionIds = Permission::query()->orderBy('id')->get(['id', 'name'])
+            ->filter(fn ($permission) => isset($voulues[Permission::canonicalName($permission->name)]))
+            ->unique(fn ($permission) => Permission::canonicalName($permission->name))
             ->pluck('id')
             ->all();
 

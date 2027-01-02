@@ -58,13 +58,12 @@
                         <div class="mb-4">
                             <h6 class="text-center fw-bold">{{ __('configuration.uf_type_utilisateur') }}</h6>
                             <div class="border rounded-3 d-flex justify-content-center p-3 flex-wrap gap-3">
+                                {{-- DAE et DCAP : comptes créés par le SupAdmin seulement (refusés aux autres). --}}
                                 @foreach([
                                     1 => __('configuration.ut_tab_administrateurs'),
                                     0 => __('configuration.ut_tab_enseignants'),
                                     2 => __('configuration.ut_tab_parents'),
-                                    3 => 'DAE',
-                                    4 => 'DCAP',
-                                ] as $value => $label)
+                                ] + ((Auth::user()->droit === 'SupAdmin' || $isEdit) ? [3 => 'DAE', 4 => 'DCAP'] : []) as $value => $label)
                                     <div class="form-check">
                                         <input type="radio" name="type_utilisateur" id="type_{{ $value }}" class="form-check-input user-type-radio" value="{{ $value }}" @checked((int) $selectedType === $value) @disabled($isEdit)>
                                         <label class="form-check-label" for="type_{{ $value }}">{{ $label }}</label>

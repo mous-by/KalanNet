@@ -6,30 +6,27 @@
     $schoolFilter = $schoolFilter ?? null;
     $connectedUser = Auth::user();
     $icons = [
-        'enseignants' => 'bx-user',
-        'matieres' => 'bx-book',
-        'bulletins' => 'bx-file',
-        'notes' => 'bx-edit',
-        'eleves' => 'bx-group',
-        'classes' => 'bx-buildings',
-        'planning' => 'bx-calendar',
-        'planifications' => 'bx-calendar',
-        'inscriptions' => 'bx-user-plus',
-        'parents' => 'bx-group',
-        'paiements' => 'bx-money',
-        'caisses' => 'bx-wallet',
-        'encaissement' => 'bx-arrow-to-bottom',
-        'decaissements' => 'bx-arrow-to-top',
-        'banques' => 'bx-building-house',
-        'mouvements' => 'bx-transfer',
-        'configurations' => 'bx-cog',
-        'evaluation' => 'bx-check-square',
-        'controle' => 'bx-list-check',
-        'controles' => 'bx-list-check',
+        'dashboard' => 'bx-home-circle',
+        'pedagogie_eleves_parents' => 'bx-group',
+        'parents' => 'bx-user-voice',
+        'pedagogie_enseignants' => 'bx-user',
+        'emargements_presences' => 'bx-list-check',
+        'classes_cours' => 'bx-buildings',
         'programmes' => 'bx-layer',
-        'profiles' => 'bx-user-circle',
-        'assistant_ia' => 'bx-cog',
-        'autres' => 'bx-key',
+        'evaluations' => 'bx-check-square',
+        'documents_officiels' => 'bx-file',
+        'formation_modulaire' => 'bx-extension',
+        'enseignement_superieur' => 'bx-book-reader',
+        'finances' => 'bx-money',
+        'finances_caisse' => 'bx-wallet',
+        'finances_banques' => 'bx-building-house',
+        'tenue_scolaire' => 'bx-closet',
+        'abonnements' => 'bx-credit-card',
+        'communications' => 'bx-message-square-detail',
+        'configuration' => 'bx-shield-quarter',
+        'configuration_ecole' => 'bx-cog',
+        'dae_dcap' => 'bx-sitemap',
+        'revendeurs' => 'bx-store',
     ];
     $totalPermissions = collect($groupedPermissions)->flatten(1)->count();
     $checkedVisibles = collect($groupedPermissions)->flatten(1)
@@ -83,7 +80,6 @@
                                 @endif
                                 <div class="{{ $connectedUser->droit === 'SupAdmin' ? 'col-md-4' : 'col-md-8' }}">
                                     <label class="form-label fw-bold">{{ __('configuration.menu_utilisateurs') }}</label>
-                                    <input type="text" id="userFilter" class="form-control mb-2" placeholder="{{ __('configuration.up_filtrer_utilisateurs') }}">
                                     <select name="user_id" id="permission_user_id" class="form-select" required>
                                         <option value="">{{ __('configuration.up_choisir_utilisateur') }}</option>
                                         @foreach($availableUsers as $userItem)
@@ -195,10 +191,9 @@
                                             @endphp
                                             <div class="col-md-4 col-xl-3">
                                                 <div class="form-check theme-permission-check">
-                                                    <input class="form-check-input permission-checkbox" type="checkbox" name="permissions[]" value="{{ $permission->id }}" id="{{ $inputId }}" data-module="{{ $module }}" @checked($checked) @disabled($permissionsReadOnly)>
+                                                    <input class="form-check-input permission-checkbox" type="checkbox" name="permissions[]" value="{{ $permission->id }}" id="{{ $inputId }}" data-module="{{ $module }}" data-code="{{ $permission->name }}" @checked($checked) @disabled($permissionsReadOnly)>
                                                     <label class="form-check-label" for="{{ $inputId }}">
                                                         {{ ucfirst(str_replace('_', ' ', $permission->action)) }}
-                                                        <small class="d-block text-muted">{{ $permission->name }}</small>
                                                     </label>
                                                 </div>
                                             </div>
@@ -254,7 +249,6 @@
             const selectAll = document.getElementById('select_all_permissions');
             const moduleBoxes = Array.from(document.querySelectorAll('.module-checkbox'));
             const userSelect = document.getElementById('permission_user_id');
-            const userFilter = document.getElementById('userFilter');
             const schoolSelect = document.getElementById('permission_school_id');
 
             userSelect?.addEventListener('change', function () {
@@ -274,13 +268,6 @@
                 return String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
             }
 
-            userFilter?.addEventListener('input', function () {
-                const term = normalize(userFilter.value);
-                Array.from(userSelect.options).forEach((option, index) => {
-                    if (index === 0) return;
-                    option.hidden = term !== '' && !normalize(option.textContent).includes(term);
-                });
-            });
 
             function syncModule(module) {
                 const items = permissionBoxes.filter((box) => box.dataset.module === module);
@@ -316,32 +303,34 @@
             permissionBoxes.forEach((box) => box.addEventListener('change', syncAll));
             syncAll();
 
-            // Filtrage dynamique des permissions
+            // Filtre des permissions : sur le libellé, le code et le nom du module ; seuls les blocs de modules se masquent.
             const filterInput = document.getElementById('permissionFilter');
             if (filterInput) {
-                filterInput.addEventListener('input', function() {
-                    const term = normalize(this.value);
-                    const permissionContainers = document.querySelectorAll('.theme-permission-check');
-                    
-                    permissionContainers.forEach(container => {
-                        const labelText = normalize(container.textContent);
-                        const colElement = container.closest('.col-md-4, .col-md-6');
-                        if (!colElement) return;
-                        if (labelText.includes(term)) {
-                            colElement.style.display = '';
-                        } else {
-                            colElement.style.display = 'none';
-                        }
-                    });
-
-                    // Cacher les modules entiers s'ils sont vides
-                    document.querySelectorAll('.card.theme-card').forEach(moduleCard => {
-                        if(moduleCard.querySelector('.theme-permission-check')) {
-                            const visiblePerms = Array.from(moduleCard.querySelectorAll('.col-md-4')).some(col => col.style.display !== 'none');
-                            moduleCard.parentElement.style.display = visiblePerms ? '' : 'none';
-                        }
-                    });
+                const modules = Array.from(document.querySelectorAll('.module-checkbox')).map((moduleBox) => {
+                    const carte = moduleBox.closest('.card');
+                    const titre = normalize(carte.querySelector('.card-header .fw-bold')?.textContent);
+                    const cases = Array.from(carte.querySelectorAll('.permission-checkbox')).map((box) => ({
+                        bloc: box.closest('[class*="col-"]'),
+                        texte: normalize(box.closest('.theme-permission-check').textContent + ' ' + box.dataset.code),
+                    }));
+                    return { bloc: carte.parentElement, titre, cases };
                 });
+                const filtrer = () => {
+                    const term = normalize(filterInput.value.trim());
+                    modules.forEach((m) => {
+                        const moduleEntier = term === '' || m.titre.includes(term);
+                        let visibles = 0;
+                        m.cases.forEach((c) => {
+                            const voir = moduleEntier || c.texte.includes(term);
+                            c.bloc.style.display = voir ? '' : 'none';
+                            visibles += voir ? 1 : 0;
+                        });
+                        m.bloc.style.display = visibles ? '' : 'none';
+                    });
+                };
+                filterInput.addEventListener('input', filtrer);
+                // Entrée dans le filtre : ne recharge pas la page.
+                filterInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
             }
         });
     </script>

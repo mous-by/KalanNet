@@ -115,12 +115,26 @@ export default function EvaluationDetailScreen() {
       setSaveError(`Certaines notes sont invalides (doivent être entre 0 et ${maxNote}).`);
       return;
     }
+    // Seules les notes modifiées sur ce téléphone partent (comme sur le web) : une note
+    // saisie ou corrigée ailleurs depuis l'ouverture de l'écran n'est pas écrasée.
+    const enregistrees = new Map(data.details.map((l) => [l.id_ligneEvaluation, l.note != null ? Number(l.note) : null]));
+    const lineIds = data.details
+      .map((l) => l.id_ligneEvaluation)
+      .filter((lineId) => {
+        const saisie = (notes[lineId] ?? '').trim();
+        return saisie !== '' && Number(saisie.replace(',', '.')) !== enregistrees.get(lineId);
+      });
+    if (lineIds.length === 0) {
+      setSaveError(null);
+      setSuccessMessage('Aucune note modifiée : tout est déjà enregistré.');
+      setSuccessVisible(true);
+      return;
+    }
     setSaveError(null);
     setIsSaving(true);
-    const lineIds = data.details.map((l) => l.id_ligneEvaluation);
     const payload = {
       id_ligneEvaluation: lineIds,
-      note: lineIds.map((lineId) => (notes[lineId] ? Number(notes[lineId].replace(',', '.')) : null)),
+      note: lineIds.map((lineId) => Number(notes[lineId].replace(',', '.'))),
     };
     try {
       if (!isOnline) {

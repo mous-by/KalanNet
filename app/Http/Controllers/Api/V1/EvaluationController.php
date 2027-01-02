@@ -201,13 +201,21 @@ class EvaluationController extends WebEvaluationController
         DB::transaction(function () use ($evaluation, $data, $details) {
             $validationStatus = $this->saisieAValider($details->first()->classe) ? 'en_attente' : 'valide';
             $validationColumns = $this->validationColumns($validationStatus);
+            // Notes actuelles, lues sous verrou : l'application envoie toute la liste.
+            $actuelles = LigneEvaluation::where('id_evaluation', $evaluation->id_evaluation)->lockForUpdate()->pluck('note', 'id_ligneEvaluation');
 
             foreach ($data['id_ligneEvaluation'] as $index => $lineId) {
+                $note = $this->normalizeNote($data['note'][$index] ?? null);
+                // Case vide : pas de note saisie, jamais un effacement (une note saisie
+                // ailleurs depuis l'ouverture de l'écran, ou en attente hors réseau, resterait perdue).
+                // Note inchangée : rien n'est réécrit, et une note validée le reste.
+                if ($note === null || !$actuelles->has($lineId)
+                    || ($actuelles[$lineId] !== null && (float) $actuelles[$lineId] === (float) $note)) {
+                    continue;
+                }
                 LigneEvaluation::where('id_evaluation', $evaluation->id_evaluation)
                     ->where('id_ligneEvaluation', $lineId)
-                    ->update(array_merge([
-                        'note' => $this->normalizeNote($data['note'][$index] ?? null),
-                    ], $validationColumns));
+                    ->update(array_merge(['note' => $note], $validationColumns));
             }
         });
 

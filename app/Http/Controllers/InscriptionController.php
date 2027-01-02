@@ -121,22 +121,27 @@ class InscriptionController extends Controller
         $createdCount = 0;
         $subventionnesCount = 0;
         $doublonsCount = 0;
+        $completesCount = 0;
         $subventionnesTous = $request->boolean('subventionnes_tous');
 
-        DB::transaction(function () use ($worksheet, $highestRow, $data, $idEcole, $classe, $planificationId, $subventionnesTous, &$createdCount, &$subventionnesCount, &$doublonsCount) {
+        DB::transaction(function () use ($worksheet, $highestRow, $data, $idEcole, $classe, $planificationId, $subventionnesTous, &$createdCount, &$subventionnesCount, &$doublonsCount, &$completesCount) {
             // Sérialise les imports sur cette classe pour éviter que deux imports
             // simultanés ne passent tous les deux le contrôle de doublons.
             Classe::whereKey($classe->id_classe)->lockForUpdate()->firstOrFail();
 
             // Identité (nom, prénom, naissance) => matricules déjà présents.
             $elevesConnus = [];
-            DB::table('ligne_inscription as inscription')
+            $inscrits = DB::table('ligne_inscription as inscription')
                 ->join('eleve as eleve', 'eleve.id_eleve', '=', 'inscription.id_eleve')
                 ->where('inscription.id_classe', $data['id_classe'])
                 ->where('inscription.id_annee', $data['id_annee'])
                 ->where('eleve.id_ecole', $idEcole)
-                ->select('eleve.prenom_eleve', 'eleve.nom_eleve', 'eleve.date_naissance', 'eleve.genre_eleve', 'eleve.matricule')
-                ->get()
+                ->select('eleve.id_eleve', 'eleve.prenom_eleve', 'eleve.nom_eleve', 'eleve.date_naissance', 'eleve.genre_eleve', 'eleve.matricule')
+                ->get();
+            // Élèves déjà inscrits dans cette classe et cette année : une ligne du fichier qui les
+            // désigne complète leur fiche (cases vides seulement) au lieu de créer un doublon.
+            $dejaInscrits = new \App\Support\Inscriptions\ElevesDejaInscrits($inscrits);
+            $inscrits
                 ->each(function ($eleve) use (&$elevesConnus) {
                     $this->memoriserEleve(
                         $elevesConnus,
@@ -169,6 +174,25 @@ class InscriptionController extends Controller
                 $genre = in_array($genreSaisi, ['feminin', 'f', 'fille'], true) ? 'Féminin' : 'Masculin';
                 $matricule = $this->normalizeMatricule((string) $worksheet->getCell('H' . $row)->getValue());
                 $identite = $this->cleIdentiteEleve($prenom, $nom, $dateNaissance, $genre);
+                $existant = $dejaInscrits->trouver($prenom, $nom, $dateNaissance, $matricule);
+                if ($existant) {
+                    $lv2 = trim((string) $worksheet->getCell('I' . $row)->getValue());
+                    $etp = [];
+                    if ($ficheEtp) {
+                        foreach (\App\Services\Inscriptions\ModeleInscriptionGroupe::COLONNES_ETP as $colonne => [$champ]) {
+                            $etp[$champ] = mb_substr(\App\Support\Excel\TexteSansFormule::lire($worksheet->getCell($colonne.$row)), 0, ['def_numero_place' => 30, 'etablissement_origine' => 190, 'cap_origine' => 190, 'mere_nom_prenom' => 190][$champ] ?? 120) ?: null;
+                        }
+                    }
+                    $complete = \App\Support\Inscriptions\ElevesDejaInscrits::completer($existant, [
+                        'date_naissance' => $dateNaissance,
+                        'lieu_naiss' => trim((string) $worksheet->getCell('D' . $row)->getValue()),
+                        'adresse_eleve' => trim((string) $worksheet->getCell('E' . $row)->getValue()),
+                        'id_matiere_lv2' => $lv2 !== '' ? $this->idLv2PourClasse($lv2, $classe) : null,
+                    ], $etp, (int) $idEcole);
+                    $complete ? $completesCount++ : $doublonsCount++;
+                    $this->memoriserEleve($elevesConnus, $identite, $matricule);
+                    continue;
+                }
                 if ($this->estDoublon($elevesConnus, $identite, $matricule)) {
                     $doublonsCount++;
                     continue;
@@ -265,12 +289,15 @@ class InscriptionController extends Controller
                 $createdCount++;
             }
 
-            if ($createdCount === 0 && $doublonsCount === 0) {
+            if ($createdCount === 0 && $doublonsCount === 0 && $completesCount === 0) {
                 throw ValidationException::withMessages(['fichier_excel' => 'Aucune ligne valide trouvée dans le fichier Excel : il faut au moins un prénom et un nom (colonnes A et B), à partir de la ligne 2.']);
             }
         });
 
         $message = "Import effectué : {$createdCount} élève(s) inscrits.";
+        if ($completesCount > 0) {
+            $message .= " {$completesCount} fiche(s) d'élèves déjà inscrits complétée(s) (seules les cases vides ont été remplies).";
+        }
         if ($doublonsCount > 0) {
             $message .= " {$doublonsCount} doublon(s) ignoré(s) : ces élèves sont déjà inscrits dans cette classe et cette année, ou apparaissent plusieurs fois dans le fichier.";
         }
@@ -1293,6 +1320,22 @@ class InscriptionController extends Controller
      * Clé d'identité d'un élève (nom, prénom, date de naissance — ou genre à
      * défaut de date), sans tenir compte des accents ni de la casse.
      */
+    /** Langue LV2 du fichier (« Anglais ») si elle existe et convient à la classe ; sinon null. */
+    private function idLv2PourClasse(string $langue, Classe $classe): ?int
+    {
+        $matiere = Matiere::lv2()->where('nom_matiere', $langue . ' LV2')->first();
+        if (!$matiere) {
+            return null;
+        }
+        try {
+            $this->ensureMatiereLv2CompatibleWithClasse($matiere->id_matiere, $classe);
+        } catch (ValidationException) {
+            return null;
+        }
+
+        return (int) $matiere->id_matiere;
+    }
+
     private function cleIdentiteEleve(?string $prenom, ?string $nom, mixed $dateNaissance, ?string $genre): ?string
     {
         $normaliser = static function (?string $valeur): string {

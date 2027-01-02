@@ -1693,7 +1693,7 @@ class FinanceController extends Controller
 
     public function validateRetrait($id)
     {
-        $this->ensurePermission('retraits_modification');
+        $this->ensurePermission('retraits_validation');
         $idEcole = session('idEcole');
 
         try {

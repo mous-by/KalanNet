@@ -172,7 +172,7 @@ class ImportEmploiDuTemps
                     $recreations[$cle] = (int) $c['recre'];
                 }
             }
-            GrilleEmploiDuTemps::enregistrer((int) $classe->id_classe, $idAnnee, $horaires, $recreations);
+            GrilleEmploiDuTemps::enregistrer((int) $classe->id_classe, $idAnnee, $horaires, $recreations, []);
         });
 
         return ['classe' => $classe->nom_classe, 'cours' => count($cours), 'ignores' => array_values($ignores), 'saute' => null];
@@ -208,7 +208,7 @@ class ImportEmploiDuTemps
             foreach (array_chunk($cours, 200) as $lot) {
                 EmploiDuTemps::insert($lot);
             }
-            GrilleEmploiDuTemps::enregistrer((int) $cible->id_classe, $idAnnee, $grille['horaires'], $grille['recreations']);
+            GrilleEmploiDuTemps::enregistrer((int) $cible->id_classe, $idAnnee, $grille['horaires'], $grille['recreations'], $grille['recreations_jours'] ?? []);
         });
 
         return ['classe' => $cible->nom_classe, 'cours' => count($cours), 'ignores' => array_values($ignores), 'saute' => null];

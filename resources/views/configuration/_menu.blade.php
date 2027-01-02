@@ -1,7 +1,7 @@
 @php
     $connectedUser = Auth::user();
     $showUsers  = in_array($connectedUser->droit, ['SupAdmin', 'Admin'], true)
-                  || $connectedUser->userHasAnyPermission(['utilisateurs_apercu', 'administrateur_tabsConfig', 'enseignants_tabsConfig', 'parents_tabsConfig', 'dae_apercu', 'dcap_apercu']);
+                  || $connectedUser->userHasAnyPermission(\App\Models\Permission::LISTE_UTILISATEURS);
     $showAssign = in_array($connectedUser->droit, ['SupAdmin', 'Admin'], true)
                   || $connectedUser->userHasAnyPermission(['permissions_assigner', 'permission_assigner', 'dae_permission', 'dcap_permission']);
     $showEcoles    = $connectedUser->droit === 'SupAdmin' || $connectedUser->userHasPermission('ecoles_apercu');

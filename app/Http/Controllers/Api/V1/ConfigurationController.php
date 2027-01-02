@@ -148,7 +148,7 @@ class ConfigurationController extends WebConfigurationController
     {
         $user = $request->user();
         if ($user->droit !== 'Admin') {
-            $this->authorizeAnyPermission($user, ['utilisateurs_apercu', 'administrateur_tabsConfig', 'enseignants_tabsConfig', 'parents_tabsConfig', 'dae_apercu', 'dcap_apercu']);
+            $this->authorizeAnyPermission($user, \App\Models\Permission::LISTE_UTILISATEURS);
         }
 
         $idEcole = session('idEcole');

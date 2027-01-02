@@ -44,7 +44,7 @@ class ValiderRetraitTool extends AbstractKalanbotTool
 
     public function authorize(User $user): bool
     {
-        return $user->droit === 'SupAdmin' || $user->userHasPermission('retraits_modification');
+        return $user->droit === 'SupAdmin' || $user->userHasPermission('retraits_validation');
     }
 
     public function requiresConfirmation(): bool

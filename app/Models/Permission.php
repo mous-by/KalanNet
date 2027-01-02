@@ -14,102 +14,114 @@ class Permission extends Model
     ];
 
     public const CATALOG = [
-        'dashboard' => [
-            'label' => 'Tableau de bord',
-            'permissions' => [
-                'dashboard_apercu' => 'Voir le tableau de bord',
-            ],
-        ],
         'pedagogie_eleves_parents' => [
-            'label' => 'Pédagogie - Élèves & Parents',
+            'label' => 'Élèves et inscriptions',
             'permissions' => [
                 'eleves_apercu' => 'Voir les élèves',
-                'eleves_modification' => 'Modifier les élèves',
-                'eleves_supprimer' => 'Supprimer les élèves',
-                'eleves_dossier' => 'Voir les dossiers élèves',
+                'eleves_dossier' => 'Voir le dossier d’un élève (fiche, cartes, certificat)',
+                'eleves_modification' => 'Modifier un élève',
+                'eleves_supprimer' => 'Supprimer un élève',
                 'eleves_exporter' => 'Exporter la liste des élèves (Excel / PDF)',
-                'dossiers_eleves_apercu' => 'Voir les dossiers élèves',
                 'inscriptions_apercu' => 'Voir les inscriptions',
                 'inscriptions_inscrire' => 'Inscrire un élève',
                 'reinscriptions_apercu' => 'Voir les réinscriptions',
                 'inscriptions_reinscrire' => 'Réinscrire un élève',
+            ],
+        ],
+        'parents' => [
+            'label' => 'Parents',
+            'permissions' => [
                 'parents_apercu' => 'Voir les parents',
                 'parents_creation' => 'Créer un parent',
-                'parents_modification' => 'Modifier les parents',
-                'parents_supprimer' => 'Supprimer les parents',
-                'rapport_succinct_gerer' => 'Remplir et remettre le rapport succinct de rentrée',
-                'proposition_passage_gerer' => 'Préparer et remettre la proposition de passage',
-                'cahier_bord_gerer' => 'Remplir et remettre le cahier de bord',
-            ],
-        ],
-        'communications' => [
-            'label' => 'Communications',
-            'permissions' => [
-                'annonces_apercu' => 'Voir les annonces',
-                'annonces_creation' => 'Créer une annonce',
-                'annonces_supprimer' => 'Supprimer une annonce',
-            ],
-        ],
-        'revendeurs' => [
-            'label' => 'Revendeurs',
-            'permissions' => [
-                'revendeur_apercu' => 'Voir ses écoles apportées',
-                'revendeur_tarifs' => 'Gérer ses tarifs de revente',
+                'parents_modification' => 'Modifier un parent',
+                'parents_supprimer' => 'Supprimer un parent',
             ],
         ],
         'pedagogie_enseignants' => [
-            'label' => 'Pédagogie - Enseignants',
+            'label' => 'Enseignants',
             'permissions' => [
                 'enseignants_apercu' => 'Voir les enseignants',
                 'enseignants_creation' => 'Créer un enseignant',
-                'comptes_enseignants_valider' => 'Valider les comptes enseignants (inscriptions et création en groupe)',
-                'enseignants_modification' => 'Modifier les enseignants',
-                'enseignants_archiver_ou_reactiver' => 'Archiver ou réactiver',
+                'enseignants_modification' => 'Modifier un enseignant',
                 'enseignants_supprimer' => 'Supprimer un enseignant sans activité',
+                'comptes_enseignants_valider' => 'Valider les comptes enseignants (inscriptions et création en groupe)',
+                'enseignants_archiver_ou_reactiver' => 'Archiver ou réactiver un enseignant',
                 'enseignants_importer' => 'Importer des enseignants (Excel)',
                 'enseignants_exporter' => 'Exporter la liste des enseignants (Excel)',
-                'enseignants_emploi' => 'Voir emploi enseignant',
-                'emargement_apercu' => 'Voir les émargements',
+                'enseignants_emploi' => 'Voir l’emploi du temps d’un enseignant',
+            ],
+        ],
+        'emargements_presences' => [
+            'label' => 'Émargements et présences des enseignants',
+            'permissions' => [
                 'emargement_faire' => 'Faire un émargement',
                 'emargement_modification' => 'Modifier un émargement',
                 'emargement_supprimer' => 'Supprimer un émargement',
                 'emargement_validation_admin' => 'Valider un émargement',
+                'emargement_etat_de_payement' => 'Voir l’état de paiement des émargements',
+                'emargement_paiement_enseignant' => 'Payer les enseignants depuis les émargements',
                 'presence_apercu' => 'Voir le cahier de présence',
                 'presence_creation' => 'Créer une présence',
                 'presence_modification' => 'Modifier une présence',
                 'presence_supprimer' => 'Supprimer une présence',
-                'emargement_paiement_enseignant' => 'Payer les enseignants depuis les émargements',
-                'presence_paiement_enseignant' => 'Payer les enseignants depuis le cahier de présence',
-                'emargement_etat_de_payement' => 'Voir l’état de paiement des émargements',
                 'presence_etat_de_payement' => 'Voir l’état de paiement des présences',
+                'presence_paiement_enseignant' => 'Payer les enseignants depuis le cahier de présence',
             ],
         ],
         'classes_cours' => [
-            'label' => 'Classes & Cours',
+            'label' => 'Classes, matières et emplois du temps',
             'permissions' => [
                 'classes_apercu' => 'Voir les classes',
                 'classes_creation' => 'Créer une classe',
-                'classes_modification' => 'Modifier les classes',
-                'classes_supprimer' => 'Supprimer les classes',
+                'classes_modification' => 'Modifier une classe',
+                'classes_supprimer' => 'Supprimer une classe',
                 'classes_reinitialiser_eleves' => 'Réinitialiser une classe (effacer les élèves sans activité)',
-                'classes_programme_officiel' => 'Associer le programme officiel',
+                'classes_programme_officiel' => 'Associer le programme officiel à une classe',
                 'matieres_apercu' => 'Voir les matières',
                 'matieres_creation' => 'Créer une matière',
-                'matieres_modification' => 'Modifier les matières',
-                'matieres_supprimer' => 'Supprimer les matières',
+                'matieres_modification' => 'Modifier une matière',
+                'matieres_supprimer' => 'Supprimer une matière',
                 'filieres_apercu' => 'Voir les filières (École de Santé)',
                 'filieres_creation' => 'Créer une filière',
-                'filieres_modification' => 'Modifier les filières',
-                'filieres_supprimer' => 'Supprimer les filières',
+                'filieres_modification' => 'Modifier une filière',
+                'filieres_supprimer' => 'Supprimer une filière',
+                'planning_apercu' => 'Voir les emplois du temps',
+                'planning_creation' => 'Créer un emploi du temps',
+            ],
+        ],
+        'programmes' => [
+            'label' => 'Programmes officiels',
+            'permissions' => [
                 'programmes_apercu' => 'Voir les programmes officiels',
                 'programmes_creation' => 'Créer un programme officiel',
                 'programmes_modification' => 'Modifier un programme officiel',
                 'programmes_supprimer' => 'Supprimer un programme officiel',
-                'programmes_pdf' => 'Télécharger le programme en PDF',
-                'planning_apercu' => 'Voir emploi du temps',
-                'planning_creation' => 'Créer emploi du temps',
-                'planning_supprimer' => 'Supprimer emploi du temps',
-                'planning_imprimer' => 'Imprimer emploi du temps',
+                'programmes_pdf' => 'Télécharger un programme en PDF',
+            ],
+        ],
+        'evaluations' => [
+            'label' => 'Évaluations, notes et bulletins',
+            'permissions' => [
+                'evaluation_apercu' => 'Voir les évaluations',
+                'evaluation_creation' => 'Créer une évaluation',
+                'evaluation_modification' => 'Modifier une évaluation (saisir les notes)',
+                'evaluation_supprimer' => 'Supprimer une évaluation',
+                'evaluation_validation_notes' => 'Valider les notes saisies',
+                'evaluations_communes_apercu' => 'Voir les évaluations communes',
+                'controle_apercu' => 'Voir les contrôles (appel aux épreuves, retards)',
+                'controle_creation' => 'Créer un contrôle (appel aux épreuves, billet d’entrée)',
+                'bulletins_acces_bulletin' => 'Voir les bulletins',
+                'bulletins_publication' => 'Publier les bulletins',
+            ],
+        ],
+        'documents_officiels' => [
+            'label' => 'Documents officiels et examens',
+            'permissions' => [
+                'rapport_succinct_gerer' => 'Remplir et remettre le rapport succinct de rentrée',
+                'proposition_passage_gerer' => 'Préparer et remettre la proposition de passage',
+                'cahier_bord_gerer' => 'Remplir et remettre le cahier de bord',
+                'candidats_def_gerer' => 'Gérer les candidats au DEF',
+                'candidats_bac_gerer' => 'Gérer les candidats au BAC',
             ],
         ],
         'formation_modulaire' => [
@@ -135,60 +147,44 @@ class Permission extends Model
                 'universite_seances_validation' => 'Valider les séances de cours et voir le service des enseignants',
             ],
         ],
-        'evaluations' => [
-            'label' => 'Évaluations',
-            'permissions' => [
-                'evaluation_apercu' => 'Voir les évaluations',
-                'evaluation_creation' => 'Créer une évaluation',
-                'evaluation_modification' => 'Modifier une évaluation',
-                'evaluation_supprimer' => 'Supprimer une évaluation',
-                'evaluation_validation_notes' => 'Valider les notes saisies',
-                'evaluations_communes_apercu' => 'Voir le module Évaluations communes',
-                'controle_apercu' => 'Voir les contrôles',
-                'controle_creation' => 'Créer un contrôle',
-                'controle_modification' => 'Modifier un contrôle',
-                'bulletins_acces_bulletin' => 'Accéder aux bulletins',
-                'bulletins_publication' => 'Publier les bulletins',
-            ],
-        ],
         'finances' => [
-            'label' => 'Finances',
+            'label' => 'Finances – Paiements des élèves',
             'permissions' => [
-                'finances_planifications_apercu' => 'Voir planification paiements',
-                'finances_planifications_creation' => 'Créer planification paiements',
-                'finances_planifications_modification' => 'Modifier planification paiements',
-                'finances_planifications_supprimer' => 'Supprimer planification paiements',
+                'finances_planifications_apercu' => 'Voir la planification des paiements',
+                'finances_planifications_creation' => 'Créer une planification des paiements',
+                'finances_planifications_modification' => 'Modifier une planification des paiements',
+                'finances_planifications_supprimer' => 'Supprimer une planification des paiements',
                 'paiements_apercu' => 'Voir les paiements',
                 'paiements_faire' => 'Faire un paiement',
                 'paiements_annuler' => 'Annuler un paiement',
-                'subventions_etat_apercu' => 'Voir subventions État',
-                'subventions_etat_encaisser' => 'Encaisser subvention État',
-                'historique_paiement_apercu' => 'Voir historique paiements',
-                'historique_paiement_export' => 'Exporter historique paiements',
+                'historique_paiement_apercu' => 'Voir l’historique des paiements',
+                'historique_paiement_export' => 'Exporter l’historique des paiements',
+                'subventions_etat_apercu' => 'Voir les subventions de l’État',
+                'subventions_etat_encaisser' => 'Encaisser une subvention de l’État',
+            ],
+        ],
+        'finances_caisse' => [
+            'label' => 'Finances – Caisse, entrées et dépenses',
+            'permissions' => [
                 'caisses_apercu' => 'Voir la caisse',
                 'caisses_creation' => 'Créer une caisse',
-                'caisses_modification' => 'Modifier la caisse',
+                'encaissement_creation' => 'Créer un encaissement',
+                'decaissements_apercu' => 'Voir les dépenses (décaissements)',
+                'decaissements_creation' => 'Créer une dépense',
+                'decaissements_validation' => 'Valider une dépense',
+            ],
+        ],
+        'finances_banques' => [
+            'label' => 'Finances – Banques',
+            'permissions' => [
                 'banques_apercu' => 'Voir les banques',
                 'banques_creation' => 'Créer une banque',
                 'banques_modification' => 'Modifier une banque',
-                'banques_supprimer' => 'Supprimer une banque',
-                'encaissement_apercu' => 'Voir encaissements',
-                'encaissement_creation' => 'Créer un encaissement',
-                'encaissement_modification' => 'Modifier un encaissement',
-                'encaissement_supprimer' => 'Supprimer un encaissement',
-                'decaissements_apercu' => 'Voir décaissements',
-                'decaissements_creation' => 'Créer un décaissement',
-                'decaissements_modification' => 'Modifier un décaissement',
-                'decaissements_supprimer' => 'Supprimer un décaissement',
-                'decaissements_validation' => 'Valider un décaissement',
-                'versements_apercu' => 'Voir versements',
-                'versements_creation' => 'Créer un versement',
-                'versements_modification' => 'Modifier un versement',
-                'versements_supprimer' => 'Supprimer un versement',
-                'retraits_apercu' => 'Voir retraits',
-                'retraits_creation' => 'Créer un retrait',
-                'retraits_modification' => 'Modifier un retrait',
-                'retraits_supprimer' => 'Supprimer un retrait',
+                'versements_apercu' => 'Voir les versements en banque',
+                'versements_creation' => 'Verser de l’argent de la caisse en banque',
+                'retraits_apercu' => 'Voir les retraits bancaires',
+                'retraits_creation' => 'Retirer de l’argent de la banque',
+                'retraits_validation' => 'Valider un retrait bancaire',
             ],
         ],
         'tenue_scolaire' => [
@@ -199,47 +195,103 @@ class Permission extends Model
                 'tenues_vendre' => 'Vendre la tenue et encaisser (caisse Tenue)',
                 'tenues_annuler' => 'Annuler une tenue ou un paiement de tenue',
                 'tenues_caisse' => 'Verser l\'argent de la caisse Tenue dans la grande caisse',
-                'tenues_versements_confirmer' => 'Confirmer la réception des versements Tenue (grande caisse)',
+                'tenues_versements_confirmer' => 'Valider (confirmer) les versements Tenue reçus en grande caisse',
+            ],
+        ],
+        'abonnements' => [
+            'label' => 'Abonnement à KalanNet',
+            'permissions' => [
+                'abonnements_apercu' => 'Voir l’abonnement de l’école',
+                'abonnements_paiement' => 'Payer l’abonnement',
+                'abonnements_validation' => 'Valider les paiements d’abonnement (plateforme)',
+                'abonnements_configuration' => 'Configurer les formules d’abonnement (plateforme)',
+            ],
+        ],
+        'communications' => [
+            'label' => 'Communications',
+            'permissions' => [
+                'annonces_apercu' => 'Voir les annonces',
+                'annonces_creation' => 'Créer une annonce',
+                'annonces_supprimer' => 'Supprimer une annonce',
             ],
         ],
         'configuration' => [
-            'label' => 'Configuration',
+            'label' => 'Configuration – Utilisateurs et permissions',
             'permissions' => [
-                'administrateur_tabsConfig' => 'Onglet administrateurs',
-                'enseignants_tabsConfig' => 'Onglet enseignants',
-                'parents_tabsConfig' => 'Onglet parents',
-                'utilisateurs_apercu' => 'Voir utilisateurs',
-                'utilisateurs_creation' => 'Créer utilisateurs',
-                'utilisateurs_modification' => 'Modifier utilisateurs',
+                'utilisateurs_apercu' => 'Voir les utilisateurs',
+                'utilisateurs_creation' => 'Créer un utilisateur',
+                'utilisateurs_modification' => 'Modifier un utilisateur',
                 'utilisateurs_supprimer' => 'Supprimer un utilisateur',
-                'permissions_apercu' => 'Voir permissions',
-                'permission_voir' => 'Voir permissions',
-                'permissions_assigner' => 'Assigner permissions',
-                'permission_assigner' => 'Assigner permissions',
-                'profiles_apercu' => 'Voir profils',
+                'administrateur_tabsconfig' => 'Voir l’onglet Administrateurs',
+                'enseignants_tabsconfig' => 'Voir l’onglet Enseignants',
+                'parents_tabsconfig' => 'Voir l’onglet Parents',
+                'permissions_apercu' => 'Voir la liste des permissions',
+                'permissions_assigner' => 'Assigner des permissions',
+                'profiles_apercu' => 'Voir son profil',
                 'profiles_modification' => 'Modifier son propre profil',
-                'ecoles_apercu' => 'Voir écoles',
-                'academies_apercu' => 'Voir académies',
-                'dcap_apercu' => 'Voir DCAP',
-                'dcap_voiraction' => 'Actions DCAP',
-                'dcap_modifier' => 'Modifier DCAP',
-                'dcap_activer' => 'Activer DCAP',
-                'dcap_permission' => 'Permissions DCAP',
-                'dae_apercu' => 'Voir DAE',
-                'dae_voiraction' => 'Actions DAE',
-                'dae_modifier' => 'Modifier DAE',
-                'dae_activer' => 'Activer DAE',
-                'dae_permission' => 'Permissions DAE',
-                'annees_scolaires_apercu' => 'Voir années scolaires',
-                'annees_scolaires_creation' => 'Créer une année scolaire',
-                'classes_officielles_apercu' => 'Voir classes officielles',
-                'types_notes_apercu' => 'Voir types de notes',
-                'status_controles_apercu' => 'Voir statuts de contrôle',
-                'trimestres_apercu' => 'Voir trimestres',
-                'documents_apercu' => 'Voir documents',
-                'documents_manage' => 'Gérer documents',
             ],
         ],
+        'configuration_ecole' => [
+            'label' => 'Configuration – École et référentiels',
+            'permissions' => [
+                'ecoles_apercu' => 'Voir les écoles',
+                'annees_scolaires_apercu' => 'Voir les années scolaires',
+                'annees_scolaires_creation' => 'Créer une année scolaire',
+                'classes_officielles_apercu' => 'Voir les classes officielles',
+                'types_notes_apercu' => 'Voir les types de notes',
+                'status_controles_apercu' => 'Voir les statuts de contrôle',
+            ],
+        ],
+        'dae_dcap' => [
+            'label' => 'Académies et CAP (DAE, DCAP)',
+            'permissions' => [
+                'academies_apercu' => 'Voir les académies',
+                'dae_apercu' => 'Voir les comptes DAE',
+                'dae_voiraction' => 'Voir les actions DAE',
+                'dae_activer' => 'Activer un compte DAE',
+                'dae_permission' => 'Gérer les permissions DAE',
+                'dcap_apercu' => 'Voir les comptes DCAP',
+                'dcap_voiraction' => 'Voir les actions DCAP',
+                'dcap_activer' => 'Activer un compte DCAP',
+                'dcap_permission' => 'Gérer les permissions DCAP',
+            ],
+        ],
+        'revendeurs' => [
+            'label' => 'Revendeurs',
+            'permissions' => [
+                'revendeur_apercu' => 'Voir ses écoles apportées',
+                'revendeur_tarifs' => 'Gérer ses tarifs de revente',
+            ],
+        ],
+    ];
+
+    /**
+     * Permissions qui ne commandent aucun écran : les cocher ne changerait
+     * rien. Elles ne sont plus proposées à l'assignation (les lignes et les
+     * attributions existantes sont gardées, sans effet).
+     */
+    public const SANS_EFFET = [
+        'dashboard_apercu',
+        'emargement_apercu',
+        'planning_supprimer',
+        'planning_imprimer',
+        'controle_modification',
+        'caisses_modification',
+        'encaissement_apercu',
+        'encaissement_modification',
+        'encaissement_supprimer',
+        'decaissements_modification',
+        'decaissements_supprimer',
+        'banques_supprimer',
+        'versements_modification',
+        'versements_supprimer',
+        'retraits_modification',
+        'retraits_supprimer',
+        'trimestres_apercu',
+        'documents_apercu',
+        'documents_manage',
+        'dae_modifier',
+        'dcap_modifier',
     ];
 
     public function users()
@@ -267,6 +319,17 @@ class Permission extends Model
      * Permissions jamais données d'office aux nouveaux comptes : le SupAdmin
      * les accorde, puis chaque titulaire peut les transmettre à ses subalternes.
      */
+    /**
+     * Ouvrent la page Utilisateurs : la voir, mais aussi créer, modifier ou
+     * supprimer des comptes, ou leur assigner des permissions (on ne peut pas
+     * agir sur des comptes sans voir leur liste).
+     */
+    public const LISTE_UTILISATEURS = [
+        'utilisateurs_apercu', 'utilisateurs_creation', 'utilisateurs_modification', 'utilisateurs_supprimer',
+        'permissions_assigner', 'administrateur_tabsConfig', 'enseignants_tabsConfig', 'parents_tabsConfig',
+        'dae_apercu', 'dcap_apercu',
+    ];
+
     public const JAMAIS_PAR_DEFAUT = [
         'evaluations_communes_apercu',
         'annees_scolaires_creation',
@@ -388,6 +451,7 @@ class Permission extends Model
             'utilisateur_modifier' => 'utilisateurs_modification',
             'utilisateurs_modifier' => 'utilisateurs_modification',
             'utilisateurs_suppression' => 'utilisateurs_supprimer',
+            'dossiers_eleves_apercu' => 'eleves_dossier',
             'permission_voir' => 'permissions_apercu',
             'permission_apercu' => 'permissions_apercu',
             'permission_assigner' => 'permissions_assigner',
@@ -603,6 +667,9 @@ class Permission extends Model
         $grouped = [];
 
         foreach ($permissions->groupBy(fn ($permission) => self::canonicalName($permission->name)) as $canonicalName => $duplicates) {
+            if (in_array($canonicalName, self::SANS_EFFET, true)) {
+                continue;
+            }
             $permission = $duplicates->sortBy('id')->first();
             $catalogEntry = self::catalogEntry($canonicalName);
             [$module, $action] = $catalogEntry
@@ -630,8 +697,11 @@ class Permission extends Model
         ksort($grouped, SORT_NATURAL | SORT_FLAG_CASE);
         $grouped = $ordered + $grouped;
 
+        // Ordre du catalogue (Voir, Créer, Modifier, Supprimer, Valider, puis
+        // le reste) ; les permissions hors catalogue suivent, par libellé.
+        $rang = array_flip(self::catalogNames());
         foreach ($grouped as $module => $items) {
-            usort($items, fn ($a, $b) => strnatcasecmp($a->action, $b->action));
+            usort($items, fn ($a, $b) => [$rang[$a->name] ?? PHP_INT_MAX, $a->action] <=> [$rang[$b->name] ?? PHP_INT_MAX, $b->action]);
             $grouped[$module] = $items;
         }
 

@@ -83,7 +83,7 @@ class TimetableController extends WebTimetableController
             'lignes_classe' => $lignesClasse,
             'timetable' => $timetable,
             // Horaires des lignes et récréations de la classe (nouvelle clé, ignorée par les anciennes versions).
-            'grille' => $idClasse && $idAnnee ? collect(GrilleEmploiDuTemps::disposer((int) $idClasse, (int) $idAnnee, collect($timetable)->flatten(1)))->only(['horaires', 'recreations'])->all() : null,
+            'grille' => $idClasse && $idAnnee ? collect(GrilleEmploiDuTemps::disposer((int) $idClasse, (int) $idAnnee, collect($timetable)->flatten(1)))->only(['horaires', 'recreations', 'recreations_jours'])->all() : null,
         ]);
     }
 
@@ -248,11 +248,12 @@ class TimetableController extends WebTimetableController
         $timetable = $courses->groupBy('jour');
         $disposition = GrilleEmploiDuTemps::disposer((int) $id_classe, (int) $id_annee, $courses);
         $recesses = $disposition['recreations'];
+        $recessesJours = $disposition['recreations_jours'] ?? [];
         $placement = $disposition['placement'];
         $jours = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
         $heures = $disposition['horaires'];
 
-        $pdf = Pdf::loadView('pdf.timetable', compact('selectedClasse', 'selectedAnnee', 'ecole', 'timetable', 'recesses', 'jours', 'heures', 'placement') + ['modele' => \App\Support\ModelesEdt::normaliser($request->query('modele')), 'couleur' => $request->boolean('couleur'), 'signataireChoisi' => mb_substr(trim((string) $request->query('signataire', '')), 0, 80) ?: null]);
+        $pdf = Pdf::loadView('pdf.timetable', compact('selectedClasse', 'selectedAnnee', 'ecole', 'timetable', 'recesses', 'recessesJours', 'jours', 'heures', 'placement') + ['modele' => \App\Support\ModelesEdt::normaliser($request->query('modele')), 'couleur' => $request->boolean('couleur'), 'signataireChoisi' => mb_substr(trim((string) $request->query('signataire', '')), 0, 80) ?: null]);
         $pdf->setPaper('a4', 'landscape');
 
         return $pdf->stream('Emploi_du_temps_' . str_replace(' ', '_', $selectedClasse->nom_classe) . '.pdf');
