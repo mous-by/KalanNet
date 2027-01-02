@@ -15,14 +15,18 @@
         </div>
         <div class="ms-auto d-flex gap-2">
             <button class="btn theme-outline-btn"><i class="bi bi-printer me-1"></i>{{ __('classes.print_list') }}</button>
+            @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('classes_modification'))
             <a href="{{ route('classes.edit', $classe->id_classe) }}" class="btn theme-action-btn"><i class="bi bi-pencil me-1"></i>{{ __('classes.action_edit') }}</a>
+            @endif
         </div>
     </div>
 
     {{-- Téléphone : « Modifier » (le fil d'Ariane, qui le contient, est masqué). --}}
+    @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('classes_modification'))
     <div class="d-flex d-sm-none justify-content-end mb-3" data-classe-actions>
         <a href="{{ route('classes.edit', $classe->id_classe) }}" class="btn theme-action-btn"><i class="bi bi-pencil me-1"></i>{{ __('classes.action_edit') }}</a>
     </div>
+    @endif
 
     <div class="row g-4">
         <!-- Stats Row -->

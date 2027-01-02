@@ -73,6 +73,7 @@ class ClasseController extends WebClasseController
     public function formOptions(Request $request)
     {
         $user = request()->user();
+        abort_unless($user && ($user->droit === 'SupAdmin' || $user->userHasAnyPermission(['classes_creation', 'classes_modification'])), 403, 'Permission insuffisante.');
         $idEcole = session('idEcole');
         $ecole = $this->resolveEcole($user, $idEcole);
         $estSante = $this->estSante($ecole);

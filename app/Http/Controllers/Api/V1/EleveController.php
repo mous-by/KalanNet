@@ -363,7 +363,10 @@ class EleveController extends WebEleveController
         $idEcole = session('idEcole');
         $eleves = collect();
 
+        // Sans élève demandé, la réponse sert aussi de liste des classes et années
+        // (filtre de la liste des élèves, réintégration) : seuls les élèves sont protégés.
         if ($request->filled('id_classe') && $request->filled('id_annee')) {
+            abort_unless($this->canOpenStudentDossiers($request->user()), 403, 'Permission insuffisante.');
             $eleves = $this->filteredEleves($request)->get();
         }
 

@@ -151,9 +151,11 @@
         <i class="bi bi-exclamation-triangle fs-1 mb-3 d-block"></i>
         <h4 class="fw-bold">{{ __('finances.no_active_caisse_title2') }}</h4>
         <p class="mb-0">{{ __('finances.no_active_caisse_config_desc') }}</p>
+        @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('caisses_creation'))
         <button class="btn btn-primary mt-3 px-4" data-bs-toggle="modal" data-bs-target="#caisseModal" style="background-color: var(--theme-accent) !important; border-color: var(--theme-accent) !important; color: white !important;">
             <i class="bi bi-plus-lg me-2"></i>{{ __('finances.creer_caisse') }}
         </button>
+        @endif
     </div>
     @endif
 

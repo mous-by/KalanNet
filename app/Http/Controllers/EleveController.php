@@ -548,6 +548,8 @@ class EleveController extends Controller
 
     public function transferCertificate($id)
     {
+        $user = Auth::user();
+        abort_unless($this->canOpenStudentDossiers($user) || $user?->userHasPermission('eleves_modification'), 403, 'Permission insuffisante.');
         if (!SchemaExiste::table('transfert')) {
             abort(404);
         }
@@ -575,6 +577,7 @@ class EleveController extends Controller
 
     public function cartes(Request $request)
     {
+        abort_unless($this->canOpenStudentDossiers(Auth::user()), 403, 'Permission insuffisante.');
         $idEcole = session('idEcole');
         $classes = \App\Support\ClassesAnnee::pourListe(Classe::where('idEcole', $idEcole)->orderBy('nom_classe')->get(), $request->input('id_classe'), $request->input('id_annee'));
         $annees = AnneeScolaire::orderByDesc('id_anneeScolaire')->get();
@@ -614,6 +617,7 @@ class EleveController extends Controller
 
     public function downloadCartesPdf(Request $request)
     {
+        abort_unless($this->canOpenStudentDossiers(Auth::user()), 403, 'Permission insuffisante.');
         [$eleves, $classe, $annee, $ecole] = $this->listExportData($request);
 
         $pdf = $this->cartesPdf($eleves, $classe, $annee, $ecole, $this->cardPrintConfig($request));
@@ -629,6 +633,7 @@ class EleveController extends Controller
      */
     public function apercuCartes(Request $request)
     {
+        abort_unless($this->canOpenStudentDossiers(Auth::user()), 403, 'Permission insuffisante.');
         $config = $this->cardPrintConfig($request);
         $eleves = collect();
         if ($request->filled('id_classe') && $request->filled('id_annee')) {

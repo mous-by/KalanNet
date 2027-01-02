@@ -51,6 +51,8 @@ class FinanceController extends Controller
 
     public function index()
     {
+        $this->ensureAnyPermission(['finances_planifications_apercu', 'paiements_apercu', 'paiements_faire', 'subventions_etat_apercu',
+            'historique_paiement_apercu', 'caisses_apercu', 'decaissements_apercu', 'banques_apercu', 'versements_apercu', 'retraits_apercu']);
         $idEcole = session('idEcole');
         
         $caisse = Caisse::where('id_ecole', $idEcole)->where('status', 1)->first();

@@ -16,9 +16,11 @@
     <div class="card theme-card shadow-sm mb-3">
         <div class="card-header theme-header d-flex align-items-center justify-content-between flex-wrap gap-2">
             <h5 class="mb-0 fw-bold"><i class="bi bi-folder2-open me-2"></i>{{ __('eleves.dossiers_title') }}</h5>
+            @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('inscriptions_inscrire'))
             <a href="{{ route('inscriptions.create') }}" class="btn btn-sm btn-primary">
                 <i class="bi bi-plus-lg me-1"></i>{{ __('eleves.new_inscription') }}
             </a>
+            @endif
         </div>
         <div class="card-body p-4">
             <form action="{{ route('eleves.dossiers') }}" method="GET" class="row g-3 align-items-end" id="dossiers-filter-form">

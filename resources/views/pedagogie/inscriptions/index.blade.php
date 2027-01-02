@@ -1,7 +1,13 @@
 @extends('layouts.app')
 
 @section('content')
-@php $lv2ParClasse = \App\Support\Lv2::parClasse($classes); @endphp
+@php
+    $lv2ParClasse = \App\Support\Lv2::parClasse($classes);
+    // Consultation seule : les boutons qui enregistrent ne sont pas montrés.
+    $peutInscrire = auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('inscriptions_inscrire');
+    $peutReinscrire = auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('inscriptions_reinscrire');
+    $sansDroit = '<div class="alert alert-secondary py-2 mb-0 small"><i class="bi bi-lock me-1"></i>Vous pouvez consulter cette page, mais pas enregistrer : demandez la permission à l\'administrateur de l\'école.</div>';
+@endphp
 @php
     // Ne recalculer activeTab que si le controleur ne l'a pas deja fourni
     // (ex: previewReinscription() force 'reinscription' meme quand la
@@ -228,7 +234,7 @@
                                         <hr class="my-4">
                                         <div class="d-flex justify-content-between">
                                             <button type="reset" class="btn btn-light px-5">{{ __('inscriptions.reset') }}</button>
-                                            <button type="submit" class="btn btn-primary px-5 py-2 fw-bold">{{ __('inscriptions.validate_inscription') }}</button>
+                                            @if($peutInscrire)<button type="submit" class="btn btn-primary px-5 py-2 fw-bold">{{ __('inscriptions.validate_inscription') }}</button>@else{!! $sansDroit !!}@endif
                                         </div>
                                     </div>
                                 </div>
@@ -299,7 +305,7 @@
                                         <input type="date" name="date_inscription" class="form-control rounded-3" value="{{ now()->toDateString() }}">
                                     </div>
                                     <div class="col-12 text-end mt-3">
-                                        <button type="submit" class="btn theme-pill-active px-5 py-2 fw-bold">{{ __('inscriptions.import_and_register_button') }}</button>
+                                        @if($peutInscrire)<button type="submit" class="btn theme-pill-active px-5 py-2 fw-bold">{{ __('inscriptions.import_and_register_button') }}</button>@else{!! $sansDroit !!}@endif
                                     </div>
                                 </div>
                             </form>
@@ -454,7 +460,7 @@
                                         </div>
                                     </div>
                                     <div class="col-md-4 d-flex align-items-end">
-                                        <button type="submit" class="btn theme-pill-active w-100 py-2 fw-bold d-none" data-reinscription-prepare>{{ __('inscriptions.prepare_list_button') }}</button>
+                                        @if($peutReinscrire)<button type="submit" class="btn theme-pill-active w-100 py-2 fw-bold d-none" data-reinscription-prepare>{{ __('inscriptions.prepare_list_button') }}</button>@else{!! $sansDroit !!}@endif
                                     </div>
                                 </div>
                             </form>
@@ -517,7 +523,7 @@
                                                 <h6 class="mb-1 fw-bold">{{ __('inscriptions.decisions_a_valider_title') }}</h6>
                                                 <div class="small text-muted">{{ __('inscriptions.decisions_a_valider_desc') }}</div>
                                             </div>
-                                            <button type="submit" class="btn btn-primary px-4 fw-bold">{{ __('inscriptions.validate_checked_button') }}</button>
+                                            @if($peutReinscrire)<button type="submit" class="btn btn-primary px-4 fw-bold">{{ __('inscriptions.validate_checked_button') }}</button>@endif
                                         </div>
 
                                         <div class="table-responsive">

@@ -452,11 +452,13 @@
                                     </tbody>
                                 </table>
                             </div>
+                            @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('emargement_faire'))
                             <div class="text-end mt-3">
                                 <a href="{{ route('enseignants.emargements', ['id_enseignant' => $enseignant->id_enseignant]) }}" class="btn theme-action-btn px-4">
                                     Voir tous les émargements
                                 </a>
                             </div>
+                            @endif
                         </div>
                         <div class="tab-pane fade" id="programme">
                             <div class="row g-3 mb-4">

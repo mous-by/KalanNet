@@ -152,12 +152,14 @@
         <div class="card-body">
             <div class="d-flex align-items-center mb-3">
                 <div class="ms-auto">
+                    @if($user->droit === 'SupAdmin' || $user->userHasPermission('inscriptions_inscrire'))
                     <a href="{{ route('inscriptions.create') }}" class="btn px-4 theme-pill-active">
                         <i class="bi bi-plus-lg me-2"></i>{{ __('eleves.add') }}
                     </a>
                     <a href="{{ route('inscriptions.group.create') }}" class="btn btn-primary px-4 ms-2">
                         <i class="bi bi-people me-2"></i>{{ __('eleves.add_group') }}
                     </a>
+                    @endif
                     @if($canEditEleve)
                         <a href="{{ route('eleves.photos') }}" class="btn btn-outline-primary px-4 ms-2">
                             <i class="bi bi-camera me-2"></i>{{ __('eleves.photos_classe') }}

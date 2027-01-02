@@ -69,7 +69,11 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('evaluations.update', $evaluation->id_evaluation) }}" id="form-notes-evaluation">
+    @php $peutModifierNotes = auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('evaluation_modification'); @endphp
+    @unless($peutModifierNotes)
+        <div class="alert alert-secondary py-2 small"><i class="bi bi-lock me-1"></i>Consultation seule : vous n'avez pas la permission de modifier les notes.</div>
+    @endunless
+    <form method="POST" action="{{ route('evaluations.update', $evaluation->id_evaluation) }}" id="form-notes-evaluation" @unless($peutModifierNotes) data-lecture-seule="1" @endunless>
         @csrf
         @method('PUT')
 
@@ -142,7 +146,7 @@
                                     </td>
                                     <td class="fw-bold">{{ $line->eleve->prenom_eleve ?? '' }} {{ $line->eleve->nom_eleve ?? '' }}</td>
                                     <td>
-                                        <input type="number" name="note[]" class="form-control evaluation-note-input" min="0" max="{{ $maxNote }}" step="0.01" value="{{ old('note.'.$index, $line->note ?? 0) }}" required data-max-note="{{ $maxNote }}">
+                                        <input type="number" name="note[]" class="form-control evaluation-note-input" min="0" max="{{ $maxNote }}" step="0.01" value="{{ old('note.'.$index, $line->note ?? 0) }}" required data-max-note="{{ $maxNote }}" @readonly(!$peutModifierNotes)>
                                         <div class="invalid-feedback">La note doit être comprise entre 0 et {{ number_format($maxNote, 0, ',', ' ') }}.</div>
                                     </td>
                                 </tr>
@@ -166,6 +170,8 @@
     @include('partials.saisie-suivante')
     <script>
         document.addEventListener('DOMContentLoaded', () => {
+            // Consultation seule : pas d'enregistrement automatique.
+            if (document.getElementById('form-notes-evaluation')?.dataset.lectureSeule) return;
             const inputs = document.querySelectorAll('.evaluation-note-input');
             const saveButton = document.getElementById('save-notes-button');
 

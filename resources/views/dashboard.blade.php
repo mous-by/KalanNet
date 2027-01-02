@@ -416,6 +416,7 @@
             <div class="card-body p-4">
                 <h5 class="mb-4 fw-bold">Actions Rapides</h5>
                 <div class="d-grid gap-3">
+                    @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('inscriptions_inscrire'))
                     <a href="{{ route('inscriptions.create') }}" class="btn btn-outline-primary text-start p-3 rounded-3 d-flex align-items-center transition">
                         <i class="bi bi-person-plus fs-4 me-3"></i>
                         <div>
@@ -423,6 +424,8 @@
                             <small class="text-muted">Ajouter un apprenant</small>
                         </div>
                     </a>
+                    @endif
+                    @if(auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('paiements_apercu'))
                     <a href="{{ route('finances.paiements') }}" class="btn btn-outline-info text-start p-3 rounded-3 d-flex align-items-center transition">
                         <i class="bi bi-wallet2 fs-4 me-3"></i>
                         <div>
@@ -430,7 +433,8 @@
                             <small class="text-muted">Enregistrer un versement</small>
                         </div>
                     </a>
-                    @if($licence)
+                    @endif
+                    @if($licence && \App\Support\Universite\Acces::peutVoirNotes())
                     <a href="{{ route('universite.index') }}" class="btn btn-outline-warning text-start p-3 rounded-3 d-flex align-items-center transition">
                         <i class="bi bi-journal-check fs-4 me-3"></i>
                         <div>
@@ -455,7 +459,7 @@
                             <small class="text-muted">Notes des modules et sessions</small>
                         </div>
                     </a>
-                    @elseif(!\App\Support\ProfilEcole::exclut('evaluations'))
+                    @elseif(!\App\Support\ProfilEcole::exclut('evaluations') && (auth()->user()->droit === 'SupAdmin' || auth()->user()->userHasPermission('evaluation_apercu')))
                     <a href="{{ route('evaluations.index') }}" class="btn btn-outline-warning text-start p-3 rounded-3 d-flex align-items-center transition">
                         <i class="bi bi-journal-check fs-4 me-3"></i>
                         <div>
