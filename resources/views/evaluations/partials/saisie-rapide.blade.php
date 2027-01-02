@@ -242,7 +242,7 @@
         let n = 0;
         modal.querySelectorAll('.saisie-rapide-note').forEach((c) => {
             const v = b.valeurs?.[c.dataset.matiere]?.[c.dataset.eleve];
-            if (v !== undefined && v !== c.value) { c.value = v; n++; }
+            if (v !== undefined && v !== c.value && !c.readOnly) { c.value = v; n++; }
         });
         if (!n) return;
         modifie = true;
@@ -439,7 +439,8 @@
             return;
         }
         $('[data-sr-sommaire]').innerHTML = donnees.matieres.map((m) => `<a href="#sr_m_${m.id_matiere}" class="sr-matiere-lien sr-etat-vide" data-sr-lien="${m.id_matiere}"><i class="bi bi-circle"></i>${texte(m.nom)} <small></small></a>`).join('');
-        $('[data-sr-grille]').innerHTML = (donnees.a_valider ? '<div class="alert alert-warning small"><i class="bi bi-hourglass-split me-1"></i>Les notes seront en attente de validation avant le bulletin.</div>' : '')
+        $('[data-sr-grille]').innerHTML = (donnees.message_verrou ? `<div class="alert alert-secondary small"><i class="bi bi-lock-fill me-1"></i>${texte(donnees.message_verrou)}</div>` : '')
+            + (donnees.a_valider ? '<div class="alert alert-warning small"><i class="bi bi-hourglass-split me-1"></i>Les notes seront en attente de validation avant le bulletin.</div>' : '')
             + donnees.matieres.map((m) => `
             <section class="saisie-rapide-matiere" id="sr_m_${m.id_matiere}" data-sr-matiere="${m.id_matiere}">
                 <header>
@@ -453,7 +454,7 @@
                     <thead><tr><th style="width:48px">N°</th><th>Élève</th><th class="text-center" style="width:140px">Note / ${sur}</th></tr></thead>
                     <tbody>${m.eleves.map((e, i) => `
                         <tr><td class="text-muted">${i + 1}</td><td>${texte(e.nom)}${e.matricule ? ` <small class="text-muted">${texte(e.matricule)}</small>` : ''}</td>
-                        <td class="text-center"><input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm saisie-rapide-note mx-auto" data-matiere="${m.id_matiere}" data-eleve="${e.id_eleve}" ${m.coef_trimestre !== null && m.coef_trimestre !== undefined ? `data-coef="${m.coef_trimestre}" data-nom-matiere="${texte(m.nom)}"` : ''} value="${texte(e.note)}" aria-label="Note de ${texte(e.nom)} en ${texte(m.nom)}"></td></tr>`).join('')}
+                        <td class="text-center"><input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm saisie-rapide-note mx-auto" data-matiere="${m.id_matiere}" data-eleve="${e.id_eleve}" ${m.coef_trimestre !== null && m.coef_trimestre !== undefined ? `data-coef="${m.coef_trimestre}" data-nom-matiere="${texte(m.nom)}"` : ''} value="${texte(e.note)}" ${e.verrouillee ? 'readonly data-verrouillee="1" title="Note verrouillée : validée ou bulletin publié"' : ''} aria-label="Note de ${texte(e.nom)} en ${texte(m.nom)}">${e.verrouillee ? '<small class="text-muted d-block"><i class="bi bi-lock-fill"></i> Verrouillée</small>' : ''}</td></tr>`).join('')}
                     </tbody>
                 </table>
             </section>`).join('');

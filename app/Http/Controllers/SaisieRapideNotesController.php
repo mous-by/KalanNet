@@ -30,6 +30,54 @@ class SaisieRapideNotesController extends EvaluationController
         abort_unless($user && ($user->droit === 'SupAdmin' || $user->userHasPermission('evaluation_modification')), 403, 'Permission insuffisante.');
     }
 
+    /**
+     * Choix de la saisie rapide pour l'application mobile : classes (celles de l'enseignant connecté seulement), avec
+     * leurs périodes permises (mêmes règles que choix()), années et types de note (devoir, composition, puis les autres).
+     */
+    public function options()
+    {
+        $this->autoriser();
+        $context = $this->evaluationContext();
+        $user = Auth::user();
+        $idEcole = (int) (session('idEcole') ?: $user->idEcole);
+        $trimestres = Trimestre::orderBy('id_trimestre')->get();
+        $moisAnnee = [9, 10, 11, 12, 1, 2, 3, 4, 5, 6];
+
+        $classes = $context['classes']->reject(fn ($classe) => Ordres::sansNotes($classe->ordreEnseignement))
+            ->map(function ($classe) use ($trimestres, $moisAnnee) {
+                $ordre = $classe->ordreEnseignement;
+                $avecMois = Ordres::surDix($ordre) || $ordre === 'fondamentale2';
+                $avecTrimestre = !Ordres::surDix($ordre) || \App\Support\TrimestreFondamental1::concerne($classe);
+                $periodes = collect();
+                if ($avecTrimestre) {
+                    $periodes = $periodes->merge($trimestres->map(fn ($t) => ['value' => 't'.$t->id_trimestre, 'label' => $t->nom_trimestre]));
+                }
+                if ($avecMois) {
+                    $periodes = $periodes->merge(collect($moisAnnee)->map(fn ($m) => ['value' => 'm'.$m, 'label' => self::MOIS[$m]]));
+                }
+
+                return ['id_classe' => (int) $classe->id_classe, 'nom_classe' => $classe->nom_classe, 'periodes' => $periodes->values()];
+            })->values();
+
+        $ordreType = fn ($n) => array_search(strtolower((string) $n->typeNote), ['devoir', 'composition'], true);
+        $types = $context['notes']->unique(fn ($n) => strtolower((string) $n->typeNote))
+            ->sortBy(fn ($n) => [$ordreType($n) === false ? 9 : $ordreType($n), (string) $n->typeNote])
+            ->map(fn ($n) => [
+                'id_note' => (int) $n->id_note,
+                'libelle' => ucfirst(strtolower((string) $n->typeNote)),
+                'sur' => (float) ($n->valeur ?: 20),
+                'devoir' => $this->estDevoir($n),
+            ])->values();
+
+        return response()->json([
+            'classes' => $classes,
+            'annees' => $context['annees']->map(fn ($a) => ['id_annee_scolaire' => (int) $a->id_anneeScolaire, 'annee' => $a->annee])->values(),
+            'annee_en_cours' => AnneeScolaire::enCours($idEcole ?: null)?->id_anneeScolaire,
+            'types' => $types,
+            'peut_creer' => $user->droit === 'SupAdmin' || $user->userHasPermission('evaluation_creation'),
+        ]);
+    }
+
     /** Classe, année, type de note, période et rang du devoir demandés, contrôlés comme pour une évaluation programmée. */
     private function choix(Request $request): array
     {
@@ -68,6 +116,11 @@ class SaisieRapideNotesController extends EvaluationController
             // Une composition est unique pour la période ; les devoirs sont numérotés comme sur la fiche (Devoir 1, 2…).
             'rang' => $this->estDevoir($note) ? (int) ($data['rang'] ?? 1) : 1,
         ];
+    }
+
+    private function verrouDeLaSaisie(array $c): string
+    {
+        return $this->verrouNotes($c['classe'], (int) $c['annee']->id_anneeScolaire, $c['id_trimestre'], $c['mois']);
     }
 
     /** Évaluation déjà existante pour cette matière, ce type de note, cette période et ce rang (sinon null). */
@@ -121,11 +174,11 @@ class SaisieRapideNotesController extends EvaluationController
         // Trimestre de 6e (Fondamental I) : coefficient de chaque matière, rappelé si une note dépasse 10.
         $coefsF1 = \App\Support\TrimestreFondamental1::trimestre($c['classe'], $c['mois']) && \App\Support\TrimestreFondamental1::concerne($c['classe'])
             ? \App\Support\TrimestreFondamental1::coefficients((int) $c['classe']->id_classe) : null;
-        $matieres = $this->matieresDeLaSaisie($c)->map(function (LigneClasse $ligne) use ($c, $coefsF1) {
+        $verrou = $this->verrouDeLaSaisie($c);
+        $matieres = $this->matieresDeLaSaisie($c)->map(function (LigneClasse $ligne) use ($c, $coefsF1, $verrou) {
             $idEvaluation = $this->evaluationExistante($c, (int) $ligne->id_matiere);
-            $notes = $idEvaluation
-                ? LigneEvaluation::where('id_evaluation', $idEvaluation)->pluck('note', 'id_eleve')
-                : collect();
+            $lignesEval = $idEvaluation ? LigneEvaluation::where('id_evaluation', $idEvaluation)->get()->keyBy('id_eleve') : collect();
+            $notes = $lignesEval->map(fn ($l) => $l->note);
 
             return [
                 'id_matiere' => (int) $ligne->id_matiere,
@@ -139,6 +192,8 @@ class SaisieRapideNotesController extends EvaluationController
                         'nom' => trim($e->prenom_eleve.' '.$e->nom_eleve),
                         'matricule' => $e->matricule,
                         'note' => isset($notes[$e->id_eleve]) && $notes[$e->id_eleve] !== null ? rtrim(rtrim(number_format((float) $notes[$e->id_eleve], 2, ',', ''), '0'), ',') : '',
+                        // Validée dans le privé, ou bulletin publié : plus modifiable par cet utilisateur.
+                        'verrouillee' => $verrou === 'publie' || $this->noteVerrouillee($verrou, $lignesEval->get($e->id_eleve)),
                     ])->values(),
             ];
         })->filter(fn ($m) => $m['eleves']->isNotEmpty())->values();
@@ -148,6 +203,8 @@ class SaisieRapideNotesController extends EvaluationController
             'sur' => $this->maxNoteFor($c['note'], $c['classe'], $c['mois']),
             'matieres' => $matieres,
             'a_valider' => $this->saisieAValider($c['classe']),
+            'verrou' => $verrou,
+            'message_verrou' => $verrou === 'publie' ? $this->messageVerrou($verrou) : null,
         ]);
     }
 
@@ -188,8 +245,29 @@ class SaisieRapideNotesController extends EvaluationController
             }
             $aEnregistrer[(int) $idMatiere] = $notesEleves;
         }
+        // Notes verrouillées (validées dans le privé, bulletin publié) : refusées si elles changent, ignorées sinon.
+        $verrou = $this->verrouDeLaSaisie($c);
+        if ($verrou !== '') {
+            foreach ($aEnregistrer as $idMatiere => $notesEleves) {
+                $idEvaluation = $this->evaluationExistante($c, $idMatiere);
+                $existantes = $idEvaluation ? LigneEvaluation::where('id_evaluation', $idEvaluation)->get()->keyBy('id_eleve') : collect();
+                foreach ($notesEleves as $idEleve => $valeur) {
+                    $existante = $existantes->get((int) $idEleve);
+                    if (!($verrou === 'publie' || $this->noteVerrouillee($verrou, $existante))) {
+                        continue;
+                    }
+                    if (!$existante || $existante->note === null || (float) $existante->note !== $this->normalizeNote($valeur)) {
+                        throw ValidationException::withMessages(['notes' => $lignes->get($idMatiere)->matiere->nom_matiere.' : '.$this->messageVerrou($verrou)]);
+                    }
+                    unset($aEnregistrer[$idMatiere][$idEleve]);
+                }
+                if ($aEnregistrer[$idMatiere] === []) {
+                    unset($aEnregistrer[$idMatiere]);
+                }
+            }
+        }
         if ($aEnregistrer === []) {
-            throw ValidationException::withMessages(['notes' => 'Aucune note saisie.']);
+            throw ValidationException::withMessages(['notes' => $verrou !== '' ? 'Aucune note modifiable saisie.' : 'Aucune note saisie.']);
         }
 
         DB::transaction(function () use ($c, $data, $lignes, $user, $aValider, $periode, $libelleType, $aEnregistrer, &$resume, &$evaluationsTouchees) {

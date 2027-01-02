@@ -379,8 +379,11 @@ class EvaluationController extends Controller
         $classe->loadMissing(['ligneClasses.matiere', 'ligneClasses.enseignant']);
         $user = Auth::user();
 
+        // Un compte enseignant ne voit que ses matières ; sans fiche enseignant reliée, aucune (jamais toutes).
+        $idEnseignant = $user->droit === 'enseignant' ? (int) $user->id_enseignant : ((int) $user->id_enseignant ?: null);
+
         return $classe->ligneClasses
-            ->when($user->id_enseignant, fn ($items) => $items->where('id_enseignants', $user->id_enseignant))
+            ->when($idEnseignant !== null, fn ($items) => $items->filter(fn ($ligne) => $idEnseignant > 0 && (int) $ligne->id_enseignants === $idEnseignant))
             ->filter(fn ($ligne) => $ligne->matiere)
             ->unique('id_matiere')
             ->values();
@@ -406,7 +409,11 @@ class EvaluationController extends Controller
             ? ['matiere' => $premiere->matiere?->nom_matiere, 'coef' => TrimestreFondamental1::coefficients((int) $premiere->id_classe)[(int) $premiere->id_matiere] ?? 1.0]
             : null;
 
-        return view('evaluations.edit', compact('evaluation', 'details', 'noteClasse', 'maxNote', 'aideSurDix'));
+        $verrou = $this->verrouNotes($premiere->classe, (int) $premiere->id_annee_scolaire, $premiere->id_trimestre ? (int) $premiere->id_trimestre : null, $premiere->mois ? (int) $premiere->mois : null);
+        $verrouillees = $details->filter(fn ($l) => $this->noteVerrouillee($verrou, $l))->pluck('id_ligneEvaluation')->map(fn ($id) => (int) $id)->all();
+        $messageVerrou = $verrouillees ? $this->messageVerrou($verrou) : null;
+
+        return view('evaluations.edit', compact('evaluation', 'details', 'noteClasse', 'maxNote', 'aideSurDix', 'verrouillees', 'messageVerrou'));
     }
 
     public function editProgramme(int $id)
@@ -519,16 +526,23 @@ class EvaluationController extends Controller
             }
         }
 
-        DB::transaction(function () use ($evaluation, $data, $details) {
+        // Notes verrouillées (validées dans le privé, bulletin publié) : refusées si elles changent.
+        $premiere = $details->first();
+        $verrou = $this->verrouNotes($premiere->classe, (int) $premiere->id_annee_scolaire, $premiere->id_trimestre ? (int) $premiere->id_trimestre : null, $premiere->mois ? (int) $premiere->mois : null);
+        $envoi = [];
+        foreach ($data['id_ligneEvaluation'] as $index => $lineId) {
+            $envoi[(int) $lineId] = $this->normalizeNote($data['note'][$index] ?? null);
+        }
+        $envoi = $this->retirerNotesVerrouillees($verrou, $linesById, $envoi);
+
+        DB::transaction(function () use ($evaluation, $envoi, $details) {
             $validationStatus = $this->saisieAValider($details->first()->classe) ? 'en_attente' : 'valide';
             $validationColumns = $this->validationColumns($validationStatus);
 
-            foreach ($data['id_ligneEvaluation'] as $index => $lineId) {
+            foreach ($envoi as $lineId => $note) {
                 LigneEvaluation::where('id_evaluation', $evaluation->id_evaluation)
                     ->where('id_ligneEvaluation', $lineId)
-                    ->update(array_merge([
-                        'note' => $this->normalizeNote($data['note'][$index] ?? null),
-                    ], $validationColumns));
+                    ->update(array_merge(['note' => $note], $validationColumns));
             }
         });
 
@@ -571,6 +585,14 @@ class EvaluationController extends Controller
             $this->authorizeEvaluationLines(collect([$firstLine]));
             // Classe d'une autre école : filtrée (null) par BelongsToSchool, donc 404.
             $this->authorizeClasse($firstLine->classe);
+        }
+        // Notes verrouillées (validées dans le privé, bulletin publié) : l'évaluation ne se supprime plus.
+        if ($firstLine) {
+            $verrou = $this->verrouNotes($firstLine->classe, (int) $firstLine->id_annee_scolaire, $firstLine->id_trimestre ? (int) $firstLine->id_trimestre : null, $firstLine->mois ? (int) $firstLine->mois : null);
+            $bloquee = $verrou !== '' && LigneEvaluation::where('id_evaluation', $evaluation->id_evaluation)->get()->contains(fn ($l) => $this->noteVerrouillee($verrou, $l));
+            if ($bloquee) {
+                return back()->with('error', 'Suppression impossible. '.$this->messageVerrou($verrou));
+            }
         }
 
         DB::transaction(function () use ($evaluation) {
@@ -632,7 +654,8 @@ class EvaluationController extends Controller
             ->avecNotes()
             ->with('ligneClasses.matiere')
             ->when($user->droit !== 'SupAdmin', fn ($q) => $q->where('idEcole', $idEcole))
-            ->when($user->id_enseignant, fn ($q) => $q->whereHas('ligneClasses', fn ($l) => $l->where('id_enseignants', $user->id_enseignant)))
+            // Un compte enseignant : ses classes seulement ; sans fiche enseignant reliée, aucune.
+            ->when($user->droit === 'enseignant' || $user->id_enseignant, fn ($q) => $q->whereHas('ligneClasses', fn ($l) => $l->where('id_enseignants', (int) $user->id_enseignant ?: -1)))
             ->orderBy('nom_classe')
             ->get();
 
@@ -950,6 +973,79 @@ class EvaluationController extends Controller
         $statut = strtolower(trim((string) ($classe?->ecole?->statut ?? '')));
 
         return $statut === 'prive';
+    }
+
+    /**
+     * Verrou des notes d'une période pour l'utilisateur connecté :
+     * - « publie » : le bulletin de la période est publié (ou celui du trimestre d'une composition mensuelle) :
+     *   toutes les notes sont verrouillées, dans le public comme dans le privé ;
+     * - « prive » : établissement privé, les notes déjà validées sont verrouillées (une note en attente reste modifiable) ;
+     * - « » : pas de verrou. Celui qui peut valider les notes (Admin, gestionnaire autorisé) garde toujours la main.
+     */
+    protected function verrouNotes(?Classe $classe, int $idAnnee, ?int $idTrimestre, ?int $mois): string
+    {
+        $user = Auth::user();
+        if (!$classe || !$user || $user->droit === 'SupAdmin' || $this->peutValiderNotes()) {
+            return '';
+        }
+        if (SchemaExiste::table('bulletin_publications')) {
+            $publie = DB::table('bulletin_publications')->where('id_classe', $classe->id_classe)->where('id_annee', $idAnnee)
+                ->where(function ($q) use ($idTrimestre, $mois) {
+                    if ($mois) {
+                        $q->where('mois', $mois)
+                            ->orWhere(fn ($t) => $t->whereNull('mois')->where('id_trimestre', $idTrimestre ?: \App\Http\Controllers\BilletEntreeController::trimestreDuMois($mois)));
+                    } else {
+                        $q->whereNull('mois')->where('id_trimestre', (int) $idTrimestre);
+                    }
+                })->exists();
+            if ($publie) {
+                return 'publie';
+            }
+        }
+
+        return $this->requiresPrivateNoteValidation($classe->loadMissing('ecole')) ? 'prive' : '';
+    }
+
+    /** Note verrouillée d'après le verrou de sa période : toutes si publiée ; dans le privé, celles déjà validées. */
+    protected function noteVerrouillee(string $verrou, $ligne): bool
+    {
+        if ($verrou === 'publie') {
+            return true;
+        }
+
+        return $verrou === 'prive' && $ligne && $ligne->note !== null
+            && (($ligne->validation_status ?? 'valide') ?: 'valide') === 'valide';
+    }
+
+    protected function messageVerrou(string $verrou): string
+    {
+        return $verrou === 'publie'
+            ? 'Les bulletins de cette période sont publiés : les notes ne se modifient plus. Demandez à l\'administration.'
+            : 'Une note validée ne se modifie plus. Demandez à l\'administration (celui qui valide les notes) de la corriger.';
+    }
+
+    /**
+     * Refuse toute modification d'une note verrouillée ; une note verrouillée renvoyée à l'identique est simplement
+     * ignorée. $envoi : id de ligne => note normalisée (ou null). Renvoie les lignes à écrire.
+     */
+    protected function retirerNotesVerrouillees(string $verrou, $lignesParId, array $envoi): array
+    {
+        if ($verrou === '') {
+            return $envoi;
+        }
+        foreach ($envoi as $idLigne => $note) {
+            $ligne = $lignesParId->get($idLigne);
+            if (!$this->noteVerrouillee($verrou, $ligne)) {
+                continue;
+            }
+            $inchangee = $note === null || ($ligne->note !== null && (float) $ligne->note === (float) $note);
+            if (!$inchangee) {
+                throw ValidationException::withMessages(['note' => $this->messageVerrou($verrou)]);
+            }
+            unset($envoi[$idLigne]);
+        }
+
+        return $envoi;
     }
 
     /** Droit de valider les notes saisies (Admin ou gestionnaire autorisé). */

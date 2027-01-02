@@ -108,8 +108,14 @@ class EvaluationController extends WebEvaluationController
         $classe = $firstLine?->classe ?? new Classe(['nom_classe' => 'Non renseignée']);
         $this->authorizeClasse($classe);
 
+        $verrou = $firstLine ? $this->verrouNotes($firstLine->classe, (int) $firstLine->id_annee_scolaire, $firstLine->id_trimestre ? (int) $firstLine->id_trimestre : null, $firstLine->mois ? (int) $firstLine->mois : null) : '';
+        $verrouillees = $details->filter(fn ($l) => $this->noteVerrouillee($verrou, $l))->pluck('id_ligneEvaluation')->map(fn ($v) => (int) $v)->values();
+
         return response()->json([
             'evaluation' => $evaluation,
+            // Notes que l'utilisateur ne peut plus modifier (validées dans le privé, bulletin publié).
+            'verrouillees' => $verrouillees,
+            'message_verrou' => $verrouillees->isNotEmpty() ? $this->messageVerrou($verrou) : null,
             'note_classe' => $firstLine ? $this->noteClasseInfo($evaluation, $firstLine->loadMissing('noteType')) : null,
             'details' => $details,
             'matiere' => $firstLine?->matiere ?? new Matiere(['nom_matiere' => 'Non renseignée']),
@@ -198,6 +204,17 @@ class EvaluationController extends WebEvaluationController
             }
         }
 
+        // Notes verrouillées (validées dans le privé, bulletin publié) : refusées si elles changent.
+        $premiere = $details->first();
+        $verrou = $this->verrouNotes($premiere->classe, (int) $premiere->id_annee_scolaire, $premiere->id_trimestre ? (int) $premiere->id_trimestre : null, $premiere->mois ? (int) $premiere->mois : null);
+        $envoi = [];
+        foreach ($data['id_ligneEvaluation'] as $index => $lineId) {
+            $envoi[(int) $lineId] = $this->normalizeNote($data['note'][$index] ?? null);
+        }
+        $gardees = $this->retirerNotesVerrouillees($verrou, $linesById, $envoi);
+        $data['id_ligneEvaluation'] = array_keys($gardees);
+        $data['note'] = array_values($gardees);
+
         DB::transaction(function () use ($evaluation, $data, $details) {
             $validationStatus = $this->saisieAValider($details->first()->classe) ? 'en_attente' : 'valide';
             $validationColumns = $this->validationColumns($validationStatus);
@@ -249,6 +266,14 @@ class EvaluationController extends WebEvaluationController
             $this->authorizeEvaluationLines(collect([$firstLine]));
             // Classe d'une autre école : filtrée (null) par BelongsToSchool, donc 404.
             $this->authorizeClasse($firstLine->classe);
+        }
+        // Notes verrouillées (validées dans le privé, bulletin publié) : l'évaluation ne se supprime plus.
+        if ($firstLine) {
+            $verrou = $this->verrouNotes($firstLine->classe, (int) $firstLine->id_annee_scolaire, $firstLine->id_trimestre ? (int) $firstLine->id_trimestre : null, $firstLine->mois ? (int) $firstLine->mois : null);
+            $bloquee = $verrou !== '' && LigneEvaluation::where('id_evaluation', $evaluation->id_evaluation)->get()->contains(fn ($l) => $this->noteVerrouillee($verrou, $l));
+            if ($bloquee) {
+                return response()->json(['message' => 'Suppression impossible. '.$this->messageVerrou($verrou)], 422);
+            }
         }
 
         DB::transaction(function () use ($evaluation) {

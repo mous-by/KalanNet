@@ -4,9 +4,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, FAB, Text } from 'react-native-paper';
 
 import OfflineBanner from '@/components/OfflineBanner';
+import { useAuth } from '@/context/AuthContext';
 import PaginatedList from '@/components/PaginatedList';
 import { useOffline } from '@/context/OfflineContext';
 import { removeQueueItem } from '@/lib/offlineQueue';
+import { hasPermission } from '@/lib/permissions';
 import { usePaginatedApi } from '@/lib/useApi';
 import { Classe, Matiere, Trimestre } from '@/types/api';
 
@@ -24,6 +26,8 @@ interface EvaluationRow {
 
 export default function EvaluationsScreen() {
   const { queue } = useOffline();
+  const { user } = useAuth();
+  const peutSaisir = hasPermission(user, 'evaluation_modification');
   const list = usePaginatedApi<EvaluationRow>('/evaluations', {}, 'evaluations');
   const queuedEvaluations = queue.filter((item) => item.kind === 'evaluation');
 
@@ -50,7 +54,18 @@ export default function EvaluationsScreen() {
         onLoadMore={list.loadMore}
         emptyLabel="Aucune évaluation."
         header={
-          queuedEvaluations.length > 0 ? (
+          <>
+            {peutSaisir ? (
+              <Button
+                mode="contained"
+                icon="lightning-bolt"
+                onPress={() => router.push('/plus/evaluations/saisie-rapide')}
+                style={styles.saisieRapide}
+              >
+                Saisie rapide des notes
+              </Button>
+            ) : null}
+            {queuedEvaluations.length > 0 ? (
             <View style={styles.queuedSection}>
               {queuedEvaluations.map((item) => (
                 <View key={item.id} style={[styles.row, item.status === 'conflict' ? styles.conflictRow : styles.queuedRow]}>
@@ -66,7 +81,8 @@ export default function EvaluationsScreen() {
                 </View>
               ))}
             </View>
-          ) : undefined
+            ) : null}
+          </>
         }
         renderItem={(item) => (
           <Pressable style={styles.row} onPress={() => router.push(`/plus/evaluations/${item.id_evaluation}`)}>
@@ -94,6 +110,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 16, fontWeight: '600' },
   meta: { opacity: 0.6, marginTop: 4 },
   pending: { color: '#b8860b', marginTop: 4, fontSize: 12 },
+  saisieRapide: { marginBottom: 12 },
   fab: { position: 'absolute', right: 16, bottom: 16 },
   queuedSection: { marginBottom: 4 },
   queuedRow: { borderColor: '#b8860b', backgroundColor: 'rgba(184,134,11,0.08)' },

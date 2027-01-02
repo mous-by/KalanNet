@@ -146,6 +146,10 @@ Route::prefix('v1')->group(function () {
         Route::get('/evaluations', [EvaluationController::class, 'index'])->middleware('profil:evaluations');
         Route::post('/evaluations', [EvaluationController::class, 'store'])->middleware('profil:evaluations');
         Route::get('/evaluations/students', [EvaluationController::class, 'students'])->middleware('profil:evaluations');
+        // Saisie rapide des notes : toutes les matières d'une classe à la suite (mêmes règles que sur le web).
+        Route::get('/evaluations/saisie-rapide/options', [\App\Http\Controllers\SaisieRapideNotesController::class, 'options'])->middleware('profil:evaluations');
+        Route::get('/evaluations/saisie-rapide/charger', [\App\Http\Controllers\SaisieRapideNotesController::class, 'charger'])->middleware('profil:evaluations');
+        Route::post('/evaluations/saisie-rapide', [\App\Http\Controllers\SaisieRapideNotesController::class, 'enregistrer'])->middleware('profil:evaluations');
         Route::get('/evaluations/classes/{idClasse}/matieres', [EvaluationController::class, 'matieresByClasse'])->middleware('profil:evaluations');
         Route::post('/evaluations/{id}/note-classe', [EvaluationController::class, 'noteClasseApi'])->middleware('profil:evaluations');
         Route::get('/evaluations/{id}', [EvaluationController::class, 'show'])->middleware('profil:evaluations');

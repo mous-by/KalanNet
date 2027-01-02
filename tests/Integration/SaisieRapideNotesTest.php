@@ -56,4 +56,56 @@ class SaisieRapideNotesTest extends IntegrationTestCase
         // Période qui n'existe pas (juillet, pas de cours) : refusée.
         $this->getJson(route('evaluations.saisie-rapide.charger', ['periode' => 'm7'] + $choix))->assertStatus(422);
     }
+
+    /** Application mobile : un enseignant voit ses classes et ses matières seulement, et enregistre ses notes. */
+    public function test_saisie_rapide_depuis_le_mobile_pour_un_enseignant(): void
+    {
+        $ligne = DB::table('utilisateurs as u')->join('ligneclasse as l', 'l.id_enseignants', '=', 'u.id_enseignant')
+            ->join('classe as c', 'c.id_classe', '=', 'l.id_classe')->join('eleve as e', 'e.id_classe', '=', 'c.id_classe')
+            ->where('u.droit', 'enseignant')->where('u.statut', 1)->where('c.ordreEnseignement', 'fondamentale2')->where('e.etat_dossier', 0)
+            ->select('u.idUtilisateur', 'u.idEcole', 'u.id_enseignant', 'c.id_classe', 'e.id_annee')->first();
+        if (!$ligne) {
+            $this->markTestSkipped('Il faut un compte enseignant avec une classe du Fondamental II et des élèves.');
+        }
+        DB::table('abonnements')->where('ecole_id', $ligne->idEcole)->update(['statut' => 'actif', 'fin_at' => now()->addDay()]);
+        $prof = \App\Models\User::withoutGlobalScopes()->find($ligne->idUtilisateur);
+        $ids = DB::table('permissions')->whereIn('name', ['evaluation_apercu', 'evaluation_modification', 'evaluation_creation'])->pluck('id');
+        DB::table('user_permission')->where('user_id', $prof->idUtilisateur)->delete();
+        DB::table('user_permission')->insert($ids->map(fn ($id) => ['user_id' => $prof->idUtilisateur, 'permission_id' => $id])->all());
+        $this->withToken($prof->createToken('test')->plainTextToken);
+
+        $options = $this->getJson('/api/v1/evaluations/saisie-rapide/options')->assertOk()->json();
+        $classe = collect($options['classes'])->firstWhere('id_classe', (int) $ligne->id_classe);
+        $this->assertNotNull($classe, 'la classe de l\'enseignant est proposée');
+        $this->assertContains('t3', array_column($classe['periodes'], 'value'));
+        $this->assertContains('m10', array_column($classe['periodes'], 'value'), 'Fondamental II : mois aussi');
+        $autres = DB::table('ligneclasse')->whereIn('id_classe', array_column($options['classes'], 'id_classe'))->where('id_enseignants', $ligne->id_enseignant)->distinct()->count('id_classe');
+        $this->assertSame($autres, count($options['classes']), 'seulement ses classes');
+        $devoir = collect($options['types'])->firstWhere('devoir', true) ?? $this->markTestSkipped('Pas de type « devoir ».');
+
+        DB::table('ligne_evaluation')->where('id_classe', $ligne->id_classe)->where('id_annee_scolaire', $ligne->id_annee)->where('id_trimestre', 3)->where('id_note', $devoir['id_note'])->delete();
+        $choix = ['id_classe' => $ligne->id_classe, 'id_annee_scolaire' => $ligne->id_annee, 'id_note' => $devoir['id_note'], 'periode' => 't3', 'rang' => 1];
+        $donnees = $this->getJson('/api/v1/evaluations/saisie-rapide/charger?'.http_build_query($choix))->assertOk()->json();
+        $siennes = DB::table('ligneclasse')->where('id_classe', $ligne->id_classe)->where('id_enseignants', $ligne->id_enseignant)->pluck('id_matiere')->map(fn ($m) => (int) $m)->all();
+        foreach ($donnees['matieres'] as $m) {
+            $this->assertContains($m['id_matiere'], $siennes, 'seulement ses matières');
+        }
+        $m1 = $donnees['matieres'][0];
+        $e1 = $m1['eleves'][0]['id_eleve'];
+        $this->postJson('/api/v1/evaluations/saisie-rapide', $choix + ['notes' => [$m1['id_matiere'] => [$e1 => '13,5']], 'date_evaluation' => '2026-11-20'])
+            ->assertOk()->assertJson(['notes' => 1, 'creees' => 1]);
+        $this->assertSame(13.5, (float) DB::table('ligne_evaluation')->where('id_classe', $ligne->id_classe)->where('id_matiere', $m1['id_matiere'])->where('id_eleve', $e1)->where('id_trimestre', 3)->where('id_note', $devoir['id_note'])->value('note'));
+
+        // Une matière d'un autre enseignant : refusée.
+        $autre = DB::table('ligneclasse')->where('id_classe', $ligne->id_classe)->where(fn ($q) => $q->where('id_enseignants', '!=', $ligne->id_enseignant)->orWhereNull('id_enseignants'))->value('id_matiere');
+        if ($autre) {
+            $this->postJson('/api/v1/evaluations/saisie-rapide', $choix + ['notes' => [$autre => [$e1 => '10']]])->assertForbidden();
+        }
+
+        // Compte enseignant sans fiche enseignant reliée : aucune classe, aucune matière (jamais toutes).
+        DB::table('utilisateurs')->where('idUtilisateur', $prof->idUtilisateur)->update(['id_enseignant' => null]);
+        $this->app['auth']->forgetGuards();
+        $this->assertSame([], $this->getJson('/api/v1/evaluations/saisie-rapide/options')->assertOk()->json('classes'));
+        $this->assertSame([], $this->getJson('/api/v1/evaluations/saisie-rapide/charger?'.http_build_query($choix))->assertOk()->json('matieres'));
+    }
 }

@@ -128,6 +128,9 @@
                     <input class="form-check-input" type="checkbox" id="auto-suivant" data-auto-suivant checked>
                     <label class="form-check-label" for="auto-suivant">Passer seul à l'élève suivant dès que la note est complète ; sinon, appuyez sur Entrée.</label>
                 </div>
+                @if(!empty($messageVerrou))
+                    <div class="alert alert-warning small"><i class="bi bi-lock-fill me-1"></i>{{ $messageVerrou }}</div>
+                @endif
                 <div class="table-responsive">
                     <table class="table table-bordered table-striped align-middle">
                         <thead>
@@ -146,7 +149,10 @@
                                     </td>
                                     <td class="fw-bold">{{ $line->eleve->prenom_eleve ?? '' }} {{ $line->eleve->nom_eleve ?? '' }}</td>
                                     <td>
-                                        <input type="number" name="note[]" class="form-control evaluation-note-input" min="0" max="{{ $maxNote }}" step="0.01" value="{{ old('note.'.$index, $line->note ?? 0) }}" required data-max-note="{{ $maxNote }}" data-enregistree="{{ $line->note !== null ? (float) $line->note : '' }}" data-ligne="{{ $line->id_ligneEvaluation }}" @readonly(!$peutModifierNotes)>
+                                        <input type="number" name="note[]" class="form-control evaluation-note-input" min="0" max="{{ $maxNote }}" step="0.01" value="{{ old('note.'.$index, $line->note ?? 0) }}" required data-max-note="{{ $maxNote }}" data-enregistree="{{ $line->note !== null ? (float) $line->note : '' }}" data-ligne="{{ $line->id_ligneEvaluation }}" @readonly(!$peutModifierNotes || in_array((int) $line->id_ligneEvaluation, $verrouillees ?? [], true)) @if(in_array((int) $line->id_ligneEvaluation, $verrouillees ?? [], true)) title="Note verrouillée" @endif>
+                                        @if(in_array((int) $line->id_ligneEvaluation, $verrouillees ?? [], true))
+                                            <div class="small text-muted mt-1"><i class="bi bi-lock-fill me-1"></i>Verrouillée</div>
+                                        @endif
                                         <div class="invalid-feedback">La note doit être comprise entre 0 et {{ number_format($maxNote, 0, ',', ' ') }}.</div>
                                     </td>
                                 </tr>

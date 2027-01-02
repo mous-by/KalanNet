@@ -48,6 +48,9 @@ interface EvaluationDetail {
   // Devoir seulement : note de classe de la matière pour la période (moyenne des devoirs ou ce devoir).
   note_classe?: NoteClasse | null;
   details: EvaluationLine[];
+  // Notes que ce compte ne peut plus modifier : validées (établissement privé) ou bulletin publié.
+  verrouillees?: number[];
+  message_verrou?: string | null;
   matiere?: Matiere;
   classe?: { nom_classe: string };
 }
@@ -95,6 +98,7 @@ export default function EvaluationDetailScreen() {
   const canDelete = hasPermission(user, 'evaluation_supprimer');
   const canValidate = hasPermission(user, 'evaluation_validation_notes');
 
+  const verrouillees = useMemo(() => new Set(data?.verrouillees ?? []), [data]);
   const firstLine = data?.details[0];
   const maxNote = firstLine?.note_type?.valeur && firstLine.note_type.valeur > 0 ? firstLine.note_type.valeur : 20;
   const periode = firstLine?.mois ? MOIS_OPTIONS[firstLine.mois] ?? String(firstLine.mois) : firstLine?.trimestre?.nom_trimestre ?? '—';
@@ -122,7 +126,7 @@ export default function EvaluationDetailScreen() {
       .map((l) => l.id_ligneEvaluation)
       .filter((lineId) => {
         const saisie = (notes[lineId] ?? '').trim();
-        return saisie !== '' && Number(saisie.replace(',', '.')) !== enregistrees.get(lineId);
+        return !verrouillees.has(lineId) && saisie !== '' && Number(saisie.replace(',', '.')) !== enregistrees.get(lineId);
       });
     if (lineIds.length === 0) {
       setSaveError(null);
@@ -286,6 +290,7 @@ export default function EvaluationDetailScreen() {
       </View>
 
       <Text style={styles.sectionTitle}>Saisie des notes (/ {maxNote})</Text>
+      {data.message_verrou ? <Text style={styles.verrou}>🔒 {data.message_verrou}</Text> : null}
       {data.details.map((line) => {
         const isInvalid = invalidLines.has(line.id_ligneEvaluation);
         return (
@@ -303,10 +308,11 @@ export default function EvaluationDetailScreen() {
                 keyboardType="numeric"
                 value={notes[line.id_ligneEvaluation] ?? ''}
                 onChangeText={(v) => setNotes((prev) => ({ ...prev, [line.id_ligneEvaluation]: v }))}
-                editable={canManage}
+                editable={canManage && !verrouillees.has(line.id_ligneEvaluation)}
                 error={isInvalid}
                 style={styles.noteInput}
               />
+              {verrouillees.has(line.id_ligneEvaluation) ? <Text style={styles.noteVerrou}>🔒 Verrouillée</Text> : null}
               {isInvalid ? <Text style={styles.noteError}>0 à {maxNote}</Text> : null}
             </View>
           </View>
@@ -377,5 +383,7 @@ const styles = StyleSheet.create({
   noteInputWrap: { alignItems: 'flex-end' },
   noteInput: { width: 90 },
   noteError: { color: '#d33', fontSize: 11, marginTop: 2 },
+  noteVerrou: { fontSize: 11, opacity: 0.6, marginTop: 2 },
+  verrou: { backgroundColor: 'rgba(128,128,128,0.12)', borderRadius: 8, padding: 10, marginBottom: 10, fontSize: 13 },
   saveButton: { marginTop: 16 },
 });
