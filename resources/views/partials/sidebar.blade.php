@@ -488,8 +488,7 @@
                 <div class="menu-title">Tenue scolaire @if($versementsTenue)<span class="badge bg-warning text-dark ms-1">{{ $versementsTenue }}</span>@endif</div>
             </a>
             <ul>
-                <li><a href="{{ route('tenues.ventes') }}"><i class="bi bi-circle"></i>Ventes aux élèves</a></li>
-                <li><a href="{{ route('tenues.articles') }}"><i class="bi bi-circle"></i>Articles et stock</a></li>
+                <li><a href="{{ route('tenues.ventes') }}"><i class="bi bi-circle"></i>Élèves et prix</a></li>
                 <li><a href="{{ route('tenues.caisse') }}"><i class="bi bi-circle"></i>Caisse Tenue et versements @if($versementsTenue)<span class="badge bg-warning text-dark ms-1">{{ $versementsTenue }}</span>@endif</a></li>
             </ul>
         </li>

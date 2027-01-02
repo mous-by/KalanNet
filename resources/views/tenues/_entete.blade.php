@@ -1,10 +1,9 @@
-{{-- En-tête commun du module Tenue scolaire : onglets et messages. Attend $actif (ventes|articles|caisse). --}}
+{{-- En-tête commun du module Tenue scolaire : onglets et messages. Attend $actif (ventes|caisse). --}}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h4 class="mb-0 fw-bold"><i class="bi bi-bag me-2"></i>Tenue scolaire</h4>
     <div class="btn-group">
-        <a href="{{ route('tenues.ventes') }}" class="btn btn-sm {{ $actif === 'ventes' ? 'btn-primary' : 'btn-outline-primary' }}"><i class="bi bi-receipt"></i> Ventes</a>
-        <a href="{{ route('tenues.articles') }}" class="btn btn-sm {{ $actif === 'articles' ? 'btn-primary' : 'btn-outline-primary' }}"><i class="bi bi-box-seam"></i> Articles et stock</a>
-        <a href="{{ route('tenues.caisse') }}" class="btn btn-sm {{ $actif === 'caisse' ? 'btn-primary' : 'btn-outline-primary' }}"><i class="bi bi-cash-stack"></i> Caisse Tenue</a>
+        <a href="{{ route('tenues.ventes') }}" class="btn btn-sm {{ ($actif ?? 'ventes') === 'ventes' ? 'btn-primary' : 'btn-outline-primary' }}"><i class="bi bi-people"></i> Élèves et prix</a>
+        <a href="{{ route('tenues.caisse') }}" class="btn btn-sm {{ ($actif ?? '') === 'caisse' ? 'btn-primary' : 'btn-outline-primary' }}"><i class="bi bi-cash-stack"></i> Caisse Tenue et versements</a>
     </div>
 </div>
 @if(session('success'))

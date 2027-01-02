@@ -10,21 +10,8 @@
 @include('tenues._entete', ['actif' => 'caisse'])
 
 @if(!$caisse)
-    <div class="card theme-card shadow-sm">
-        <div class="card-header theme-header"><h6 class="mb-0 fw-bold"><i class="bi bi-safe me-1"></i>Caisse Tenue</h6></div>
-        <div class="card-body">
-            <p>L'argent des tenues est reçu dans une caisse à part, puis versé dans la grande caisse de l'établissement.</p>
-            @if($peutCaisse)
-            <form method="POST" action="{{ route('tenues.caisse.store') }}" class="d-flex flex-wrap gap-2">
-                @csrf
-                <input type="text" name="libelle" class="form-control w-auto" required maxlength="120" value="Caisse Tenue scolaire">
-                <button class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i>Créer la caisse Tenue</button>
-            </form>
-            @else
-                <p class="text-muted mb-0">La caisse Tenue n'est pas encore créée.</p>
-            @endif
-        </div>
-    </div>
+    <div class="alert alert-info">La caisse Tenue se crée toute seule au premier paiement de tenue : l'argent reçu y est gardé, puis vous le versez dans la grande caisse.
+        <a href="{{ route('tenues.ventes') }}">Encaisser une tenue</a>.</div>
 @else
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-lg-3"><div class="card shadow-sm"><div class="card-body py-2"><div class="small text-muted">{{ $caisse->libelle }} — solde</div><div class="fs-4 fw-bold">{{ $f($soldes['solde']) }}</div></div></div></div>

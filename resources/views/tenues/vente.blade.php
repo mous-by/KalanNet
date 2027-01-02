@@ -4,9 +4,9 @@
 
 @section('content')
 @php $f = fn ($m) => \App\Support\Devise::format((float) $m, session('idEcole') ?: auth()->user()->idEcole); @endphp
-@include('tenues._entete', ['actif' => 'ventes'])
+@include('tenues._entete')
 
-<a href="{{ route('tenues.ventes', ['id_annee' => $vente->id_annee]) }}" class="small"><i class="bi bi-arrow-left"></i> Toutes les ventes</a>
+<a href="{{ route('tenues.ventes', ['id_annee' => $vente->id_annee, 'id_classe' => $vente->id_classe]) }}" class="small"><i class="bi bi-arrow-left"></i> Retour à la classe</a>
 
 <div class="row g-4 mt-1">
     <div class="col-12 col-lg-7">
@@ -19,7 +19,7 @@
                 <div class="small text-muted mb-2">Vente du {{ \Illuminate\Support\Carbon::parse($vente->date_vente)->format('d/m/Y') }}{{ $vente->annee ? ' · '.$vente->annee : '' }}{{ $vente->matricule ? ' · '.$vente->matricule : '' }}</div>
                 @if($vente->motif_annulation)<div class="alert alert-secondary py-2 small">Annulée : {{ $vente->motif_annulation }}</div>@endif
                 <table class="table table-sm">
-                    <thead><tr><th>Article</th><th class="text-end">Qté</th><th class="text-end">Prix</th><th class="text-end">Montant</th></tr></thead>
+                    <thead><tr><th>Désignation</th><th class="text-end">Qté</th><th class="text-end">Prix</th><th class="text-end">Montant</th></tr></thead>
                     <tbody>
                     @foreach($lignes as $l)
                         <tr><td>{{ $l->libelle }}</td><td class="text-end">{{ $l->quantite }}</td><td class="text-end">{{ $f($l->prix_unitaire) }}</td><td class="text-end">{{ $f($l->montant) }}</td></tr>
@@ -32,10 +32,10 @@
                     </tfoot>
                 </table>
                 @if($peutAnnuler && $vente->statut === 'active' && $paye <= 0)
-                <form method="POST" action="{{ route('tenues.vente.annuler', $vente->id) }}" class="d-flex gap-2" data-confirm="Annuler cette vente ?" data-confirm-text="Les articles reviendront en stock." data-confirm-danger="1">
+                <form method="POST" action="{{ route('tenues.vente.annuler', $vente->id) }}" class="d-flex gap-2" data-confirm="Annuler la tenue de cet élève ?" data-confirm-danger="1">
                     @csrf
                     <input type="text" name="motif" class="form-control form-control-sm" required maxlength="255" placeholder="Motif de l'annulation">
-                    <button class="btn btn-sm btn-outline-danger text-nowrap"><i class="bi bi-x-circle"></i> Annuler la vente</button>
+                    <button class="btn btn-sm btn-outline-danger text-nowrap"><i class="bi bi-x-circle"></i> Annuler</button>
                 </form>
                 @endif
             </div>

@@ -194,11 +194,11 @@ class Permission extends Model
         'tenue_scolaire' => [
             'label' => 'Tenue scolaire (établissements privés)',
             'permissions' => [
-                'tenues_apercu' => 'Voir la tenue scolaire (articles, ventes, caisse Tenue)',
-                'tenues_articles' => 'Gérer les articles de tenue et le stock',
-                'tenues_vendre' => 'Vendre les tenues et encaisser les paiements',
-                'tenues_annuler' => 'Annuler une vente ou un paiement de tenue',
-                'tenues_caisse' => 'Créer la caisse Tenue et verser dans la grande caisse',
+                'tenues_apercu' => 'Voir la tenue scolaire (prix, élèves, caisse Tenue)',
+                'tenues_articles' => 'Fixer le prix de la tenue de chaque classe',
+                'tenues_vendre' => 'Vendre la tenue et encaisser (caisse Tenue)',
+                'tenues_annuler' => 'Annuler une tenue ou un paiement de tenue',
+                'tenues_caisse' => 'Verser l\'argent de la caisse Tenue dans la grande caisse',
                 'tenues_versements_confirmer' => 'Confirmer la réception des versements Tenue (grande caisse)',
             ],
         ],

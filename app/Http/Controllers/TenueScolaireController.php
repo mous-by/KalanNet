@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Tenue scolaire (établissements privés) : articles et stock, ventes aux élèves, caisse Tenue et versements
- * vers la grande caisse.
+ * Tenue scolaire (établissements privés) : prix par classe, encaissements dans la caisse Tenue, reçus, versements vers la
+ * grande caisse confirmés par celle-ci.
  */
 class TenueScolaireController extends Controller
 {
@@ -22,150 +22,93 @@ class TenueScolaireController extends Controller
     {
     }
 
-    // ───────────── Articles et stock ─────────────
+    // ───────────── Prix par classe et encaissements ─────────────
 
-    public function articles()
-    {
-        $ecole = $this->ecole('tenues_apercu');
-        $mouvements = DB::table('tenues_mouvements_stock as m')->join('tenues_articles as a', 'a.id', '=', 'm.id_article')
-            ->leftJoin('utilisateurs as u', 'u.idUtilisateur', '=', 'm.id_utilisateur')
-            ->where('m.id_ecole', $ecole->idEcole)->whereIn('m.type', ['entree', 'ajustement'])
-            ->orderByDesc('m.id')->limit(50)->get(['m.*', 'a.libelle', 'a.taille', 'u.nomPrenom as par']);
-
-        return view('tenues.articles', [
-            'articles' => $this->tenues->articles((int) $ecole->idEcole),
-            'mouvements' => $mouvements,
-            'peutGerer' => $this->peut('tenues_articles'),
-        ]);
-    }
-
-    public function enregistrerArticle(Request $request, ?int $id = null)
-    {
-        $ecole = $this->ecole('tenues_articles');
-        $data = $request->validate([
-            'libelle' => 'required|string|max:120',
-            'taille' => 'nullable|string|max:30',
-            'prix' => 'required|numeric|min:0|max:100000000',
-            'actif' => 'nullable|boolean',
-        ]);
-        $data['actif'] = $request->boolean('actif', $id === null);
-        $this->tenues->enregistrerArticle((int) $ecole->idEcole, $data, $id);
-
-        return back()->with('success', $id ? 'Article modifié.' : 'Article ajouté : faites une entrée en stock pour pouvoir le vendre.');
-    }
-
-    public function stock(Request $request)
-    {
-        $ecole = $this->ecole('tenues_articles');
-        $data = $request->validate([
-            'id_article' => 'required|integer',
-            'type' => 'required|in:entree,ajustement',
-            'quantite' => 'required|integer|between:-100000,100000|not_in:0',
-            'motif' => 'nullable|required_if:type,ajustement|string|max:255',
-        ], ['motif.required_if' => 'Donnez le motif de la correction (inventaire, article abîmé…).']);
-        $this->tenues->mouvementStock((int) $ecole->idEcole, (int) $data['id_article'], (int) $data['quantite'], $data['type'], $data['motif'] ?? null, Auth::user());
-
-        return back()->with('success', 'Stock mis à jour.');
-    }
-
-    // ───────────── Ventes ─────────────
-
+    /**
+     * Page unique : le prix de la tenue de chaque classe, puis, pour la classe choisie, la liste des élèves avec ce
+     * qu'ils ont payé et ce qui reste ; on coche, on encaisse, les reçus s'impriment.
+     */
     public function ventes(Request $request)
     {
         $ecole = $this->ecole('tenues_apercu');
         $idEcole = (int) $ecole->idEcole;
         $idAnnee = (int) ($request->query('id_annee') ?: AnneeAffichee::id($idEcole));
         $idClasse = (int) $request->query('id_classe');
-        $filtre = in_array($request->query('etat'), ['reste', 'solde', 'annulee'], true) ? $request->query('etat') : null;
+        $tarifs = $this->tenues->tarifs($idEcole);
+        $classes = \App\Support\ClassesAnnee::filtrer(Classe::query()->where('idEcole', $idEcole)->orderBy('nom_classe')->get(['id_classe', 'nom_classe', 'ordreEnseignement']),
+            \App\Models\AnneeScolaire::find($idAnnee))->values();
 
-        $ventes = DB::table('tenues_ventes as v')->join('eleve as e', 'e.id_eleve', '=', 'v.id_eleve')
-            ->leftJoin('classe as c', 'c.id_classe', '=', 'v.id_classe')
+        // Ventes de l'année : payé et reste par vente.
+        $ventes = DB::table('tenues_ventes as v')
             ->leftJoinSub(DB::table('tenues_paiements')->where('statut', 'paye')->groupBy('id_vente')->selectRaw('id_vente, SUM(montant) as paye'), 'p', 'p.id_vente', '=', 'v.id')
-            ->where('v.id_ecole', $idEcole)->when($idAnnee, fn ($q) => $q->where('v.id_annee', $idAnnee))
-            ->when($idClasse, fn ($q) => $q->where('v.id_classe', $idClasse))
-            ->whereIn('v.id_eleve', $this->elevesVisibles())
-            ->orderByDesc('v.id')->limit(1000)
-            ->get(['v.*', 'e.nom_eleve', 'e.prenom_eleve', 'e.matricule', 'c.nom_classe', DB::raw('COALESCE(p.paye, 0) as paye')])
-            ->map(function ($v) {
-                $v->reste = $v->statut === 'active' ? round($v->montant_total - $v->paye, 2) : 0;
+            ->where('v.id_ecole', $idEcole)->where('v.id_annee', $idAnnee)->where('v.statut', 'active')
+            ->get(['v.id', 'v.id_eleve', 'v.id_classe', 'v.montant_total', DB::raw('COALESCE(p.paye, 0) as paye')]);
 
-                return $v;
-            });
-        $actives = $ventes->where('statut', 'active');
-        $totaux = ['vendu' => $actives->sum('montant_total'), 'paye' => $actives->sum('paye'), 'reste' => $actives->sum('reste')];
-        $ventes = match ($filtre) {
-            'reste' => $ventes->where('statut', 'active')->where('reste', '>', 0),
-            'solde' => $ventes->where('statut', 'active')->where('reste', '<=', 0),
-            'annulee' => $ventes->where('statut', 'annulee'),
-            default => $ventes,
-        };
+        // Résumé par classe : élèves, tenues prises, payé, reste.
+        $effectifs = DB::table('eleve')->where('id_ecole', $idEcole)->where('id_annee', $idAnnee)->where('etat_dossier', 0)
+            ->groupBy('id_classe')->selectRaw('id_classe, COUNT(*) as n')->pluck('n', 'id_classe');
+        $resume = $classes->map(fn ($c) => (object) [
+            'classe' => $c,
+            'prix' => $tarifs[(int) $c->id_classe] ?? null,
+            'eleves' => (int) ($effectifs[$c->id_classe] ?? 0),
+            'prises' => $ventes->where('id_classe', $c->id_classe)->count(),
+            'paye' => (float) $ventes->where('id_classe', $c->id_classe)->sum('paye'),
+            'reste' => (float) $ventes->where('id_classe', $c->id_classe)->sum(fn ($v) => max(0, $v->montant_total - $v->paye)),
+        ]);
 
         $eleves = collect();
-        if ($idClasse && $this->peut('tenues_vendre')) {
+        if ($idClasse) {
+            $parEleve = $ventes->keyBy('id_eleve');
             $eleves = Eleve::query()->where('id_ecole', $idEcole)->where('id_classe', $idClasse)->where('id_annee', $idAnnee)
-                ->where('etat_dossier', 0)->orderBy('nom_eleve')->orderBy('prenom_eleve')->get(['id_eleve', 'nom_eleve', 'prenom_eleve', 'matricule']);
+                ->where('etat_dossier', 0)->orderBy('nom_eleve')->orderBy('prenom_eleve')->get(['id_eleve', 'nom_eleve', 'prenom_eleve', 'matricule'])
+                ->map(function ($e) use ($parEleve, $tarifs, $idClasse) {
+                    $v = $parEleve->get($e->id_eleve);
+                    $e->vente = $v?->id;
+                    $e->prix = $v ? (float) $v->montant_total : ($tarifs[$idClasse] ?? null);
+                    $e->paye = $v ? (float) $v->paye : 0.0;
+                    $e->reste = $e->prix !== null ? max(0, round($e->prix - $e->paye, 2)) : null;
+
+                    return $e;
+                });
         }
 
         return view('tenues.ventes', [
-            'ventes' => $ventes->values(),
-            'totaux' => $totaux,
-            'classes' => Classe::query()->where('idEcole', $idEcole)->orderBy('nom_classe')->get(['id_classe', 'nom_classe']),
+            'resume' => $resume,
+            'totaux' => ['paye' => $resume->sum('paye'), 'reste' => $resume->sum('reste'), 'prises' => $resume->sum('prises')],
+            'classes' => $classes,
+            'tarifs' => $tarifs,
             'annees' => \App\Models\AnneeScolaire::orderByDesc('id_anneeScolaire')->get(),
             'idAnnee' => $idAnnee,
             'idClasse' => $idClasse,
-            'filtre' => $filtre,
+            'classe' => $idClasse ? $classes->firstWhere('id_classe', $idClasse) : null,
             'eleves' => $eleves,
-            'dejaAchete' => $eleves->isEmpty() ? collect() : DB::table('tenues_ventes')->where('id_ecole', $idEcole)->where('id_annee', $idAnnee)
-                ->where('statut', 'active')->whereIn('id_eleve', $eleves->pluck('id_eleve'))->pluck('id_eleve')->flip(),
-            'articles' => $this->tenues->articles($idEcole, true),
-            'caisse' => $this->tenues->caisse($idEcole),
+            'soldeCaisse' => $this->tenues->soldes($idEcole)['solde'],
             'peutVendre' => $this->peut('tenues_vendre'),
+            'peutPrix' => $this->peut('tenues_articles'),
         ]);
     }
 
-    public function vendre(Request $request)
+    public function tarifs(Request $request)
     {
-        $ecole = $this->ecole('tenues_vendre');
-        $data = $request->validate([
-            'id_eleve' => 'required|integer',
-            'quantites' => 'required|array',
-            'quantites.*' => 'nullable|integer|min:0|max:1000',
-            'montant' => 'nullable|numeric|min:0',
-        ], ['id_eleve.required' => 'Choisissez l\'élève.']);
-        $eleve = Eleve::query()->where('id_ecole', $ecole->idEcole)->findOrFail((int) $data['id_eleve']);
-        $r = $this->tenues->vendre((int) $ecole->idEcole, $eleve, $data['quantites'], (float) ($data['montant'] ?? 0), Auth::user());
+        $ecole = $this->ecole('tenues_articles');
+        $data = $request->validate(['prix' => 'required|array', 'prix.*' => ['nullable', 'regex:/^[\d\s\x{a0}\x{202f}]*([.,]\d+)?$/u']],
+            ['prix.*.regex' => 'Un prix n\'est pas un nombre.']);
+        $prix = array_map(fn ($v) => str_replace(',', '.', (string) $v), $data['prix']);
+        $n = $this->tenues->enregistrerTarifs((int) $ecole->idEcole, $prix);
 
-        return redirect()->route('tenues.vente', $r['vente'])->with('success', 'Vente enregistrée.'.($r['paiement'] ? ' Le reçu s\'ouvre pour impression.' : ''))
-            ->with('recu_a_imprimer', $r['paiement']);
+        return back()->with('success', $n.' prix enregistré(s). Les tenues déjà prises gardent leur prix.');
     }
 
-    /** Vente groupée : le même kit (quantité par article) à plusieurs élèves d'une classe, chacun avec ses tailles. */
-    public function vendreGroupe(Request $request)
+    /** Encaisser pour les élèves cochés d'une classe (0 = tenue donnée, payée plus tard). */
+    public function encaisser(Request $request)
     {
         $ecole = $this->ecole('tenues_vendre');
         $idEcole = (int) $ecole->idEcole;
         $data = $request->validate([
-            'kit' => 'required|array',
-            'kit.*' => 'nullable|integer|min:0|max:100',
-            'eleves' => 'required|array|max:300',
+            'eleves' => 'required|array|max:500',
             'eleves.*.choisi' => 'nullable|boolean',
-            'eleves.*.taille' => 'nullable|array',
-            'eleves.*.taille.*' => 'nullable|integer',
             'eleves.*.montant' => 'nullable|numeric|min:0',
-            'tout_payer' => 'nullable|boolean',
         ], ['eleves.required' => 'Cochez au moins un élève.']);
-
-        $articles = $this->tenues->articles($idEcole, true)->keyBy('id');
-        $kit = [];
-        foreach ($data['kit'] as $cle => $qte) {
-            $libelle = base64_decode((string) $cle, true);
-            if ($libelle !== false && (int) $qte > 0) {
-                $kit[$libelle] = (int) $qte;
-            }
-        }
-        if ($kit === []) {
-            return back()->withInput()->withErrors(['kit' => 'Indiquez la quantité d\'au moins un article du kit.']);
-        }
 
         $lignes = [];
         foreach ($data['eleves'] as $idEleve => $choix) {
@@ -173,29 +116,16 @@ class TenueScolaireController extends Controller
                 continue;
             }
             $eleve = Eleve::query()->where('id_ecole', $idEcole)->find((int) $idEleve) ?? abort(404);
-            $quantites = [];
-            $total = 0.0;
-            foreach ($kit as $libelle => $qte) {
-                $idArticle = (int) ($choix['taille'][base64_encode($libelle)] ?? 0);
-                $article = $articles->get($idArticle);
-                if (!$article || $article->libelle !== $libelle) {
-                    return back()->withInput()->withErrors(['eleves' => trim($eleve->nom_eleve.' '.$eleve->prenom_eleve)." : choisissez la taille pour « {$libelle} »."]);
-                }
-                $quantites[$idArticle] = ($quantites[$idArticle] ?? 0) + $qte;
-                $total += $qte * (float) $article->prix;
-            }
-            $montant = $request->boolean('tout_payer') ? $total : (float) ($choix['montant'] ?? 0);
-            $lignes[] = ['eleve' => $eleve, 'quantites' => $quantites, 'montant' => $montant];
+            $lignes[] = ['eleve' => $eleve, 'montant' => (float) ($choix['montant'] ?? 0)];
         }
-
-        $resultats = $this->tenues->vendreEnGroupe($idEcole, $lignes, Auth::user());
+        $resultats = $this->tenues->encaisserPlusieurs($idEcole, $lignes, Auth::user());
         $paiements = array_values(array_filter(array_column($resultats, 'paiement')));
 
-        return back()->with('success', count($resultats).' vente(s) enregistrée(s).'.($paiements ? ' Les reçus s\'ouvrent pour impression.' : ''))
+        return back()->with('success', count($resultats).' élève(s) enregistré(s)'.($paiements ? ', '.count($paiements).' paiement(s) reçu(s) dans la caisse Tenue.' : '.'))
             ->with('recus_a_imprimer', $paiements);
     }
 
-    /** Plusieurs reçus dans un seul PDF (vente groupée). */
+    /** Plusieurs reçus dans un seul PDF (encaissement de plusieurs élèves). */
     public function recus(Request $request)
     {
         $ecole = $this->ecole('tenues_apercu');
@@ -268,7 +198,7 @@ class TenueScolaireController extends Controller
         $data = $request->validate(['motif' => 'required|string|max:255'], ['motif.required' => 'Donnez le motif de l\'annulation.']);
         $this->tenues->annulerVente((int) $ecole->idEcole, $id, $data['motif'], Auth::user());
 
-        return back()->with('success', 'Vente annulée : les articles sont revenus en stock.');
+        return back()->with('success', 'Tenue annulée pour cet élève.');
     }
 
     public function recu(int $id)
@@ -316,15 +246,6 @@ class TenueScolaireController extends Controller
             'recettes' => $recettes,
             'peutCaisse' => $this->peut('tenues_caisse'),
         ]);
-    }
-
-    public function creerCaisse(Request $request)
-    {
-        $ecole = $this->ecole('tenues_caisse');
-        $data = $request->validate(['libelle' => 'required|string|max:120']);
-        $this->tenues->creerCaisse((int) $ecole->idEcole, $data['libelle'], Auth::user());
-
-        return back()->with('success', 'Caisse Tenue créée.');
     }
 
     public function verser(Request $request)
