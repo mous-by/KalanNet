@@ -337,6 +337,7 @@
                 @endif
                 @if($canGenerateBulletins)
                 <li><a href="{{ route('pedagogie.bulletins.classes') }}"><i class="bi bi-circle"></i>{{ __('messages.menu.generate_bulletins') }}</a></li>
+                <li><a href="{{ route('pedagogie.resultats-trimestriels') }}"><i class="bi bi-circle"></i>Résultats trimestriels</a></li>
                 @endif
             </ul>
         </li>

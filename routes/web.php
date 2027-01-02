@@ -380,6 +380,8 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/abonnements/paiements/{paiement}/recu/renvoyer', [AbonnementController::class, 'renvoyerRecu'])->whereNumber('paiement')->name('abonnements.paiements.recu.renvoyer');
     Route::get('/abonnements/paiements/{reference}', [AbonnementController::class, 'paiement'])->name('abonnements.paiements.show');
     Route::get('/pedagogie/bulletins', [BulletinController::class, 'classes'])->name('pedagogie.bulletins.classes')->middleware('profil:bulletins');
+    Route::get('/pedagogie/resultats-trimestriels', [\App\Http\Controllers\ResultatsTrimestrielsController::class, 'index'])->name('pedagogie.resultats-trimestriels')->middleware('profil:bulletins');
+    Route::get('/pedagogie/resultats-trimestriels/pdf', [\App\Http\Controllers\ResultatsTrimestrielsController::class, 'pdf'])->name('pedagogie.resultats-trimestriels.pdf')->middleware('profil:bulletins');
     Route::get('/pedagogie/classes/{idClasse}/bulletins', [BulletinController::class, 'index'])->name('pedagogie.bulletins.index')->middleware('profil:bulletins');
     Route::get('/pedagogie/classes/{idClasse}/bulletins/tableau', [BulletinController::class, 'tableauNotes'])->name('pedagogie.bulletins.tableau')->middleware('profil:bulletins');
     Route::get('/pedagogie/classes/{idClasse}/bulletins/data', [BulletinController::class, 'data'])->name('pedagogie.bulletins.data')->middleware('profil:bulletins');
