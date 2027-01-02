@@ -280,6 +280,11 @@ Route::prefix('v1')->group(function () {
         Route::post('/resultats-nationaux', [ResultatNationalController::class, 'store'])->middleware('profil:resultats_nationaux');
         Route::post('/resultats-nationaux/import', [ResultatNationalController::class, 'import'])->middleware('profil:resultats_nationaux');
 
+        // Billet d'entrée (retard) du secondaire général, comme sur le web.
+        Route::get('/billets-entree', [\App\Http\Controllers\BilletEntreeController::class, 'apiIndex'])->middleware('profil:appels_epreuves');
+        Route::post('/billets-entree', [\App\Http\Controllers\BilletEntreeController::class, 'apiStore'])->middleware('profil:appels_epreuves');
+        Route::get('/billets-entree/{id}', [\App\Http\Controllers\BilletEntreeController::class, 'billet'])->whereNumber('id')->middleware('profil:appels_epreuves');
+        Route::delete('/billets-entree/{id}', [\App\Http\Controllers\BilletEntreeController::class, 'apiDestroy'])->whereNumber('id')->middleware('profil:appels_epreuves');
         Route::get('/appels-epreuves', [AppelEpreuveController::class, 'index'])->middleware('profil:appels_epreuves');
         Route::get('/appels-epreuves/create', [AppelEpreuveController::class, 'create'])->middleware('profil:appels_epreuves');
         Route::post('/appels-epreuves', [AppelEpreuveController::class, 'store'])->middleware('profil:appels_epreuves');

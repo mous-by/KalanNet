@@ -15,6 +15,8 @@ export interface Ecole {
   modulaire_seul?: boolean;
   // Fonctions sans objet pour cette école (formation modulaire, École de Santé, hors Mali), refusées par le serveur.
   fonctions_sans_objet?: string[];
+  // Billet d'entrée (retards) : l'école a des classes du secondaire général.
+  billet_entree?: boolean;
   logo: string | null;
   devise?: Devise;
 }

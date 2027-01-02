@@ -35,6 +35,8 @@ class UserResource extends JsonResource
                 'modulaire_seul' => \App\Support\Modulaire\Acces::ecoleToutModulaire($this->resource),
                 // Fonctions sans objet pour cette école (ProfilEcole) : l'application les cache, le serveur les refuse.
                 'fonctions_sans_objet' => \App\Support\ProfilEcole::exclusions($this->resource),
+                // Billet d'entrée (retards) : écoles avec des classes du secondaire général.
+                'billet_entree' => \App\Http\Controllers\BilletEntreeController::ecoleConcernee((int) $this->ecole->idEcole),
                 'logo' => $this->ecole->logoEcole,
                 // Symbole/decimales de la devise du pays de l'ecole (FCFA par
                 // defaut si le pays n'est pas resolu) — evite de coder "FCFA"

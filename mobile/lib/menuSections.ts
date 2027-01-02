@@ -29,6 +29,8 @@ export interface MenuItem {
   roles?: string[];
   // Fonction du profil d'école (App\Support\ProfilEcole) : cachée quand le serveur la déclare sans objet.
   fonction?: string;
+  // Billet d'entrée : seulement pour les écoles qui ont des classes du secondaire général (user.ecole.billet_entree).
+  siBilletEntree?: boolean;
 }
 
 export const ROLES_SUPERVISEURS = ['DAE', 'DCAP'];
@@ -49,6 +51,7 @@ export function isMenuItemVisible(user: User | null | undefined, item: MenuItem)
   if (item.hideForParent && user?.droit === 'parent') return false;
   if (user?.droit !== 'SupAdmin') {
     if (item.fonction && user?.ecole?.fonctions_sans_objet?.includes(item.fonction)) return false;
+    if (item.siBilletEntree && !user?.ecole?.billet_entree) return false;
     if (item.hideForEcoleType && user?.ecole?.type === item.hideForEcoleType) return false;
     if (item.onlyForEcoleType && user?.ecole?.type !== item.onlyForEcoleType) return false;
   }
@@ -130,6 +133,14 @@ export const MENU_SECTIONS: MenuSection[] = [
         href: '/plus/appels-epreuves/new',
         fonction: 'appels_epreuves',
         permissions: ['controle_apercu', 'controle_creation'],
+      },
+      {
+        labelKey: 'plus.billet_entree',
+        icon: 'ticket-confirmation-outline',
+        href: '/plus/billets-entree',
+        fonction: 'appels_epreuves',
+        siBilletEntree: true,
+        permissions: ['controle_creation'],
       },
     ],
   },

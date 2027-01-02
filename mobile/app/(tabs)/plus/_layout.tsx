@@ -62,6 +62,7 @@ export default function PlusLayout() {
       <Stack.Screen name="resultats-nationaux/index" options={{ title: 'Résultats nationaux' }} />
 
       <Stack.Screen name="appels-epreuves/new" options={{ title: "Nouvel appel d'épreuve" }} />
+      <Stack.Screen name="billets-entree/index" options={{ title: "Billet d'entrée (retards)" }} />
 
       <Stack.Screen name="abonnement/index" options={{ title: 'Abonnement' }} />
       <Stack.Screen name="abonnement/offres" options={{ title: "Offres d'abonnement" }} />

@@ -111,4 +111,31 @@ class FrequentationBilletTest extends IntegrationTestCase
         $this->get(route('eleves.certificat-frequentation', $this->eleve))->assertForbidden();
         $this->get(route('dashboard'))->assertDontSee(route('billets-entree.index'));
     }
+
+    /** Application mobile : mêmes règles que le web (élèves du secondaire général, billet A6 ou ticket, suppression). */
+    public function test_billet_d_entree_depuis_le_mobile(): void
+    {
+        $this->withoutMiddleware([\App\Http\Middleware\Api\EnsureActiveSubscriptionApi::class]);
+        $this->app['auth']->forgetGuards();
+        $this->withToken($this->admin->createToken('test')->plainTextToken);
+
+        $profil = $this->getJson('/api/v1/auth/me')->json();
+        $this->assertTrue($profil['user']['ecole']['billet_entree'], 'école avec du secondaire général : le menu apparaît');
+
+        $donnees = $this->getJson('/api/v1/billets-entree')->assertOk()->json();
+        $ids = array_column($donnees['eleves'], 'id_eleve');
+        $this->assertContains($this->eleve, $ids);
+        $this->assertNotContains($this->eleveFondamental, $ids, 'seulement le secondaire général');
+
+        $id = $this->postJson('/api/v1/billets-entree', ['id_eleve' => $this->eleve, 'heure' => '08:21', 'motif' => 'Pluie'])->assertOk()->json('id');
+        $billet = collect($this->getJson('/api/v1/billets-entree')->json('billets'))->firstWhere('id', $id);
+        $this->assertSame(['08:21', 'Pluie'], [$billet['heure'], $billet['motif']]);
+        foreach (['', '?format=thermique'] as $format) {
+            $this->assertStringStartsWith('%PDF', $this->get("/api/v1/billets-entree/{$id}{$format}")->assertOk()->getContent());
+        }
+        $this->postJson('/api/v1/billets-entree', ['id_eleve' => $this->eleveFondamental, 'heure' => '08:00'])->assertNotFound();
+
+        $this->deleteJson("/api/v1/billets-entree/{$id}")->assertOk();
+        $this->assertFalse(DB::table('controle_eleve')->where('id_controle_eleve', $id)->exists());
+    }
 }

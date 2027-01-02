@@ -49,20 +49,77 @@ class BilletEntreeController extends Controller
     {
         $ecole = $this->ecole();
         $idEcole = (int) $ecole->idEcole;
-        $idAnnee = (int) AnneeAffichee::id($idEcole);
-        $eleves = DB::table('eleve as e')->join('classe as c', 'c.id_classe', '=', 'e.id_classe')
-            ->where('e.id_ecole', $idEcole)->where('e.id_annee', $idAnnee)->where('e.etat_dossier', 0)->where('c.ordreEnseignement', 'secondairegenerale')
-            ->orderBy('c.nom_classe')->orderBy('e.nom_eleve')->orderBy('e.prenom_eleve')
-            ->get(['e.id_eleve', 'e.prenom_eleve', 'e.nom_eleve', 'e.matricule', 'c.nom_classe']);
 
         return view('billets-entree.index', [
-            'eleves' => $eleves,
+            'eleves' => $this->elevesConcernes($idEcole),
             'billets' => $this->billetsDuJour($idEcole),
             'maintenant' => now()->format('H:i'),
         ]);
     }
 
     public function store(Request $request)
+    {
+        $billet = $this->enregistrerRetard($request);
+
+        return redirect()->route('billets-entree.index')->with('success', 'Retard enregistré. Le billet s\'ouvre pour impression.')
+            ->with('billet_a_imprimer', $billet->id_controle_eleve);
+    }
+
+    /** Application mobile : élèves du secondaire général de l'année affichée et billets du jour. */
+    public function apiIndex()
+    {
+        $ecole = $this->ecole();
+        $idEcole = (int) $ecole->idEcole;
+
+        return response()->json([
+            'eleves' => $this->elevesConcernes($idEcole)->map(fn ($e) => [
+                'id_eleve' => (int) $e->id_eleve,
+                'nom' => trim($e->prenom_eleve.' '.$e->nom_eleve),
+                'matricule' => $e->matricule,
+                'classe' => $e->nom_classe,
+            ])->values(),
+            'billets' => $this->billetsDuJour($idEcole)->map(fn ($b) => [
+                'id' => (int) $b->id_controle_eleve,
+                'heure' => substr((string) $b->heure_debut, 0, 5),
+                'eleve' => trim($b->prenom_eleve.' '.$b->nom_eleve),
+                'classe' => $b->nom_classe,
+                'motif' => $this->motifDuLibelle((string) $b->libelle),
+            ])->values(),
+            'maintenant' => now()->format('H:i'),
+        ]);
+    }
+
+    public function apiStore(Request $request)
+    {
+        $billet = $this->enregistrerRetard($request);
+
+        return response()->json(['message' => 'Retard enregistré.', 'id' => (int) $billet->id_controle_eleve]);
+    }
+
+    public function apiDestroy(int $id)
+    {
+        $this->supprimerBillet($id);
+
+        return response()->json(['message' => 'Billet supprimé : le retard est retiré des contrôles de l\'élève.']);
+    }
+
+    private function elevesConcernes(int $idEcole)
+    {
+        $idAnnee = (int) AnneeAffichee::id($idEcole);
+
+        return DB::table('eleve as e')->join('classe as c', 'c.id_classe', '=', 'e.id_classe')
+            ->where('e.id_ecole', $idEcole)->where('e.id_annee', $idAnnee)->where('e.etat_dossier', 0)->where('c.ordreEnseignement', 'secondairegenerale')
+            ->orderBy('c.nom_classe')->orderBy('e.nom_eleve')->orderBy('e.prenom_eleve')
+            ->get(['e.id_eleve', 'e.prenom_eleve', 'e.nom_eleve', 'e.matricule', 'c.nom_classe']);
+    }
+
+    private function motifDuLibelle(string $libelle): string
+    {
+        return trim((string) preg_replace('/^'.preg_quote(self::LIBELLE, '/').'\s*:?\s*/u', '', $libelle));
+    }
+
+    /** Enregistre le retard comme un appel de présence : statut « Retard », conduite recalculée, parents avertis. */
+    private function enregistrerRetard(Request $request): AppelEpreuve
     {
         $ecole = $this->ecole();
         $idEcole = (int) $ecole->idEcole;
@@ -101,8 +158,7 @@ class BilletEntreeController extends Controller
                 ['libelle' => self::LIBELLE, 'date' => now()->toDateString()], $idEcole);
         }
 
-        return redirect()->route('billets-entree.index')->with('success', 'Retard enregistré. Le billet s\'ouvre pour impression.')
-            ->with('billet_a_imprimer', $billet->id_controle_eleve);
+        return $billet;
     }
 
     public function billet(Request $request, int $id)
@@ -113,7 +169,7 @@ class BilletEntreeController extends Controller
             ->first(['ce.*', 'e.prenom_eleve', 'e.nom_eleve', 'e.matricule', 'c.nom_classe']) ?? abort(404);
         $thermique = $request->query('format') === 'thermique';
         $pdf = Pdf::loadView('pdf.billet-entree', ['billet' => $billet, 'ecole' => $ecole, 'thermique' => $thermique,
-            'motif' => trim((string) preg_replace('/^'.preg_quote(self::LIBELLE, '/').'\s*:?\s*/u', '', (string) $billet->libelle))]);
+            'motif' => $this->motifDuLibelle((string) $billet->libelle)]);
         // A6 paysage, ou ticket de 80 mm pour une imprimante thermique.
         $pdf->setPaper($thermique ? [0, 0, 226.77, 340] : 'a6', $thermique ? 'portrait' : 'landscape');
 
@@ -123,6 +179,13 @@ class BilletEntreeController extends Controller
     /** Billet fait par erreur : le retard est retiré des contrôles de l'élève et sa note de conduite recalculée. */
     public function destroy(int $id)
     {
+        $this->supprimerBillet($id);
+
+        return redirect()->route('billets-entree.index')->with('success', 'Billet supprimé : le retard est retiré des contrôles de l\'élève.');
+    }
+
+    private function supprimerBillet(int $id): void
+    {
         $ecole = $this->ecole();
         $billet = AppelEpreuve::withoutGlobalScopes()->where('id_ecole', $ecole->idEcole)->where('libelle', 'like', self::LIBELLE.'%')
             ->findOrFail($id);
@@ -130,8 +193,6 @@ class BilletEntreeController extends Controller
             $billet->delete();
             app(ConductNoteService::class)->syncClass((int) $billet->id_classe, (int) $billet->id_annee_scolaire, (int) $billet->id_trimestre, (int) $ecole->idEcole);
         });
-
-        return redirect()->route('billets-entree.index')->with('success', 'Billet supprimé : le retard est retiré des contrôles de l\'élève.');
     }
 
     /** Statut « Retard » de l'école ; créé (sans pénalité) s'il n'existe pas. */
