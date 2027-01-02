@@ -120,6 +120,20 @@ class BilletEntreeController extends Controller
         return $pdf->stream('billet-entree-'.$id.'.pdf');
     }
 
+    /** Billet fait par erreur : le retard est retiré des contrôles de l'élève et sa note de conduite recalculée. */
+    public function destroy(int $id)
+    {
+        $ecole = $this->ecole();
+        $billet = AppelEpreuve::withoutGlobalScopes()->where('id_ecole', $ecole->idEcole)->where('libelle', 'like', self::LIBELLE.'%')
+            ->findOrFail($id);
+        DB::transaction(function () use ($billet, $ecole) {
+            $billet->delete();
+            app(ConductNoteService::class)->syncClass((int) $billet->id_classe, (int) $billet->id_annee_scolaire, (int) $billet->id_trimestre, (int) $ecole->idEcole);
+        });
+
+        return redirect()->route('billets-entree.index')->with('success', 'Billet supprimé : le retard est retiré des contrôles de l\'élève.');
+    }
+
     /** Statut « Retard » de l'école ; créé (sans pénalité) s'il n'existe pas. */
     private function statutRetard(int $idEcole): Controle
     {

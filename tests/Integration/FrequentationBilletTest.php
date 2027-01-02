@@ -90,6 +90,14 @@ class FrequentationBilletTest extends IntegrationTestCase
         // Un élève du fondamental n'a pas de billet ici ; un billet d'une autre école n'est pas servi.
         $this->post(route('billets-entree.store'), ['id_eleve' => $this->eleveFondamental, 'heure' => '08:00'])->assertNotFound();
         $this->get(route('billets-entree.billet', 999999999))->assertNotFound();
+
+        // Billet fait par erreur : supprimé, le retard disparaît des contrôles ; un contrôle qui n'est pas un billet n'est pas touché.
+        $this->delete(route('billets-entree.destroy', $billet->id_controle_eleve))->assertRedirect(route('billets-entree.index'))->assertSessionHas('success');
+        $this->assertFalse(DB::table('controle_eleve')->where('id_controle_eleve', $billet->id_controle_eleve)->exists());
+        $autre = (int) DB::table('controle_eleve')->insertGetId(['id_eleve' => $this->eleve, 'id_classe' => $billet->id_classe, 'id_matiere' => 0,
+            'id_annee_scolaire' => $billet->id_annee_scolaire, 'id_trimestre' => $billet->id_trimestre, 'id_ecole' => $this->ecole,
+            'date' => now()->toDateString(), 'libelle' => 'Absence', 'heure_debut' => '08:00', 'heure_fin' => '09:00', 'id_controle' => $billet->id_controle]);
+        $this->delete(route('billets-entree.destroy', $autre))->assertNotFound();
     }
 
     public function test_reserve(): void
@@ -99,6 +107,7 @@ class FrequentationBilletTest extends IntegrationTestCase
         $g = User::withoutGlobalScopes()->create(['nomPrenom' => 'Sans droit ZT', 'email' => 'sansdroit.zt'.rand(1000, 9999).'@charge.kalannet.test',
             'pwd' => bcrypt('x'), 'droit' => 'Gestionnaire', 'idEcole' => $this->ecole, 'statut' => 1, 'doit_changer_mdp' => 0]);
         $this->actingAs($g)->get(route('billets-entree.index'))->assertForbidden();
+        $this->delete(route('billets-entree.destroy', 1))->assertForbidden();
         $this->get(route('eleves.certificat-frequentation', $this->eleve))->assertForbidden();
         $this->get(route('dashboard'))->assertDontSee(route('billets-entree.index'));
     }

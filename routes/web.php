@@ -221,6 +221,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/billets-entree', [\App\Http\Controllers\BilletEntreeController::class, 'index'])->name('billets-entree.index')->middleware('profil:appels_epreuves');
     Route::post('/billets-entree', [\App\Http\Controllers\BilletEntreeController::class, 'store'])->name('billets-entree.store')->middleware('profil:appels_epreuves');
     Route::get('/billets-entree/{id}', [\App\Http\Controllers\BilletEntreeController::class, 'billet'])->whereNumber('id')->name('billets-entree.billet')->middleware('profil:appels_epreuves');
+    Route::delete('/billets-entree/{id}', [\App\Http\Controllers\BilletEntreeController::class, 'destroy'])->whereNumber('id')->name('billets-entree.destroy')->middleware('profil:appels_epreuves');
     Route::get('/appels-epreuves', [AppelEpreuveController::class, 'index'])->name('appels-epreuves.index')->middleware('profil:appels_epreuves');
     Route::get('/appels-epreuves/create', [AppelEpreuveController::class, 'create'])->name('appels-epreuves.create')->middleware('profil:appels_epreuves');
     Route::post('/appels-epreuves', [AppelEpreuveController::class, 'store'])->name('appels-epreuves.store')->middleware('profil:appels_epreuves');

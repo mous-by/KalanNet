@@ -97,7 +97,13 @@
                                     <td>{{ substr((string) $b->heure_debut, 0, 5) }}</td>
                                     <td>{{ $b->prenom_eleve }} {{ $b->nom_eleve }}</td>
                                     <td>{{ $b->nom_classe }}</td>
-                                    <td class="text-end"><a href="{{ route('billets-entree.billet', $b->id_controle_eleve) }}" target="_blank" class="btn btn-sm btn-outline-secondary" title="Réimprimer"><i class="bi bi-printer"></i></a></td>
+                                    <td class="text-end text-nowrap">
+                                        <a href="{{ route('billets-entree.billet', $b->id_controle_eleve) }}" target="_blank" class="btn btn-sm btn-outline-secondary" title="Réimprimer"><i class="bi bi-printer"></i></a>
+                                        <form method="POST" action="{{ route('billets-entree.destroy', $b->id_controle_eleve) }}" class="d-inline">
+                                            @csrf @method('DELETE')
+                                            <button class="btn btn-sm btn-outline-danger" title="Supprimer (billet fait par erreur)" data-confirm="Supprimer ce billet ?" data-confirm-text="Le retard sera retiré des contrôles de l'élève."><i class="bi bi-trash"></i></button>
+                                        </form>
+                                    </td>
                                 </tr>
                             @endforeach
                             </tbody>
