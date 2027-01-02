@@ -256,7 +256,7 @@
                                             <ul class="dropdown-menu dropdown-menu-end">
                                                 @if($certificat)
                                                     <li>
-                                                        <a href="#" data-bs-toggle="modal" data-bs-target="#modalCertificatFrequentation" data-url="{{ route('eleves.certificat-frequentation', $eleve->id_eleve) }}" class="dropdown-item">
+                                                        <a href="#" {!! \App\Http\Controllers\EleveController::attributsCertificat($eleve) !!} class="dropdown-item">
                                                             <i class="bi bi-patch-check text-primary me-2"></i>Certificat de fréquentation
                                                         </a>
                                                     </li>

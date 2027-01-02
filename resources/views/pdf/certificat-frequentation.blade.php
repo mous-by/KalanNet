@@ -38,6 +38,7 @@
                     <strong>{!! nl2br(e($ecole->pays->entete_document_gauche)) !!}</strong><br><span class="etoiles">*****</span><br>
                 @endif
                 @if($e['academie'])ACADÉMIE D'ENSEIGNEMENT DE {{ mb_strtoupper($e['academie']) }}@endif
+                @if(!empty($e['cap']))<br>CENTRE D'ANIMATION PÉDAGOGIQUE DE {{ mb_strtoupper($e['cap']) }}@endif
             </td>
             <td style="width: 20%">@if($logo)<img src="{{ $logo }}" class="logo" alt="">@endif</td>
             <td style="width: 40%">
@@ -69,7 +70,7 @@
             @endif
         </table>
         <p style="margin-top: 10px">est {{ $femme ? 'inscrite' : 'inscrit' }} dans notre établissement sous le numéro matricule <b>{{ $eleve->matricule ?: '…………' }}</b>
-            et fréquente régulièrement la classe de <b>{{ $e['classe'] }}</b>{{ $annee ? ' au titre de l\'année scolaire '.$annee : '' }}.</p>
+            @if(!empty($modulaire))et suit régulièrement la formation @if(!empty($filiere))<b>{{ $filiere }}</b>, @endif{{ 'cohorte' }} <b>{{ $e['classe'] }}</b>@else et fréquente régulièrement la classe de <b>{{ $e['classe'] }}</b>@endif{{ $annee ? ' au titre de l\'année scolaire '.$annee : '' }}.</p>
         <p>En foi de quoi, le présent certificat lui est délivré pour servir et valoir ce que de droit.</p>
     </div>
 

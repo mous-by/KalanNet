@@ -1174,7 +1174,7 @@ class EleveController extends Controller
         abort_unless($this->canOpenStudentDossiers(Auth::user()), 403, 'Permission insuffisante.');
         $eleve = Eleve::with('classe')->where('id_ecole', session('idEcole'))->findOrFail($id);
         if (!self::certificatFrequentationPossible($eleve->classe)) {
-            return back()->with('error', 'Le certificat de fréquentation concerne les élèves du secondaire général.');
+            return back()->with('error', 'L\'élève n\'a pas de classe : rattachez-le d\'abord à une classe.');
         }
         $ecole = Ecole::withoutGlobalScopes()->with(['academieRef', 'capRef', 'pays'])->find(session('idEcole'));
         $parents = DB::table('ligneparents_eleves as l')->join('parents as p', 'p.id_parent', '=', 'l.id_parent')
@@ -1187,10 +1187,15 @@ class EleveController extends Controller
                 'signataire_titre' => 'nullable|string|max:100',
                 'signataire_nom' => 'nullable|string|max:150',
             ]);
-            $ecole->forceFill([
-                'certificat_signataire_titre' => trim((string) ($choix['signataire_titre'] ?? '')) ?: null,
-                'certificat_signataire_nom' => trim((string) ($choix['signataire_nom'] ?? '')) ?: null,
-            ])->save();
+            $signataires = json_decode((string) $ecole->certificat_signataires, true) ?: [];
+            $titre = trim((string) ($choix['signataire_titre'] ?? ''));
+            $nom = trim((string) ($choix['signataire_nom'] ?? ''));
+            if ($titre === '' && $nom === '') {
+                unset($signataires[self::ordreCertificat($eleve->classe)]);
+            } else {
+                $signataires[self::ordreCertificat($eleve->classe)] = ['titre' => $titre ?: null, 'nom' => $nom ?: null];
+            }
+            $ecole->forceFill(['certificat_signataires' => $signataires ? json_encode($signataires, JSON_UNESCAPED_UNICODE) : null])->save();
         }
         [$signataireTitre, $signataireNom] = self::signataireCertificat($ecole, $eleve->classe);
         $ville = trim((string) preg_split('/[-,–]/u', (string) ($ecole->adresse ?? ''))[0]);
@@ -1206,21 +1211,56 @@ class EleveController extends Controller
             'ville' => $ville,
             'signataireTitre' => $signataireTitre,
             'signataireNom' => $signataireNom,
+            'modulaire' => $eleve->classe->estModulaire(),
+            'filiere' => $eleve->classe->estModulaire() ? $eleve->classe->filiere?->nom_filiere : null,
         ])->setPaper('a4')->stream('Certificat_frequentation_'.preg_replace('/[^A-Za-z0-9]+/', '_', \Illuminate\Support\Str::ascii($eleve->prenom_eleve.'_'.$eleve->nom_eleve)).'.pdf');
     }
 
-    /** Titre et nom du signataire du certificat : réglés par l'école, sinon le titre du cycle (Le Proviseur au secondaire). */
-    public static function signataireCertificat(?Ecole $ecole, ?Classe $classe): array
+    /** Signataire du certificat, retenu par ordre d'enseignement (les cohortes modulaires à part). */
+    public static function ordreCertificat(Classe $classe): string
     {
-        $titre = trim((string) ($ecole?->certificat_signataire_titre ?? ''))
-            ?: \App\Support\PresentationBulletin::signataire($ecole ?? (object) [], $classe?->ordreEnseignement);
-
-        return [$titre, trim((string) ($ecole?->certificat_signataire_nom ?? '')) ?: null];
+        return $classe->estModulaire() ? 'modulaire' : ((string) $classe->ordreEnseignement ?: 'autre');
     }
 
+    /** Titre du signataire quand l'école n'a rien choisi : le Proviseur au secondaire, le Directeur ailleurs. */
+    public static function titreCertificatParDefaut(?Ecole $ecole, Classe $classe): string
+    {
+        return $classe->estModulaire() ? 'Le Directeur' : \App\Support\PresentationBulletin::signataire($ecole ?? (object) [], $classe->ordreEnseignement);
+    }
+
+    /** [titre, nom] du signataire du certificat pour cette classe : choisi par l'école pour l'ordre, sinon le titre par défaut. */
+    public static function signataireCertificat(?Ecole $ecole, Classe $classe): array
+    {
+        $choix = (json_decode((string) ($ecole?->certificat_signataires ?? ''), true) ?: [])[self::ordreCertificat($classe)] ?? [];
+
+        return [
+            trim((string) ($choix['titre'] ?? '')) ?: self::titreCertificatParDefaut($ecole, $classe),
+            trim((string) ($choix['nom'] ?? '')) ?: null,
+        ];
+    }
+
+    /** Attributs du bouton qui ouvre la fenêtre du signataire : adresse, choix retenu pour l'ordre, titre par défaut. */
+    public static function attributsCertificat(Eleve $eleve): string
+    {
+        static $ecoles = [];
+        $idEcole = (int) (session('idEcole') ?: Auth::user()?->idEcole);
+        $ecole = $ecoles[$idEcole] ??= Ecole::withoutGlobalScopes()->find($idEcole);
+        $choix = (json_decode((string) ($ecole?->certificat_signataires ?? ''), true) ?: [])[self::ordreCertificat($eleve->classe)] ?? [];
+
+        return collect([
+            'data-bs-toggle' => 'modal',
+            'data-bs-target' => '#modalCertificatFrequentation',
+            'data-url' => route('eleves.certificat-frequentation', $eleve->id_eleve),
+            'data-titre' => (string) ($choix['titre'] ?? ''),
+            'data-nom' => (string) ($choix['nom'] ?? ''),
+            'data-defaut' => self::titreCertificatParDefaut($ecole, $eleve->classe),
+        ])->map(fn ($v, $k) => $k.'="'.e($v).'"')->implode(' ');
+    }
+
+    /** Certificat de fréquentation : pour tout élève rattaché à une classe, quel que soit l'ordre d'enseignement. */
     public static function certificatFrequentationPossible(?Classe $classe): bool
     {
-        return $classe !== null && $classe->ordreEnseignement === 'secondairegenerale';
+        return $classe !== null;
     }
 
     /** Bons de fournitures de toute une classe du secondaire (ou des élèves cochés), depuis la page des cartes scolaires. */

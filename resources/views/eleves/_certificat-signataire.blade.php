@@ -1,8 +1,4 @@
-{{-- Certificat de fréquentation : signataire choisi à l'impression, retenu pour les prochains certificats de l'école. --}}
-@php
-    $ecoleCertificat = \App\Models\Ecole::withoutGlobalScopes()->find(session('idEcole') ?: auth()->user()->idEcole);
-    $titreParCycle = \App\Support\PresentationBulletin::signataire($ecoleCertificat ?? (object) [], 'secondairegenerale');
-@endphp
+{{-- Certificat de fréquentation : signataire choisi à l'impression, retenu pour les prochains certificats du même ordre d'enseignement. --}}
 <div class="modal fade" id="modalCertificatFrequentation" tabindex="-1" aria-labelledby="modalCertificatFrequentationTitre" aria-hidden="true">
     <div class="modal-dialog">
         <form method="GET" action="#" target="_blank" class="modal-content" id="formCertificatFrequentation">
@@ -11,17 +7,15 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
             </div>
             <div class="modal-body">
-                <p class="small text-muted">Qui signe le certificat ? Ce choix est retenu pour les prochains certificats.</p>
+                <p class="small text-muted">Qui signe le certificat ? Ce choix est retenu pour les prochains certificats de ce cycle.</p>
                 <div class="mb-3">
                     <label class="form-label" for="certificat_signataire_titre">Titre</label>
-                    <input type="text" name="signataire_titre" id="certificat_signataire_titre" class="form-control" maxlength="100"
-                           value="{{ $ecoleCertificat?->certificat_signataire_titre }}" placeholder="{{ $titreParCycle }}">
-                    <div class="form-text">Laissé vide : « {{ $titreParCycle }} ». Exemples : Le Censeur, Le Directeur des études.</div>
+                    <input type="text" name="signataire_titre" id="certificat_signataire_titre" class="form-control" maxlength="100">
+                    <div class="form-text">Laissé vide : « <span id="certificat_titre_defaut"></span> ». Exemples : Le Censeur, La Directrice, Le Directeur des études.</div>
                 </div>
                 <div>
                     <label class="form-label" for="certificat_signataire_nom">Prénom et nom (facultatif)</label>
-                    <input type="text" name="signataire_nom" id="certificat_signataire_nom" class="form-control" maxlength="150"
-                           value="{{ $ecoleCertificat?->certificat_signataire_nom }}" placeholder="Ex. : Moussa Traoré">
+                    <input type="text" name="signataire_nom" id="certificat_signataire_nom" class="form-control" maxlength="150" placeholder="Ex. : Moussa Traoré">
                 </div>
             </div>
             <div class="modal-footer">
@@ -33,7 +27,12 @@
 </div>
 <script>
     document.getElementById('modalCertificatFrequentation')?.addEventListener('show.bs.modal', (ev) => {
-        const url = ev.relatedTarget?.dataset.url;
-        if (url) document.getElementById('formCertificatFrequentation').action = url;
+        const d = ev.relatedTarget?.dataset || {};
+        document.getElementById('formCertificatFrequentation').action = d.url || '#';
+        const titre = document.getElementById('certificat_signataire_titre');
+        titre.value = d.titre || '';
+        titre.placeholder = d.defaut || '';
+        document.getElementById('certificat_titre_defaut').textContent = d.defaut || '';
+        document.getElementById('certificat_signataire_nom').value = d.nom || '';
     });
 </script>

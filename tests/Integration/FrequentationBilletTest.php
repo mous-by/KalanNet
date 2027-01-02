@@ -39,22 +39,26 @@ class FrequentationBilletTest extends IntegrationTestCase
         $this->actingAs($this->admin)->withSession(['idEcole' => $this->ecole]);
     }
 
-    public function test_signataire_du_certificat_par_defaut_puis_retenu(): void
+    public function test_signataire_du_certificat_par_defaut_puis_retenu_par_ordre(): void
     {
-        DB::table('ecole')->where('idEcole', $this->ecole)->update(['certificat_signataire_titre' => null, 'certificat_signataire_nom' => null]);
-        $classe = \App\Models\Classe::find(DB::table('eleve')->where('id_eleve', $this->eleve)->value('id_classe'));
+        DB::table('ecole')->where('idEcole', $this->ecole)->update(['certificat_signataires' => null]);
+        $classe = fn (int $eleve) => \App\Models\Classe::find(DB::table('eleve')->where('id_eleve', $eleve)->value('id_classe'));
         $ecole = fn () => \App\Models\Ecole::withoutGlobalScopes()->find($this->ecole);
-        // Par défaut : le titre du cycle (secondaire : le Proviseur), sans nom.
-        [$titre, $nom] = \App\Http\Controllers\EleveController::signataireCertificat($ecole(), $classe);
-        $this->assertSame(\App\Support\PresentationBulletin::signataire($ecole(), 'secondairegenerale'), $titre);
-        $this->assertNull($nom);
-        // Choisi à l'impression : retenu pour l'école.
+        $signataire = fn (int $eleve) => \App\Http\Controllers\EleveController::signataireCertificat($ecole(), $classe($eleve));
+        // Par défaut : le titre du cycle, sans nom.
+        $lycee = \App\Support\PresentationBulletin::signataire($ecole(), 'secondairegenerale');
+        $fondamental = \App\Support\PresentationBulletin::signataire($ecole(), 'fondamentale1');
+        $this->assertSame([$lycee, null], $signataire($this->eleve));
+        $this->assertSame([$fondamental, null], $signataire($this->eleveFondamental));
+        // Choisi à l'impression : retenu pour l'ordre de l'élève seulement.
         $this->get(route('eleves.certificat-frequentation', ['id' => $this->eleve, 'signataire_titre' => 'Le Censeur', 'signataire_nom' => 'Awa Diarra']))->assertOk();
-        $this->assertSame(['Le Censeur', 'Awa Diarra'], \App\Http\Controllers\EleveController::signataireCertificat($ecole(), $classe));
-        $this->get(route('eleves.show', $this->eleve))->assertOk()->assertSee('modalCertificatFrequentation')->assertSee('value="Le Censeur"', false);
+        $this->assertSame(['Le Censeur', 'Awa Diarra'], $signataire($this->eleve));
+        $this->assertSame([$fondamental, null], $signataire($this->eleveFondamental));
+        $this->get(route('eleves.show', $this->eleve))->assertOk()->assertSee('modalCertificatFrequentation')->assertSee('data-titre="Le Censeur"', false);
         // Vidé : retour au titre du cycle.
         $this->get(route('eleves.certificat-frequentation', ['id' => $this->eleve, 'signataire_titre' => '', 'signataire_nom' => '']))->assertOk();
-        $this->assertSame([$titre, null], \App\Http\Controllers\EleveController::signataireCertificat($ecole(), $classe));
+        $this->assertSame([$lycee, null], $signataire($this->eleve));
+        $this->assertNull($ecole()->certificat_signataires);
     }
 
     public function test_certificat_de_frequentation(): void
@@ -62,9 +66,9 @@ class FrequentationBilletTest extends IntegrationTestCase
         $this->get(route('eleves.show', $this->eleve))->assertOk()->assertSee('Certificat de fréquentation');
         $pdf = $this->get(route('eleves.certificat-frequentation', $this->eleve))->assertOk();
         $this->assertStringStartsWith('%PDF', $pdf->getContent());
-        // Pas pour une autre classe que le secondaire général.
-        $this->get(route('eleves.show', $this->eleveFondamental))->assertOk()->assertDontSee(route('eleves.certificat-frequentation', $this->eleveFondamental));
-        $this->get(route('eleves.certificat-frequentation', $this->eleveFondamental))->assertRedirect();
+        // Tous les ordres d'enseignement : le fondamental aussi.
+        $this->get(route('eleves.show', $this->eleveFondamental))->assertOk()->assertSee(route('eleves.certificat-frequentation', $this->eleveFondamental), false);
+        $this->assertStringStartsWith('%PDF', $this->get(route('eleves.certificat-frequentation', $this->eleveFondamental))->assertOk()->getContent());
     }
 
     public function test_billet_d_entree_enregistre_le_retard(): void
