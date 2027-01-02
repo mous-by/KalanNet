@@ -77,7 +77,9 @@ class AppelEpreuveController extends Controller
             $appels = AppelEpreuve::query()->whereRaw('1 = 0')->paginate(30);
         }
 
-        return view('appels-epreuves.index', array_merge($formData, compact('appels', 'filters', 'hasFilters')));
+        $peutModifier = $user->droit === 'SupAdmin' || $user->userHasPermission('controle_modification');
+
+        return view('appels-epreuves.index', array_merge($formData, compact('appels', 'filters', 'hasFilters', 'peutModifier')));
     }
 
     public function create(Request $request)
@@ -157,6 +159,100 @@ class AppelEpreuveController extends Controller
 
         return redirect()->route('appels-epreuves.index')
             ->with('success', 'Appel d’épreuve enregistré. Les notes de conduite ont été recalculées.');
+    }
+
+    /** Modifier un appel : l'appel entier (tous les élèves de la même séance), permission « controle_modification ». */
+    public function edit(int $id)
+    {
+        $user = Auth::user();
+        $this->authorizeAccess(['controle_modification']);
+        $schoolId = session('idEcole') ?: $user->idEcole;
+        $lignes = $this->seance($id, $schoolId, $user);
+        $appel = $lignes->first();
+
+        return view('appels-epreuves.edit', [
+            'appel' => $appel,
+            'lignes' => $lignes,
+            'statuts' => $this->formData($user, $schoolId)['statuts'],
+        ]);
+    }
+
+    public function update(Request $request, int $id)
+    {
+        $user = Auth::user();
+        $this->authorizeAccess(['controle_modification']);
+        \App\Support\GrilleEmploiDuTemps::normaliserHeuresRequete($request);
+        $schoolId = session('idEcole') ?: $user->idEcole;
+        $lignes = $this->seance($id, $schoolId, $user);
+        $appel = $lignes->first();
+
+        $data = $request->validate([
+            'date' => 'required|date',
+            'libelle' => 'required|string|max:255',
+            'heure_debut' => 'required|date_format:H:i',
+            'heure_fin' => 'required|date_format:H:i|after:heure_debut',
+            'notifier_parent' => 'nullable|boolean',
+            'statuts' => 'required|array',
+            'statuts.*' => 'required|integer',
+        ]);
+        // Seulement les statuts de l'école (ceux proposés dans la liste).
+        $statutsPermis = $this->formData($user, $schoolId)['statuts']->pluck('id_controle')->map(fn ($v) => (int) $v)->flip();
+
+        $changes = [];
+        DB::transaction(function () use ($lignes, $data, $statutsPermis, &$changes) {
+            foreach ($lignes as $ligne) {
+                $nouveau = (int) ($data['statuts'][$ligne->id_controle_eleve] ?? $ligne->id_controle);
+                if (!isset($statutsPermis[$nouveau])) {
+                    $nouveau = (int) $ligne->id_controle;
+                }
+                if ($nouveau !== (int) $ligne->id_controle) {
+                    $changes[(int) $ligne->id_eleve] = $nouveau;
+                }
+                AppelEpreuve::withoutGlobalScope('school')->whereKey($ligne->id_controle_eleve)->update([
+                    'date' => $data['date'],
+                    'libelle' => $data['libelle'],
+                    'heure_debut' => $data['heure_debut'],
+                    'heure_fin' => $data['heure_fin'],
+                    'id_controle' => $nouveau,
+                ]);
+            }
+        });
+        app(ConductNoteService::class)->syncClass($appel->id_classe, $appel->id_annee_scolaire, $appel->id_trimestre, (int) ($appel->id_ecole ?: $schoolId));
+
+        // Parents prévenus seulement pour les élèves dont le statut a changé, si demandé.
+        if ($request->boolean('notifier_parent')) {
+            foreach ($changes as $studentId => $controlStatusId) {
+                $this->notifyParents($studentId, $controlStatusId, $data, (int) ($appel->id_ecole ?: $schoolId));
+            }
+        }
+
+        return redirect()->route('appels-epreuves.index', [
+            'id_classe' => $appel->id_classe, 'id_annee_scolaire' => $appel->id_annee_scolaire,
+            'date_debut' => $data['date'], 'date_fin' => $data['date'],
+        ])->with('success', 'Appel modifié : '.count($changes).' statut(s) changé(s). Les notes de conduite ont été recalculées.');
+    }
+
+    /** Lignes de la même séance d'appel que la ligne donnée (même classe, matière, période, date, libellé et heure). */
+    protected function seance(int $id, ?int $schoolId, $user)
+    {
+        $ligne = AppelEpreuve::withoutGlobalScope('school')
+            ->when($user->droit !== 'SupAdmin', fn ($q) => $q->where('id_ecole', $schoolId))
+            ->findOrFail($id);
+        $this->authorizeClass((int) $ligne->id_classe, $schoolId, $user);
+
+        return AppelEpreuve::withoutGlobalScope('school')->with(['eleve', 'classe', 'matiere', 'annee', 'trimestre'])
+            ->where('controle_eleve.id_ecole', $ligne->id_ecole)
+            ->where('controle_eleve.id_classe', $ligne->id_classe)
+            ->where('controle_eleve.id_matiere', $ligne->id_matiere)
+            ->where('controle_eleve.id_annee_scolaire', $ligne->id_annee_scolaire)
+            ->where('controle_eleve.id_trimestre', $ligne->id_trimestre)
+            ->whereDate('controle_eleve.date', $ligne->date)
+            ->where('controle_eleve.libelle', $ligne->libelle)
+            ->where('controle_eleve.heure_debut', $ligne->heure_debut)
+            ->join('eleve', 'eleve.id_eleve', '=', 'controle_eleve.id_eleve')
+            ->orderBy('eleve.nom_eleve')->orderBy('eleve.prenom_eleve')
+            ->select('controle_eleve.*')
+            ->get();
     }
 
     protected function formData($user, ?int $schoolId): array

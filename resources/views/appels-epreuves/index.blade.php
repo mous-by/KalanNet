@@ -151,6 +151,7 @@
                     <th>Pénalité</th>
                     <th>Conduite</th>
                     <th>Parent</th>
+                    @if($peutModifier)<th></th>@endif
                 </tr>
             </thead>
             <tbody>
@@ -176,9 +177,12 @@
                         <small class="text-muted">Note bulletin dynamique</small>
                     </td>
                     <td>{{ $appel->notifier_parent ? 'Notifié' : 'Non' }}</td>
+                    @if($peutModifier)
+                        <td class="text-nowrap"><a href="{{ route('appels-epreuves.edit', $appel->id_controle_eleve) }}" class="btn btn-sm btn-outline-primary" title="Modifier cet appel (tous les élèves de la séance)"><i class="bi bi-pencil"></i> Modifier</a></td>
+                    @endif
                 </tr>
             @empty
-                <tr><td colspan="10" class="text-center text-muted py-4">Aucun appel d'épreuve enregistré.</td></tr>
+                <tr><td colspan="{{ $peutModifier ? 11 : 10 }}" class="text-center text-muted py-4">Aucun appel d'épreuve enregistré.</td></tr>
             @endforelse
             </tbody>
         </table>

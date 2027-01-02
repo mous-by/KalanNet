@@ -225,6 +225,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/appels-epreuves', [AppelEpreuveController::class, 'index'])->name('appels-epreuves.index')->middleware('profil:appels_epreuves');
     Route::get('/appels-epreuves/create', [AppelEpreuveController::class, 'create'])->name('appels-epreuves.create')->middleware('profil:appels_epreuves');
     Route::post('/appels-epreuves', [AppelEpreuveController::class, 'store'])->name('appels-epreuves.store')->middleware('profil:appels_epreuves');
+    Route::get('/appels-epreuves/{id}/modifier', [AppelEpreuveController::class, 'edit'])->whereNumber('id')->name('appels-epreuves.edit')->middleware('profil:appels_epreuves');
+    Route::put('/appels-epreuves/{id}', [AppelEpreuveController::class, 'update'])->whereNumber('id')->name('appels-epreuves.update')->middleware('profil:appels_epreuves');
     // Enseignement supérieur (LMD) : notes par élément constitutif et résultats des classes de licence
     Route::prefix('/universite/classes')->name('universite.')->controller(\App\Http\Controllers\UniversiteNotesController::class)->group(function () {
         Route::get('/', 'index')->name('index');

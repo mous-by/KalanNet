@@ -1740,6 +1740,8 @@ class ConfigurationController extends Controller
                     'abonnements_configuration',
                     'abonnements_validation',
                 ])
+                // Modifier un appel de présence : l'Admin seul par défaut, il le délègue à qui il veut.
+                ->when($user->droit === 'Gestionnaire', fn ($query) => $query->where('name', '!=', 'controle_modification'))
                 ->distinct()
                 ->pluck('name')
                 ->all();
@@ -1757,7 +1759,6 @@ class ConfigurationController extends Controller
                 'evaluation_supprimer',
                 'controle_apercu',
                 'controle_creation',
-                'controle_modification',
                 'emargement_faire',
                 'enseignants_emploi',
                 'presence_apercu',
